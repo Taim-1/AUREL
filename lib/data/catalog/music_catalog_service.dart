@@ -326,7 +326,7 @@ class MusicCatalogService {
     ]);
     final pageResult = _buildPage(collected);
     final popularityRanked = pageResult.tracks
-        .where((track) => track.popularityTier > 0)
+        .where((track) => track.canPlay && track.popularityTier > 0)
         .toList(growable: false);
     final result = CatalogPage(
       tracks: popularityRanked,
