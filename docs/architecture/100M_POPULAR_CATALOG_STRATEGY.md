@@ -1,0 +1,118 @@
+# AUREL: 100-million-recording ambition, popularity first
+
+## Product target
+
+AUREL's long-term ambition is to index up to 100 million distinct recording identities, with famous and demonstrably popular music ranked before obscure long-tail material.
+
+This is an ambition, not a current catalogue-size claim or a promise that 100 million tracks can all be played in AUREL. Every screen and metric must distinguish:
+
+1. **Indexed recordings** — unique recording metadata AUREL can identify and search.
+2. **Popularity-backed recordings** — indexed recordings with a traceable chart, listening-statistics or provider-popularity signal.
+3. **Playable recordings** — recordings with a currently valid, authorized in-app audio stream.
+4. **Downloadable recordings** — playable recordings whose individual provider terms and track-level rights explicitly permit an offline copy.
+5. **Available playable recordings** — playable recordings whose stream has passed a recent availability check.
+
+Never add these counters together. Never call metadata-only results songs available to play.
+
+## Why the existing app should not be deleted and restarted
+
+The current code already has useful foundations: provider adapters, per-source failure isolation, identity-aware deduplication, alternate-source fallback, metadata-only protection, track-level license checks, and paginated search. Replacing the project would throw away working safety and identity rules without creating any new licensed catalogue.
+
+The next work should evolve these foundations behind stable interfaces. A backend ingestion/index service can be added later without making the Flutter app responsible for crawling or retaining millions of records.
+
+## Catalogue layers
+
+### A. Recording identity index
+
+- Use stable MusicBrainz recording MBIDs and ISRCs where supplied.
+- Keep meaningful versions separate: live, remix, acoustic, remaster, radio edit, instrumental, demo and other explicit variants.
+- Use title + credited artist + duration only as a conservative fallback match.
+- Preserve provenance and source identifiers for every metadata field.
+- Treat provider metadata licences and retention rules independently. Do not assume a public API grants bulk-download or permanent-storage rights.
+- A large metadata database is not an audio library.
+
+### B. Popularity evidence
+
+Store each signal with its provenance instead of pretending that unrelated provider scores are directly comparable:
+
+- provider and chart name;
+- chart scope (global, country, genre, artist, or provider-only);
+- rank position and chart size;
+- observation time and applicable time window;
+- source URL and any required attribution;
+- whether the signal is a measured listening statistic, an editorial chart, or a provider-local ranking.
+
+Use this evidence to create explicit tiers. Global and country chart matches should outrank provider-local discovery rankings. Provider-local popularity should never be described as worldwide fame. Unknown popularity must remain unknown; do not manufacture a score from a source's ordinal position and then label it global popularity.
+
+ListenBrainz's site-wide all-time recording statistics are a useful seed, but its official documentation says it calculates only the top 1,000 all-time recordings. It cannot be the 100-million-recording source.
+
+Last.fm can contribute additional chart metadata only when AUREL has the required approval and follows its attribution, caching and usage terms. Keep it disabled until then.
+
+Apple Music charts are a potential popularity reference, but access and use are governed by Apple's developer authorization and content-use restrictions. Apple says its bulk feed is for publicly promoting Apple Music content in an app and prohibits using that feed for unrelated internal indexing or analysis. Do not repurpose it as a generic cross-platform ranking database.
+
+### C. Authorized playback index
+
+A metadata match may be connected to an audio candidate only when all of the following are true:
+
+- the provider officially exposes an in-app playback method for the app's use case;
+- the specific track is streamable and not blocked, preview-only, purchase-only, or otherwise restricted;
+- the stream URL and required authorization are validated at playback time;
+- the provider's attribution and playback-surface rules are respected;
+- the source remains available and the candidate is the same recording/version.
+
+A famous recording with no authorized AUREL stream remains indexed-but-unavailable. Never replace it with an unofficial upload, cover, remix, live version, or a different song to make the Play button work.
+
+### D. Provider ingestion
+
+- Use official APIs, documented bulk exports, or explicitly authorized feeds only.
+- Follow per-provider rate limits, pagination, caching, attribution, retention, and deletion rules.
+- Use cursor-based incremental ingestion where supported; do not repeatedly crawl the same pages.
+- Make ingestion idempotent and resumable.
+- Record provider errors and freshness separately from zero-result responses.
+- Keep API secrets on a backend; never ship client secrets in Flutter.
+- Do not enable paid billing, paid tiers, or paid developer accounts without explicit approval.
+
+## Popularity-first ranking policy
+
+Order candidates using this hierarchy:
+
+1. playback eligibility (an unplayable metadata result cannot displace a playable recording);
+2. verified global or country chart evidence;
+3. verified genre/artist chart evidence;
+4. provider-local popularity (for example, Audius trending or Jamendo popularity);
+5. relevant search order;
+6. metadata completeness as a tie-breaker.
+
+Within a tier, use actual chart rank, scope, and recency. Do not compare raw play counts from unrelated providers as if they shared the same measurement population. Do not assign arbitrary base scores that imply global popularity.
+
+A chart-only metadata result can enrich a playable same-recording candidate through a verified MBID or ISRC match. It must not create an audio URL or become playable by itself.
+
+## Honest 100M measurement
+
+The target dashboard must show at least:
+
+- unique indexed recording identities;
+- unique popularity-backed recording identities;
+- unique currently playable recording identities;
+- unique currently downloadable recording identities;
+- unique playable recordings with global/country chart evidence;
+- percentage of chart-seed recordings matched to an authorized stream;
+- duplicate and rejected-version counts;
+- last successful refresh time by source.
+
+Count a recording once, regardless of how many providers return it. Count distinct legitimate versions separately. Do not count albums, artists, metadata rows, preview clips, duplicate source copies, or API pages as songs.
+
+## Practical delivery phases
+
+1. **Stabilize popularity semantics:** make chart provenance and scope explicit; remove any score that falsely implies cross-provider global popularity.
+2. **Build a trusted popular seed:** collect only chart/listening sources whose terms permit AUREL's intended public use; include multiple regions and genres when permitted.
+3. **Resolve identities:** match seed entries to MBID/ISRC and preserve version distinctions.
+4. **Resolve authorized audio:** query permitted playback providers for the exact recording and validate rights before enabling Play.
+5. **Expand long-tail metadata separately:** use licensed metadata sources for search coverage without allowing obscure records to flood Home.
+6. **Scale ingestion only after measuring rights and cost:** estimate storage, database reads/writes, egress, provider quotas and refresh workloads before choosing infrastructure.
+
+## Current reality and release gate
+
+There is no established free public API in the current AUREL integration set that grants rights to stream 100 million famous commercial recordings in a third-party app without ads, subscriptions, or licensing agreements. A 100-million metadata index and a 100-million legally playable library are different projects. Do not claim the latter unless provider contracts and track-level playback checks actually support it.
+
+The no-cost baseline remains limited to sources whose current terms permit the intended use. If a provider's terms are unclear, disable that provider until reviewed. Do not scrape, bypass DRM, extract protected streams, use leaked credentials, or ingest unlicensed copies.
