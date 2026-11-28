@@ -132,3 +132,8 @@ The ListenBrainz global recordings endpoint is an indicator from its own contrib
 ## Popularity evidence
 
 A recording's popularity is stored as explicit provenance, scope, evidence tier and one-based rank. Global chart evidence outranks country/region, artist/genre and provider-local charts; provider search order is the weakest signal. These ranks are not raw play counts and are not compared as if unrelated services measured the same population. Home/Discover only shows playable recordings with an explicit popularity signal. Metadata-only chart entries may enrich a verified same-recording playable result, but never appear as playable audio by themselves.
+
+
+### Discovery pagination
+
+Home/Discover pagination continues only while a source that can provide playable audio returns a full page. Metadata-only chart sources may enrich popularity evidence for matched recordings, but they must not keep the playable feed paging after audio-capable sources are exhausted.
