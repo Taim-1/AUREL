@@ -10,6 +10,11 @@ class Track {
     this.licenseUrl = '',
     this.durationMs = 0,
     this.popularityScore = 0,
+    this.popularityTier = 0,
+    this.popularityRank = 0,
+    this.popularitySource = '',
+    this.popularityChart = '',
+    this.popularityScope = '',
     this.downloadAllowed = false,
     this.isDownloaded = false,
     this.localPath,
@@ -41,6 +46,15 @@ class Track {
   /// Relative discovery signal from an attributed provider chart or API sort.
   /// Zero means no popularity evidence is available; it never grants playback rights.
   final double popularityScore;
+
+  /// Explicit evidence tier: 0 none, 1 search, 2 provider chart,
+  /// 3 genre/artist chart, 4 country chart, 5 global chart.
+  final int popularityTier;
+  /// One-based rank inside the recorded chart/search scope; zero if unknown.
+  final int popularityRank;
+  final String popularitySource;
+  final String popularityChart;
+  final String popularityScope;
   final bool downloadAllowed;
   final bool isDownloaded;
   final String? localPath;
@@ -612,6 +626,11 @@ class Track {
       licenseUrl: (json['licenseUrl'] ?? '').toString(),
       durationMs: (json['durationMs'] as num?)?.round() ?? 0,
       popularityScore: (json['popularityScore'] as num?)?.toDouble() ?? 0,
+      popularityTier: (json['popularityTier'] as num?)?.toInt() ?? 0,
+      popularityRank: (json['popularityRank'] as num?)?.toInt() ?? 0,
+      popularitySource: (json['popularitySource'] ?? '').toString(),
+      popularityChart: (json['popularityChart'] ?? '').toString(),
+      popularityScope: (json['popularityScope'] ?? '').toString(),
       downloadAllowed: json['downloadAllowed'] == true,
       isDownloaded: false,
       localPath: null,
@@ -677,6 +696,11 @@ class Track {
     'licenseUrl': licenseUrl,
     'durationMs': durationMs,
     'popularityScore': popularityScore,
+    'popularityTier': popularityTier,
+    'popularityRank': popularityRank,
+    'popularitySource': popularitySource,
+    'popularityChart': popularityChart,
+    'popularityScope': popularityScope,
     'downloadAllowed': downloadAllowed,
     'isDownloaded': isDownloaded,
     'localPath': localPath,
@@ -707,6 +731,11 @@ class Track {
     String? streamUrl,
     int? durationMs,
     double? popularityScore,
+    int? popularityTier,
+    int? popularityRank,
+    String? popularitySource,
+    String? popularityChart,
+    String? popularityScope,
     String? recordingId,
     String? recordingMbid,
     List<String>? matchedSources,
@@ -723,6 +752,11 @@ class Track {
     licenseUrl: licenseUrl,
     durationMs: durationMs ?? this.durationMs,
     popularityScore: popularityScore ?? this.popularityScore,
+    popularityTier: popularityTier ?? this.popularityTier,
+    popularityRank: popularityRank ?? this.popularityRank,
+    popularitySource: popularitySource ?? this.popularitySource,
+    popularityChart: popularityChart ?? this.popularityChart,
+    popularityScope: popularityScope ?? this.popularityScope,
     downloadAllowed: downloadAllowed,
     isDownloaded: isDownloaded ?? this.isDownloaded,
     localPath: localPath ?? this.localPath,
