@@ -794,4 +794,3 @@ bool _isSecureHttpsUrl(String value) {
   final uri = Uri.tryParse(value.trim());
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 }
-Formatted 1 file (1 changed) in 0.01 seconds.
