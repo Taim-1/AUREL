@@ -62,7 +62,8 @@ Future<void> main() async {
     soundcloud: soundcloud,
     spotify: spotify,
     appleMusic: appleMusic,
-    openverse: OpenverseService(tokens: tokens),
+    // Openverse supports anonymous access; no Firebase token call is needed.
+    openverse: OpenverseService(),
     internetArchive: InternetArchiveService(),
     wikimediaCommons: WikimediaCommonsService(),
     musicBrainz: MusicBrainzService(),
