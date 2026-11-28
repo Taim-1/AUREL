@@ -158,7 +158,7 @@ class MusicCatalogService {
       if (enableSoundCloud)
         _SourceRequest(
           'SoundCloud',
-        () => soundcloud.search(
+          () => soundcloud.search(
           normalized,
           limit: pageSize,
           offset: offset,
@@ -168,7 +168,7 @@ class MusicCatalogService {
       if (enableSpotifyMetadata)
         _SourceRequest(
           'Spotify',
-        () => spotify.search(
+          () => spotify.search(
           normalized,
           limit: 10,
           offset: page * 10,
@@ -178,7 +178,7 @@ class MusicCatalogService {
       if (enableAppleMusicMetadata)
         _SourceRequest(
           'Apple Music',
-        () => appleMusic.search(
+          () => appleMusic.search(
           normalized,
           limit: 15,
           offset: page * 15,
