@@ -46,34 +46,50 @@ class JamendoService {
     int limit = 30,
     int offset = 0,
     CancelToken? cancelToken,
-  }) => _requestTracks({
-    'order': 'popularity_total',
-    'limit': _safeLimit(limit),
-    'offset': _safeOffset(offset),
-  }, cancelToken: cancelToken);
+  }) async {
+    final tracks = await _requestTracks({
+      'order': 'popularity_total',
+      'limit': _safeLimit(limit),
+      'offset': _safeOffset(offset),
+    }, cancelToken: cancelToken);
+    return _rankByPosition(tracks, baseScore: 200);
+  }
 
   Future<List<Track>> search(
     String query, {
     int limit = 30,
     int offset = 0,
     CancelToken? cancelToken,
-  }) => _requestTracks({
-    'search': query.trim(),
-    'limit': _safeLimit(limit),
-    'offset': _safeOffset(offset),
-  }, cancelToken: cancelToken);
+  }) async {
+    final normalized = query.trim();
+    if (normalized.isEmpty) return const [];
+    final tracks = await _requestTracks({
+      'search': normalized,
+      // Jamendo documents boost as the way to blend popularity into
+      // relevance-preserving search without replacing the relevance order.
+      'boost': 'popularity_total',
+      'limit': _safeLimit(limit),
+      'offset': _safeOffset(offset),
+    }, cancelToken: cancelToken);
+    return _rankByPosition(tracks, baseScore: 55);
+  }
 
   Future<List<Track>> byTag(
     String tag, {
     int limit = 30,
     int offset = 0,
     CancelToken? cancelToken,
-  }) => _requestTracks({
-    'tags': tag.trim(),
-    'order': 'popularity_total',
-    'limit': _safeLimit(limit),
-    'offset': _safeOffset(offset),
-  }, cancelToken: cancelToken);
+  }) async {
+    final normalized = tag.trim();
+    if (normalized.isEmpty) return const [];
+    final tracks = await _requestTracks({
+      'tags': normalized,
+      'boost': 'popularity_total',
+      'limit': _safeLimit(limit),
+      'offset': _safeOffset(offset),
+    }, cancelToken: cancelToken);
+    return _rankByPosition(tracks, baseScore: 65);
+  }
 
   /// Searches a union of genre, instrument and theme tags in one request.
   /// Jamendo's fuzzytags parameter treats the supplied tags as OR, unlike
@@ -83,21 +99,37 @@ class JamendoService {
     int limit = 50,
     int offset = 0,
     CancelToken? cancelToken,
-  }) {
+  }) async {
     final normalizedTags = tags
         .map((tag) => tag.trim().toLowerCase())
         .where((tag) => tag.isNotEmpty)
         .toSet()
         .toList(growable: false);
-    if (normalizedTags.isEmpty) return Future.value(const <Track>[]);
+    if (normalizedTags.isEmpty) return const <Track>[];
 
-    return _requestTracks({
+    final tracks = await _requestTracks({
       'fuzzytags': normalizedTags.join(' '),
-      'boost': 'popularity_month',
+      'boost': 'popularity_total',
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
+    return _rankByPosition(tracks, baseScore: 75);
   }
+
+  List<Track> _rankByPosition(
+    List<Track> tracks, {
+    required double baseScore,
+  }) =>
+      List<Track>.generate(tracks.length, (index) {
+        final withinSource = tracks.isEmpty
+            ? 0.0
+            : (tracks.length - index) / tracks.length;
+        return tracks[index].copyWith(
+          popularityScore: baseScore + withinSource * 10,
+        );
+      }, growable: false);
+
+
 
   String _safeLimit(int value) => value.clamp(1, 200).toString();
   String _safeOffset(int value) => value.clamp(0, 1000000).toString();
