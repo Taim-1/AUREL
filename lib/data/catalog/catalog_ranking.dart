@@ -59,10 +59,24 @@ class CatalogRanking {
     final local = _descending(a.isLocal ? 1 : 0, b.isLocal ? 1 : 0);
     if (local != 0) return local;
 
-    final popularity = b.popularityScore.compareTo(a.popularityScore);
-    if (popularity != 0) return popularity;
+    // Global chart evidence is stronger than provider-local popularity.
+    final tier = _descending(a.popularityTier, b.popularityTier);
+    if (tier != 0) return tier;
+
+    if (a.popularityTier > 0 &&
+        b.popularityTier > 0 &&
+        a.popularityRank != b.popularityRank) {
+      final rank = _ascendingKnown(a.popularityRank, b.popularityRank);
+      if (rank != 0) return rank;
+    }
 
     return compare(a, b);
+  }
+
+  static int _ascendingKnown(int a, int b) {
+    if (a <= 0) return b <= 0 ? 0 : 1;
+    if (b <= 0) return -1;
+    return a.compareTo(b);
   }
 
   static int _qualityScore(Track track) {
