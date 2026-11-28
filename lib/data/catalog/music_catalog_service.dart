@@ -548,6 +548,12 @@ class MusicCatalogService {
             orElse: () => selected,
           )
           .recordingMbid;
+      final popularityScore = best.fold<double>(
+        0,
+        (highest, track) => track.popularityScore > highest
+            ? track.popularityScore
+            : highest,
+      );
 
       ranked.add(
         selected.copyWith(
@@ -562,13 +568,14 @@ class MusicCatalogService {
           recordingMbid: selected.recordingMbid.trim().isEmpty
               ? recordingMbid
               : selected.recordingMbid,
+          popularityScore: popularityScore,
           matchedSources: sources,
           alternatives: best.skip(1).toList(growable: false),
         ),
       );
     }
 
-    ranked.sort(_compareTracks);
+    ranked.sort(CatalogRanking.compareForDisplay);
     final playable = ranked.where((track) => track.canPlay).toList();
     final metadataOnly = ranked.where((track) => !track.canPlay).toList();
 
@@ -604,7 +611,8 @@ class MusicCatalogService {
     );
   }
 
-  int _compareTracks(Track a, Track b) => CatalogRanking.compare(a, b);
+  int _compareTracks(Track a, Track b) =>
+      CatalogRanking.compareForDisplay(a, b);
 }
 
 class CatalogPlaybackException implements Exception {
