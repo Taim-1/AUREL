@@ -48,7 +48,7 @@ class Track {
   final double popularityScore;
 
   /// Explicit evidence tier: 0 none, 1 search, 2 provider chart,
-  /// 3 genre/artist chart, 4 country chart, 5 global chart.
+  /// 3 genre/artist chart, 4 country/region chart, 5 global chart.
   final int popularityTier;
   /// One-based rank inside the recorded chart/search scope; zero if unknown.
   final int popularityRank;
