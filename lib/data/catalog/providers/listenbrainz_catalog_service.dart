@@ -41,13 +41,23 @@ class ListenBrainzCatalogService {
       final payload = response.data?['payload'];
       final recordings = payload is Map ? payload['recordings'] : null;
       if (recordings is! List) return const [];
-      return recordings
+      final tracks = recordings
           .whereType<Map>()
           .map((item) => Track.fromListenBrainz(
                 Map<String, dynamic>.from(item),
               ))
           .where((track) => track.id.isNotEmpty)
           .toList(growable: false);
+
+      // Preserve the ordinal position in ListenBrainz's site-wide chart.
+      // This remains metadata only and never creates an audio stream.
+      return List<Track>.generate(tracks.length, (index) {
+        final globalRank = offset + index;
+        final normalizedRank = (1000 - globalRank.clamp(0, 999)) / 1000;
+        return tracks[index].copyWith(
+          popularityScore: 300 + normalizedRank * 100,
+        );
+      }, growable: false);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       if (error.response?.statusCode == 204) return const [];
