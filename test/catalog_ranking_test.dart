@@ -15,6 +15,9 @@ Track track({
   double popularityScore = 0,
   int popularityTier = 0,
   int popularityRank = 0,
+  String popularitySource = '',
+  String popularityChart = '',
+  String popularityScope = '',
 }) {
   return Track(
     id: id,
@@ -35,6 +38,9 @@ Track track({
     popularityScore: popularityScore,
     popularityTier: popularityTier,
     popularityRank: popularityRank,
+    popularitySource: popularitySource,
+    popularityChart: popularityChart,
+    popularityScope: popularityScope,
     isMetadataOnly: !playable,
   );
 }
@@ -174,11 +180,17 @@ void main() {
         provider: 'jamendo',
         popularityTier: 2,
         popularityRank: 5,
+        popularitySource: 'jamendo',
+        popularityChart: 'popular',
+        popularityScope: 'monthly',
       );
       final rankTwenty = track(
-        provider: 'audius',
+        provider: 'jamendo',
         popularityTier: 2,
         popularityRank: 20,
+        popularitySource: 'jamendo',
+        popularityChart: 'popular',
+        popularityScope: 'monthly',
       );
       expect(
         CatalogRanking.compareForDisplay(rankFive, rankTwenty),
@@ -203,6 +215,58 @@ void main() {
       );
     });
 
+    test('different charts do not compare their numeric ranks', () {
+      final firstOnAudius = track(
+        provider: 'audius',
+        popularityTier: 2,
+        popularityRank: 1,
+        popularitySource: 'audius',
+        popularityChart: 'trending',
+        popularityScope: 'global',
+      );
+      final secondOnJamendo = track(
+        provider: 'jamendo',
+        popularityTier: 2,
+        popularityRank: 2,
+        popularitySource: 'jamendo',
+        popularityChart: 'popular',
+        popularityScope: 'monthly',
+      );
+
+      expect(
+        CatalogRanking.comparePopularityEvidence(
+          firstOnAudius,
+          secondOnJamendo,
+        ),
+        0,
+      );
+      expect(
+        CatalogRanking.compareForDisplay(firstOnAudius, secondOnJamendo),
+        lessThan(0),
+      );
+    });
+
+    test('missing chart provenance never makes ranks comparable', () {
+      final unscopedFirst = track(
+        provider: 'audius',
+        popularityTier: 2,
+        popularityRank: 1,
+      );
+      final unscopedSecond = track(
+        provider: 'audius',
+        popularityTier: 2,
+        popularityRank: 20,
+      );
+
+      expect(
+        CatalogRanking.comparePopularityEvidence(
+          unscopedFirst,
+          unscopedSecond,
+        ),
+        0,
+      );
+    });
+
     test(
       'source priority remains the tie-breaker when popularity is equal',
       () {
@@ -210,11 +274,17 @@ void main() {
           provider: 'audius',
           popularityTier: 2,
           popularityRank: 5,
+          popularitySource: 'shared',
+          popularityChart: 'same-chart',
+          popularityScope: 'global',
         );
         final lowerPrioritySource = track(
           provider: 'jamendo',
           popularityTier: 2,
           popularityRank: 5,
+          popularitySource: 'shared',
+          popularityChart: 'same-chart',
+          popularityScope: 'global',
         );
 
         expect(

@@ -69,6 +69,15 @@ class MusicCatalogService {
   // documented per-request limits.
   static const pageSize = 50;
 
+  // Only these discovery feeds can supply playable audio. Metadata-only
+  // charts must not keep the Home feed paginating after playable sources end.
+  static const _playableDiscoverySources = {
+    'Jamendo',
+    'Audius',
+    'Jamendo genre discovery',
+    'SoundCloud',
+  };
+
   // Jamendo documents these as featured genre families for music discovery.
   static const _discoveryGenres = [
     'lounge',
@@ -330,7 +339,11 @@ class MusicCatalogService {
         .toList(growable: false);
     final result = CatalogPage(
       tracks: popularityRanked,
-      hasMore: pageResult.hasMore,
+      hasMore: pageResult.sourceCounts.entries.any(
+        (entry) =>
+            _playableDiscoverySources.contains(entry.key) &&
+            entry.value >= pageSize,
+      ),
       sourceCounts: pageResult.sourceCounts,
       sourceErrors: pageResult.sourceErrors,
     );

@@ -77,6 +77,12 @@ class CatalogRanking {
 
     if (a.popularityTier <= 0 ||
         b.popularityTier <= 0 ||
+        a.popularitySource.trim().isEmpty ||
+        b.popularitySource.trim().isEmpty ||
+        a.popularityChart.trim().isEmpty ||
+        b.popularityChart.trim().isEmpty ||
+        a.popularityScope.trim().isEmpty ||
+        b.popularityScope.trim().isEmpty ||
         a.popularitySource != b.popularitySource ||
         a.popularityChart != b.popularityChart ||
         a.popularityScope != b.popularityScope) {
