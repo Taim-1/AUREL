@@ -9,6 +9,7 @@ class Track {
     this.downloadUrl = '',
     this.licenseUrl = '',
     this.durationMs = 0,
+    this.popularityScore = 0,
     this.downloadAllowed = false,
     this.isDownloaded = false,
     this.localPath,
@@ -36,6 +37,10 @@ class Track {
   final String downloadUrl;
   final String licenseUrl;
   final int durationMs;
+
+  /// Relative discovery signal from an attributed provider chart or API sort.
+  /// Zero means no popularity evidence is available; it never grants playback rights.
+  final double popularityScore;
   final bool downloadAllowed;
   final bool isDownloaded;
   final String? localPath;
@@ -611,6 +616,7 @@ class Track {
       downloadUrl: (json['downloadUrl'] ?? '').toString(),
       licenseUrl: (json['licenseUrl'] ?? '').toString(),
       durationMs: (json['durationMs'] as num?)?.round() ?? 0,
+      popularityScore: (json['popularityScore'] as num?)?.toDouble() ?? 0,
       downloadAllowed: json['downloadAllowed'] == true,
       isDownloaded: false,
       localPath: null,
@@ -676,6 +682,7 @@ class Track {
         'downloadUrl': downloadUrl,
         'licenseUrl': licenseUrl,
         'durationMs': durationMs,
+        'popularityScore': popularityScore,
         'downloadAllowed': downloadAllowed,
         'isDownloaded': isDownloaded,
         'localPath': localPath,
@@ -705,6 +712,7 @@ class Track {
     bool? isDownloaded,
     String? streamUrl,
     int? durationMs,
+    double? popularityScore,
     String? recordingId,
     String? recordingMbid,
     List<String>? matchedSources,
@@ -721,6 +729,7 @@ class Track {
         downloadUrl: downloadUrl,
         licenseUrl: licenseUrl,
         durationMs: durationMs ?? this.durationMs,
+        popularityScore: popularityScore ?? this.popularityScore,
         downloadAllowed: downloadAllowed,
         isDownloaded: isDownloaded ?? this.isDownloaded,
         localPath: localPath ?? this.localPath,
