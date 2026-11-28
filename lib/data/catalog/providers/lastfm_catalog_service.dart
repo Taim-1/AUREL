@@ -308,4 +308,3 @@ class LastFmCatalogException implements Exception {
   @override
   String toString() => message;
 }
-Formatted 1 file (1 changed) in 0.01 seconds.
