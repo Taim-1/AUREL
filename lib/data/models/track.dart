@@ -50,6 +50,7 @@ class Track {
   /// Explicit evidence tier: 0 none, 1 search, 2 provider chart,
   /// 3 genre/artist chart, 4 country/region chart, 5 global chart.
   final int popularityTier;
+
   /// One-based rank inside the recorded chart/search scope; zero if unknown.
   final int popularityRank;
   final String popularitySource;
@@ -793,3 +794,4 @@ bool _isSecureHttpsUrl(String value) {
   final uri = Uri.tryParse(value.trim());
   return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 }
+Formatted 1 file (1 changed) in 0.01 seconds.
