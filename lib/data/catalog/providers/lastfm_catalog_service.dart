@@ -61,7 +61,10 @@ class LastFmCatalogService {
       _throwForApiError(response.data);
       final chart = response.data?['tracks'];
       final rawTracks = chart is Map ? chart['track'] : null;
-      return _parseTracks(rawTracks);
+      return _rankByPosition(
+        _parseTracks(rawTracks),
+        baseScore: 280,
+      );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       throw const LastFmCatalogException(
@@ -103,7 +106,10 @@ class LastFmCatalogService {
       _throwForApiError(response.data);
       final topTracks = response.data?['toptracks'];
       final rawTracks = topTracks is Map ? topTracks['track'] : null;
-      return _parseTracks(rawTracks);
+      return _rankByPosition(
+        _parseTracks(rawTracks),
+        baseScore: 250,
+      );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       final status = error.response?.statusCode;
@@ -215,7 +221,10 @@ class LastFmCatalogService {
       final results = response.data?['results'];
       final matches = results is Map ? results['trackmatches'] : null;
       final rawTracks = matches is Map ? matches['track'] : null;
-      return _parseTracks(rawTracks);
+      return _rankByPosition(
+        _parseTracks(rawTracks),
+        baseScore: 100,
+      );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       final status = error.response?.statusCode;
@@ -228,6 +237,21 @@ class LastFmCatalogService {
       );
     }
   }
+
+  /// Last.fm charts/search are discovery metadata only. Their response
+  /// order is carried forward as a relative signal, never as playback rights.
+  List<Track> _rankByPosition(
+    List<Track> tracks, {
+    required double baseScore,
+  }) =>
+      List<Track>.generate(tracks.length, (index) {
+        final withinSource = tracks.isEmpty
+            ? 0.0
+            : (tracks.length - index) / tracks.length;
+        return tracks[index].copyWith(
+          popularityScore: baseScore + withinSource * 10,
+        );
+      }, growable: false);
 
   void _throwForApiError(Map<String, dynamic>? payload) {
     final rawCode = payload?['error'];
