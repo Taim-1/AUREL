@@ -198,7 +198,7 @@ jobs:
               done
           )
           if (( ${#dart_files[@]} > 0 )); then
-            dart format --output=show "${dart_files[@]}"
+            dart format --output=show lib/data/catalog/providers/internet_archive_service.dart "${dart_files[@]}"
           else
             echo "No Dart source or test files changed; formatting baseline is unchanged."
           fi
