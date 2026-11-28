@@ -12,6 +12,7 @@ Track track({
   String artwork = '',
   String album = '',
   int duration = 180000,
+  double popularityScore = 0,
 }) {
   return Track(
     id: id,
@@ -29,6 +30,7 @@ Track track({
     artworkUrl: artwork,
     album: album,
     durationMs: duration,
+    popularityScore: popularityScore,
     isMetadataOnly: !playable,
   );
 }
@@ -136,6 +138,55 @@ void main() {
           lessThan(0),
         );
       }
+    });
+    test('popular chart-matched playable tracks outrank unscored long-tail tracks', () {
+      final knownHit = track(
+        provider: 'jamendo',
+        popularityScore: 205,
+      );
+      final unscoredTrack = track(
+        id: 'long-tail',
+        provider: 'audius',
+      );
+
+      expect(
+        CatalogRanking.compareForDisplay(knownHit, unscoredTrack),
+        lessThan(0),
+      );
+    });
+
+    test('playable audio stays ahead of a popular metadata-only match', () {
+      final playable = track(
+        provider: 'audius',
+        popularityScore: 0,
+      );
+      final metadataHit = track(
+        provider: 'listenbrainz',
+        playable: false,
+        stream: '',
+        popularityScore: 400,
+      );
+
+      expect(
+        CatalogRanking.compareForDisplay(playable, metadataHit),
+        lessThan(0),
+      );
+    });
+
+    test('source priority remains the tie-breaker when popularity is equal', () {
+      final preferredSource = track(
+        provider: 'audius',
+        popularityScore: 205,
+      );
+      final lowerPrioritySource = track(
+        provider: 'jamendo',
+        popularityScore: 205,
+      );
+
+      expect(
+        CatalogRanking.compareForDisplay(preferredSource, lowerPrioritySource),
+        lessThan(0),
+      );
     });
   });
 }
