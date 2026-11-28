@@ -3,35 +3,38 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Track.fromJamendo', () {
-    test('maps Jamendo metadata and stream while keeping the API stream-only', () {
-      final track = Track.fromJamendo({
-        'id': 'track-1',
-        'name': 'Golden Hour',
-        'artist_name': 'Aurel Artist',
-        'album_name': 'First Light',
-        'audio': 'https://example.com/audio.mp3',
-        'audiodownload': 'https://example.com/download.mp3',
-        'audiodownload_allowed': true,
-        'license_ccurl': 'https://creativecommons.org/licenses/by/4.0/',
-        'duration': 205,
-        'image': 'https://example.com/art.jpg',
-        'isrc': 'USABC2600001',
-      });
+    test(
+      'maps Jamendo metadata and stream while keeping the API stream-only',
+      () {
+        final track = Track.fromJamendo({
+          'id': 'track-1',
+          'name': 'Golden Hour',
+          'artist_name': 'Aurel Artist',
+          'album_name': 'First Light',
+          'audio': 'https://example.com/audio.mp3',
+          'audiodownload': 'https://example.com/download.mp3',
+          'audiodownload_allowed': true,
+          'license_ccurl': 'https://creativecommons.org/licenses/by/4.0/',
+          'duration': 205,
+          'image': 'https://example.com/art.jpg',
+          'isrc': 'USABC2600001',
+        });
 
-      expect(track.id, 'track-1');
-      expect(track.title, 'Golden Hour');
-      expect(track.artist, 'Aurel Artist');
-      expect(track.album, 'First Light');
-      expect(track.durationMs, 205000);
-      expect(track.artworkUrl, 'https://example.com/art.jpg');
-      expect(track.downloadAllowed, isFalse);
-      expect(track.downloadUrl, isEmpty);
-      expect(track.canDownloadDirectly, isFalse);
-      expect(track.licenseUrl, contains('creativecommons.org'));
-      expect(track.recordingId, 'USABC2600001');
-      expect(track.providerId, 'jamendo');
-      expect(track.canPlay, isTrue);
-    });
+        expect(track.id, 'track-1');
+        expect(track.title, 'Golden Hour');
+        expect(track.artist, 'Aurel Artist');
+        expect(track.album, 'First Light');
+        expect(track.durationMs, 205000);
+        expect(track.artworkUrl, 'https://example.com/art.jpg');
+        expect(track.downloadAllowed, isFalse);
+        expect(track.downloadUrl, isEmpty);
+        expect(track.canDownloadDirectly, isFalse);
+        expect(track.licenseUrl, contains('creativecommons.org'));
+        expect(track.recordingId, 'USABC2600001');
+        expect(track.providerId, 'jamendo');
+        expect(track.canPlay, isTrue);
+      },
+    );
 
     test('rejects non-HTTPS audio URLs as playable streams', () {
       final track = Track.fromJamendo({
@@ -76,13 +79,19 @@ void main() {
         'id': 'spotify-id',
         'name': 'Midnight City',
         'duration_ms': 240000,
-        'artists': [{'name': 'M83'}],
+        'artists': [
+          {'name': 'M83'},
+        ],
         'album': {
           'name': 'Hurry Up, We Are Dreaming',
-          'images': [{'url': 'https://example.com/cover.jpg'}],
+          'images': [
+            {'url': 'https://example.com/cover.jpg'},
+          ],
         },
         'external_ids': {'isrc': 'USABC2600002'},
-        'external_urls': {'spotify': 'https://open.spotify.com/track/spotify-id'},
+        'external_urls': {
+          'spotify': 'https://open.spotify.com/track/spotify-id',
+        },
       });
 
       expect(track.providerId, 'spotify');
@@ -105,9 +114,7 @@ void main() {
           'durationInMillis': 230000,
           'isrc': 'USABC2600003',
           'url': 'https://music.apple.com/us/album/blue/1',
-          'artwork': {
-            'url': 'https://example.com/{w}x{h}bb.jpg',
-          },
+          'artwork': {'url': 'https://example.com/{w}x{h}bb.jpg'},
         },
       });
 
@@ -142,62 +149,68 @@ void main() {
       expect(blocked.streamUrl, isEmpty);
     });
 
-    test('SoundCloud rejects blocked items and needs explicit download flag', () {
-      final blocked = Track.fromSoundCloud({
-        'id': 100,
-        'title': 'Blocked',
-        'access': 'blocked',
-        'streamable': true,
-        'downloadable': true,
-        'download_url': 'https://example.com/download',
-        'user': {'username': 'Artist'},
-      });
-      final playable = Track.fromSoundCloud({
-        'id': 101,
-        'title': 'Playable',
-        'access': 'playable',
-        'streamable': true,
-        'downloadable': false,
-        'user': {'username': 'Artist'},
-      });
+    test(
+      'SoundCloud rejects blocked items and needs explicit download flag',
+      () {
+        final blocked = Track.fromSoundCloud({
+          'id': 100,
+          'title': 'Blocked',
+          'access': 'blocked',
+          'streamable': true,
+          'downloadable': true,
+          'download_url': 'https://example.com/download',
+          'user': {'username': 'Artist'},
+        });
+        final playable = Track.fromSoundCloud({
+          'id': 101,
+          'title': 'Playable',
+          'access': 'playable',
+          'streamable': true,
+          'downloadable': false,
+          'user': {'username': 'Artist'},
+        });
 
-      expect(blocked.canPlay, isFalse);
-      expect(blocked.downloadAllowed, isTrue);
-      expect(playable.canPlay, isTrue);
-      expect(playable.downloadAllowed, isFalse);
-    });
+        expect(blocked.canPlay, isFalse);
+        expect(blocked.downloadAllowed, isTrue);
+        expect(playable.canPlay, isTrue);
+        expect(playable.downloadAllowed, isFalse);
+      },
+    );
 
-    test('Openverse only enables playback and downloads for permitted reusable licenses', () {
-      final by = Track.fromOpenverse({
-        'id': 'open-by',
-        'title': 'Open Piece',
-        'creator': 'Composer',
-        'url': 'https://example.com/open.mp3',
-        'filetype': 'mp3',
-        'license': 'by',
-        'license_url': 'https://creativecommons.org/licenses/by/4.0/',
-        'foreign_landing_url': 'https://example.com/open-piece',
-        'attribution': 'Open Piece by Composer',
-        'category': 'music',
-      });
-      final nc = Track.fromOpenverse({
-        'id': 'open-nc',
-        'title': 'Non-commercial Piece',
-        'url': 'https://example.com/nc.mp3',
-        'filetype': 'mp3',
-        'license': 'by-nc',
-        'license_url': 'https://creativecommons.org/licenses/by-nc/4.0/',
-        'category': 'music',
-      });
+    test(
+      'Openverse only enables playback and downloads for permitted reusable licenses',
+      () {
+        final by = Track.fromOpenverse({
+          'id': 'open-by',
+          'title': 'Open Piece',
+          'creator': 'Composer',
+          'url': 'https://example.com/open.mp3',
+          'filetype': 'mp3',
+          'license': 'by',
+          'license_url': 'https://creativecommons.org/licenses/by/4.0/',
+          'foreign_landing_url': 'https://example.com/open-piece',
+          'attribution': 'Open Piece by Composer',
+          'category': 'music',
+        });
+        final nc = Track.fromOpenverse({
+          'id': 'open-nc',
+          'title': 'Non-commercial Piece',
+          'url': 'https://example.com/nc.mp3',
+          'filetype': 'mp3',
+          'license': 'by-nc',
+          'license_url': 'https://creativecommons.org/licenses/by-nc/4.0/',
+          'category': 'music',
+        });
 
-      expect(by.canPlay, isTrue);
-      expect(by.downloadAllowed, isTrue);
-      expect(by.licenseName, 'by');
-      expect(by.attribution, contains('Composer'));
-      expect(nc.canPlay, isFalse);
-      expect(nc.streamUrl, isEmpty);
-      expect(nc.downloadAllowed, isFalse);
-    });
+        expect(by.canPlay, isTrue);
+        expect(by.downloadAllowed, isTrue);
+        expect(by.licenseName, 'by');
+        expect(by.attribution, contains('Composer'));
+        expect(nc.canPlay, isFalse);
+        expect(nc.streamUrl, isEmpty);
+        expect(nc.downloadAllowed, isFalse);
+      },
+    );
 
     test('Openverse rejects a forged Creative Commons license URL', () {
       final forged = Track.fromOpenverse({
@@ -206,7 +219,8 @@ void main() {
         'url': 'https://example.com/audio.mp3',
         'filetype': 'mp3',
         'license': 'by',
-        'license_url': 'https://attacker.example/creativecommons.org/licenses/by/4.0/',
+        'license_url':
+            'https://attacker.example/creativecommons.org/licenses/by/4.0/',
         'category': 'music',
       });
 
@@ -268,34 +282,37 @@ void main() {
       expect(restored.playbackHeaders, isEmpty);
     });
 
-    test('keeps provider attribution but strips local file identity from normal restore', () {
-      const original = Track(
-        id: 'openverse-1',
-        title: 'Open Piece',
-        artist: 'Composer',
-        providerId: 'openverse',
-        providerName: 'Openverse',
-        licenseName: 'CC BY',
-        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-        attribution: 'Open Piece by Composer',
-        matchedSources: ['Openverse', 'Jamendo'],
-        streamUrl: 'https://example.com/audio.mp3',
-      );
+    test(
+      'keeps provider attribution but strips local file identity from normal restore',
+      () {
+        const original = Track(
+          id: 'openverse-1',
+          title: 'Open Piece',
+          artist: 'Composer',
+          providerId: 'openverse',
+          providerName: 'Openverse',
+          licenseName: 'CC BY',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          attribution: 'Open Piece by Composer',
+          matchedSources: ['Openverse', 'Jamendo'],
+          streamUrl: 'https://example.com/audio.mp3',
+        );
 
-      final copied = original.copyWith(
-        localPath: '/music/open-piece.mp3',
-        isDownloaded: true,
-      );
-      final restored = Track.fromJson(copied.toJson());
+        final copied = original.copyWith(
+          localPath: '/music/open-piece.mp3',
+          isDownloaded: true,
+        );
+        final restored = Track.fromJson(copied.toJson());
 
-      expect(restored.providerId, 'openverse');
-      expect(restored.licenseName, 'CC BY');
-      expect(restored.attribution, 'Open Piece by Composer');
-      expect(restored.matchedSources, ['Openverse', 'Jamendo']);
-      expect(restored.isDownloaded, isFalse);
-      expect(restored.localPath, isNull);
-      expect(restored.playbackUri, 'https://example.com/audio.mp3');
-    });
+        expect(restored.providerId, 'openverse');
+        expect(restored.licenseName, 'CC BY');
+        expect(restored.attribution, 'Open Piece by Composer');
+        expect(restored.matchedSources, ['Openverse', 'Jamendo']);
+        expect(restored.isDownloaded, isFalse);
+        expect(restored.localPath, isNull);
+        expect(restored.playbackUri, 'https://example.com/audio.mp3');
+      },
+    );
 
     test('keeps the downloaded file path when serialised and restored', () {
       const original = Track(
@@ -316,64 +333,64 @@ void main() {
       expect(restored.localPath, original.localPath);
       expect(restored.playbackUri, startsWith('file:'));
     });
-  group('Expanded catalogue metadata', () {
-    test('preserves exact MusicBrainz artist-credit join phrases', () {
-      final track = Track.fromMusicBrainz({
-        'id': 'recording-joinphrase',
-        'title': 'A Song',
-        'artist-credit': [
-          {'name': 'Lana Del Rey', 'joinphrase': ' & '},
-          {'name': 'Featured Artist', 'joinphrase': ''},
-        ],
+    group('Expanded catalogue metadata', () {
+      test('preserves exact MusicBrainz artist-credit join phrases', () {
+        final track = Track.fromMusicBrainz({
+          'id': 'recording-joinphrase',
+          'title': 'A Song',
+          'artist-credit': [
+            {'name': 'Lana Del Rey', 'joinphrase': ' & '},
+            {'name': 'Featured Artist', 'joinphrase': ''},
+          ],
+        });
+
+        expect(track.artist, 'Lana Del Rey & Featured Artist');
       });
 
-      expect(track.artist, 'Lana Del Rey & Featured Artist');
-    });
+      test('normalizes recording metadata and preserves ISRC', () {
+        final track = Track.fromMusicBrainz({
+          'id': 'recording-123',
+          'title': 'A Song',
+          'length': 213000,
+          'isrcs': ['USABC2600001'],
+          'artist-credit': [
+            {
+              'name': 'Aurel Artist',
+              'artist': {'name': 'Aurel Artist'},
+              'joinphrase': '',
+            },
+          ],
+        });
 
-    test('normalizes recording metadata and preserves ISRC', () {
-      final track = Track.fromMusicBrainz({
-        'id': 'recording-123',
-        'title': 'A Song',
-        'length': 213000,
-        'isrcs': ['USABC2600001'],
-        'artist-credit': [
-          {
-            'name': 'Aurel Artist',
-            'artist': {'name': 'Aurel Artist'},
-            'joinphrase': '',
-          },
-        ],
+        expect(track.id, 'musicbrainz-recording-123');
+        expect(track.title, 'A Song');
+        expect(track.artist, 'Aurel Artist');
+        expect(track.recordingId, 'USABC2600001');
+        expect(track.durationMs, 213000);
+        expect(track.canPlay, isFalse);
+        expect(track.isMetadataOnly, isTrue);
       });
 
-      expect(track.id, 'musicbrainz-recording-123');
-      expect(track.title, 'A Song');
-      expect(track.artist, 'Aurel Artist');
-      expect(track.recordingId, 'USABC2600001');
-      expect(track.durationMs, 213000);
-      expect(track.canPlay, isFalse);
-      expect(track.isMetadataOnly, isTrue);
-    });
+      test('marks openly licensed audio as playable and downloadable', () {
+        final track = Track.fromWikimediaCommons(
+          pageId: '98765',
+          title: 'Open Piano',
+          artist: 'Aurel Composer',
+          mediaUrl: 'https://upload.wikimedia.org/example/open-piano.ogg',
+          sourceUrl: 'https://commons.wikimedia.org/wiki/File:Open_Piano.ogg',
+          licenseName: 'CC BY-SA',
+          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+          attribution: 'Open Piano by Aurel Composer',
+          durationMs: 120000,
+        );
 
-    test('marks openly licensed audio as playable and downloadable', () {
-      final track = Track.fromWikimediaCommons(
-        pageId: '98765',
-        title: 'Open Piano',
-        artist: 'Aurel Composer',
-        mediaUrl: 'https://upload.wikimedia.org/example/open-piano.ogg',
-        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Open_Piano.ogg',
-        licenseName: 'CC BY-SA',
-        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
-        attribution: 'Open Piano by Aurel Composer',
-        durationMs: 120000,
-      );
-
-      expect(track.canPlay, isTrue);
-      expect(track.downloadAllowed, isTrue);
-      expect(track.providerId, 'wikimedia_commons');
-      expect(track.licenseName, 'CC BY-SA');
-      expect(track.attribution, contains('Aurel Composer'));
+        expect(track.canPlay, isTrue);
+        expect(track.downloadAllowed, isTrue);
+        expect(track.providerId, 'wikimedia_commons');
+        expect(track.licenseName, 'CC BY-SA');
+        expect(track.attribution, contains('Aurel Composer'));
+      });
     });
-  });
   });
 
   group('Playable capability safeguards', () {
@@ -442,29 +459,32 @@ void main() {
       );
     });
 
-    test('skips legacy device alternatives while restoring an online recording', () {
-      final track = Track.fromJson({
-        'id': 'jamendo-42',
-        'title': 'AUREL recording',
-        'artist': 'AUREL artist',
-        'providerId': 'jamendo',
-        'streamUrl': 'https://audio.example/track.mp3',
-        'alternatives': [
-          {
-            'id': 'device-42',
-            'title': 'Old imported song',
-            'artist': 'Phone library',
-            'providerId': 'device',
-            'isDeviceTrack': true,
-            'localPath': 'content://media/external/audio/media/42',
-          },
-        ],
-      });
+    test(
+      'skips legacy device alternatives while restoring an online recording',
+      () {
+        final track = Track.fromJson({
+          'id': 'jamendo-42',
+          'title': 'AUREL recording',
+          'artist': 'AUREL artist',
+          'providerId': 'jamendo',
+          'streamUrl': 'https://audio.example/track.mp3',
+          'alternatives': [
+            {
+              'id': 'device-42',
+              'title': 'Old imported song',
+              'artist': 'Phone library',
+              'providerId': 'device',
+              'isDeviceTrack': true,
+              'localPath': 'content://media/external/audio/media/42',
+            },
+          ],
+        });
 
-      expect(track.id, 'jamendo-42');
-      expect(track.alternatives, isEmpty);
-      expect(track.canPlay, isTrue);
-    });
+        expect(track.id, 'jamendo-42');
+        expect(track.alternatives, isEmpty);
+        expect(track.canPlay, isTrue);
+      },
+    );
 
     test('only an AUREL-managed download becomes a local playable track', () {
       const downloaded = Track(
@@ -507,37 +527,43 @@ void main() {
       expect(restored.playbackUri, 'https://audio.example/song.mp3');
     });
 
-    test('only the dedicated downloads parser restores a candidate local path', () {
-      final restored = Track.fromDownloadedJson({
-        'id': 'saved-download',
-        'title': 'AUREL Song',
-        'artist': 'AUREL Artist',
-        'providerId': 'jamendo',
-        'streamUrl': 'https://audio.example/song.mp3',
-        'isDownloaded': true,
-        'localPath':
-            '/data/user/0/com.aurel.aurel/files/AUREL Downloads/song.mp3',
-      });
-
-      expect(restored.isDownloaded, isTrue);
-      expect(restored.isLocal, isTrue);
-      expect(restored.localPath, endsWith('AUREL Downloads/song.mp3'));
-      expect(restored.playbackUri, startsWith('file:'));
-    });
-
-    test('the dedicated downloads parser rejects entries without AUREL download status', () {
-      expect(
-        () => Track.fromDownloadedJson({
-          'id': 'ordinary-track',
+    test(
+      'only the dedicated downloads parser restores a candidate local path',
+      () {
+        final restored = Track.fromDownloadedJson({
+          'id': 'saved-download',
           'title': 'AUREL Song',
           'artist': 'AUREL Artist',
           'providerId': 'jamendo',
           'streamUrl': 'https://audio.example/song.mp3',
-          'localPath': '/storage/emulated/0/Music/song.mp3',
-        }),
-        throwsFormatException,
-      );
-    });
+          'isDownloaded': true,
+          'localPath':
+              '/data/user/0/com.aurel.aurel/files/AUREL Downloads/song.mp3',
+        });
+
+        expect(restored.isDownloaded, isTrue);
+        expect(restored.isLocal, isTrue);
+        expect(restored.localPath, endsWith('AUREL Downloads/song.mp3'));
+        expect(restored.playbackUri, startsWith('file:'));
+      },
+    );
+
+    test(
+      'the dedicated downloads parser rejects entries without AUREL download status',
+      () {
+        expect(
+          () => Track.fromDownloadedJson({
+            'id': 'ordinary-track',
+            'title': 'AUREL Song',
+            'artist': 'AUREL Artist',
+            'providerId': 'jamendo',
+            'streamUrl': 'https://audio.example/song.mp3',
+            'localPath': '/storage/emulated/0/Music/song.mp3',
+          }),
+          throwsFormatException,
+        );
+      },
+    );
 
     test('the ordinary parser rejects content URI playback paths', () {
       final restored = Track.fromJson({
@@ -595,10 +621,7 @@ void main() {
         ],
       });
 
-      expect(
-        track.recordingMbid,
-        '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
-      );
+      expect(track.recordingMbid, '13dd61c7-ce73-4e97-9f0c-9f0e53144411');
       expect(track.recordingId, 'USABC2600001');
     });
 
@@ -609,10 +632,7 @@ void main() {
         'artist': {'name': 'Nine Inch Nails'},
       });
 
-      expect(
-        track.recordingMbid,
-        '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
-      );
+      expect(track.recordingMbid, '13dd61c7-ce73-4e97-9f0c-9f0e53144411');
       expect(track.recordingId, isEmpty);
     });
 
@@ -623,10 +643,7 @@ void main() {
         'artist_name': 'Nine Inch Nails',
       });
 
-      expect(
-        track.recordingMbid,
-        '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
-      );
+      expect(track.recordingMbid, '13dd61c7-ce73-4e97-9f0c-9f0e53144411');
       expect(track.recordingId, isEmpty);
     });
 
@@ -644,10 +661,7 @@ void main() {
       final restored = Track.fromJson(original.toJson());
 
       expect(restored.recordingId, 'USABC2600001');
-      expect(
-        restored.recordingMbid,
-        '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
-      );
+      expect(restored.recordingMbid, '13dd61c7-ce73-4e97-9f0c-9f0e53144411');
     });
   });
 
@@ -682,27 +696,30 @@ void main() {
       expect(primary.hasDownloadableSource, isFalse);
     });
 
-    test('does not infer download eligibility from an insecure alternative', () {
-      const primary = Track(
-        id: 'audius-43',
-        title: 'Night Drive',
-        artist: 'Aurel Artist',
-        providerId: 'audius',
-        streamUrl: 'https://audio.example/stream.mp3',
-        alternatives: [
-          Track(
-            id: 'jamendo-43',
-            title: 'Night Drive',
-            artist: 'Aurel Artist',
-            providerId: 'jamendo',
-            downloadUrl: 'http://audio.example/download.mp3',
-            downloadAllowed: true,
-          ),
-        ],
-      );
+    test(
+      'does not infer download eligibility from an insecure alternative',
+      () {
+        const primary = Track(
+          id: 'audius-43',
+          title: 'Night Drive',
+          artist: 'Aurel Artist',
+          providerId: 'audius',
+          streamUrl: 'https://audio.example/stream.mp3',
+          alternatives: [
+            Track(
+              id: 'jamendo-43',
+              title: 'Night Drive',
+              artist: 'Aurel Artist',
+              providerId: 'jamendo',
+              downloadUrl: 'http://audio.example/download.mp3',
+              downloadAllowed: true,
+            ),
+          ],
+        );
 
-      expect(primary.hasDownloadableSource, isFalse);
-    });
+        expect(primary.hasDownloadableSource, isFalse);
+      },
+    );
 
     test('keeps metadata-only records without a permitted file ineligible', () {
       const metadata = Track(
@@ -718,5 +735,5 @@ void main() {
       expect(metadata.hasDownloadableSource, isFalse);
     });
   });
-
 }
+Formatted 1 file (1 changed) in 0.01 seconds.
