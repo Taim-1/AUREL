@@ -60,8 +60,8 @@ void main() {
             id: 'jamendo-42',
             title: 'Golden Hour',
             artist: 'Aurel Artist',
-            providerId: 'jamendo',
-            providerName: 'Jamendo',
+            providerId: 'wikimedia_commons',
+            providerName: 'Wikimedia Commons',
             streamUrl: 'https://audio.example/golden-hour.mp3',
             downloadUrl: 'https://audio.example/golden-hour-download.mp3',
             downloadAllowed: true,
@@ -72,7 +72,7 @@ void main() {
       final prepared = await createCatalog().prepareTrackForDownload(primary);
 
       expect(prepared.id, primary.id);
-      expect(prepared.providerId, 'jamendo');
+      expect(prepared.providerId, 'wikimedia_commons');
       expect(
         prepared.downloadUrl,
         'https://audio.example/golden-hour-download.mp3',
@@ -81,7 +81,7 @@ void main() {
       expect(prepared.alternatives, isEmpty);
     });
 
-    test('prefers the primary recording when it permits a direct download', () async {
+    test('skips Jamendo offline access and selects an eligible alternative', () async {
       const primary = Track(
         id: 'jamendo-43',
         title: 'Night Drive',
@@ -104,8 +104,8 @@ void main() {
       final prepared = await createCatalog().prepareTrackForDownload(primary);
 
       expect(prepared.id, primary.id);
-      expect(prepared.providerId, 'jamendo');
-      expect(prepared.downloadUrl, primary.downloadUrl);
+      expect(prepared.providerId, 'audius');
+      expect(prepared.downloadUrl, 'https://audio.example/alternative.mp3');
     });
 
     test('keeps eligible no-ID alternatives from separate providers distinct', () async {
@@ -143,14 +143,11 @@ void main() {
 
       final prepared = await createCatalog().prepareTrackForDownload(primary);
 
-      expect(prepared.providerId, 'jamendo');
-      expect(prepared.downloadUrl, 'https://audio.example/jamendo-download.mp3');
+      expect(prepared.providerId, 'audius');
+      expect(prepared.downloadUrl, 'https://audio.example/audius-download.mp3');
       expect(prepared.alternatives, hasLength(1));
-      expect(prepared.alternatives.single.providerId, 'audius');
-      expect(
-        prepared.alternatives.single.downloadUrl,
-        'https://audio.example/audius-download.mp3',
-      );
+      expect(prepared.alternatives.single.providerId, 'jamendo');
+      expect(prepared.alternatives.single.canDownloadDirectly, isFalse);
     });
 
     test('does not prepare a metadata-only track or an insecure alternative', () async {

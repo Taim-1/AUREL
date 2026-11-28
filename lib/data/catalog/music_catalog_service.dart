@@ -190,7 +190,7 @@ class MusicCatalogService {
         () => openverse.search(
           normalized,
           page: page + 1,
-          pageSize: 15,
+          pageSize: 20,
           cancelToken: cancelToken,
         ),
       ),
@@ -199,7 +199,7 @@ class MusicCatalogService {
         () => internetArchive.search(
           normalized,
           page: page,
-          pageSize: 12,
+          pageSize: 20,
           cancelToken: cancelToken,
         ),
       ),
@@ -277,7 +277,7 @@ class MusicCatalogService {
         () => openverse.search(
           'instrumental music',
           page: page + 1,
-          pageSize: 15,
+          pageSize: 20,
           cancelToken: cancelToken,
         ),
       ),
@@ -286,7 +286,7 @@ class MusicCatalogService {
         () => internetArchive.search(
           'music',
           page: page,
-          pageSize: 12,
+          pageSize: 20,
           cancelToken: cancelToken,
         ),
       ),
@@ -571,8 +571,8 @@ class MusicCatalogService {
       'SoundCloud': pageSize,
       'Spotify': 10,
       'Apple Music': 15,
-      'Openverse': 15,
-      'Internet Archive': 12,
+      'Openverse': 20,
+      'Internet Archive': 20,
       'Open audio': 20,
       'Recording metadata': 25,
       'Last.fm discovery': pageSize,

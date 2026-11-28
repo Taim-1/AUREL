@@ -29,7 +29,7 @@ class DownloadService {
     void Function(int received, int total)? onProgress,
   }) async {
     final downloadUri = Uri.tryParse(track.downloadUrl.trim());
-    if (!track.downloadAllowed ||
+    if (!track.canDownloadDirectly ||
         downloadUri == null ||
         downloadUri.scheme != 'https' ||
         downloadUri.host.isEmpty) {

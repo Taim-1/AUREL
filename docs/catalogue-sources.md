@@ -7,7 +7,7 @@ This document describes the default provider configuration. A free API does not 
 | Source | Role | Access and usage notes |
 | --- | --- | --- |
 | Audius | Search, trending and playable audio | Public API access works without a key; the optional API key is a rate-limit credential. Use only tracks that the API exposes as streamable. |
-| Jamendo | Search and popular playable tracks | Requires the registered application ID. Jamendo's API is free for non-commercial use only; commercial use, including monetized apps, requires a separate licensing quote. Download only when the individual track explicitly permits it. |
+| Jamendo | Search and popular playable tracks | Requires the registered application ID. Jamendo's free API access is for non-commercial apps; AUREL stays ad-free and subscription-free. Jamendo's API terms prohibit designing the app for offline access, so AUREL streams Jamendo tracks only and never offers them as downloads. |
 | Internet Archive | Open audio search and playback | Uses the public Advanced Search and item metadata APIs. A track is surfaced only when its item has an explicitly supported CC BY, CC BY-SA, CC0 or Public Domain Mark declaration and a public audio file. |
 | Openverse | Openly licensed audio search | Uses anonymous API access in the default app configuration. The response's individual license, media type, secure media URL and source page are checked before playback. |
 | Wikimedia Commons | Open audio search and playback | Uses the public MediaWiki API. A track is surfaced only when its audio MIME type, secure file URL and individual license metadata pass validation. |
@@ -38,6 +38,7 @@ The optional SoundCloud, Spotify and Apple Music paths are controlled by MusicCa
 4. Do not merge different recordings or meaningful versions just to inflate the result count.
 5. Respect provider rate limits; do not scrape websites or bypass access controls.
 6. No paid plan, billing enablement or new paid developer account is required by the default configuration.
+7. Jamendo audio is stream-only in AUREL; never enable Jamendo offline downloads or persistent copies.
 
 ## Official references
 

@@ -84,7 +84,9 @@ class Track {
   /// A primary catalogue result may be stream-only while a same-recording
   /// alternative permits offline saving.
   bool get canDownloadDirectly =>
-      downloadAllowed && _isSecureHttpsUrl(downloadUrl);
+      providerId.toLowerCase() != 'jamendo' &&
+      downloadAllowed &&
+      _isSecureHttpsUrl(downloadUrl);
 
   bool get hasDownloadableSource =>
       canDownloadDirectly || alternatives.any(
@@ -116,8 +118,6 @@ class Track {
     final seconds = rawDuration is num
         ? rawDuration.round()
         : int.tryParse(rawDuration?.toString() ?? '') ?? 0;
-    final download = (json['audiodownload'] ?? '').toString();
-
     return Track(
       id: (json['id'] ?? '').toString(),
       title: (json['name'] ?? 'Unknown track').toString(),
@@ -125,11 +125,12 @@ class Track {
       album: (json['album_name'] ?? '').toString(),
       artworkUrl: (json['album_image'] ?? json['image'] ?? '').toString(),
       streamUrl: audio,
-      downloadUrl: download,
+      // Jamendo API terms prohibit designing the application for offline
+      // access. AUREL uses the Jamendo stream endpoint only.
+      downloadUrl: '',
       licenseUrl: (json['license_ccurl'] ?? '').toString(),
       durationMs: seconds * 1000,
-      downloadAllowed: json['audiodownload_allowed'] == true &&
-          _isSecureHttpsUrl(download),
+      downloadAllowed: false,
       providerId: 'jamendo',
       providerName: 'Jamendo',
       sourceUrl: (json['shareurl'] ?? '').toString(),

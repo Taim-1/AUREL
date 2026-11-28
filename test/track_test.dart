@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('Track.fromJamendo', () {
-    test('maps stream, artwork, duration and per-track download permission', () {
+    test('maps Jamendo metadata and stream while keeping the API stream-only', () {
       final track = Track.fromJamendo({
         'id': 'track-1',
         'name': 'Golden Hour',
@@ -24,7 +24,9 @@ void main() {
       expect(track.album, 'First Light');
       expect(track.durationMs, 205000);
       expect(track.artworkUrl, 'https://example.com/art.jpg');
-      expect(track.downloadAllowed, isTrue);
+      expect(track.downloadAllowed, isFalse);
+      expect(track.downloadUrl, isEmpty);
+      expect(track.canDownloadDirectly, isFalse);
       expect(track.licenseUrl, contains('creativecommons.org'));
       expect(track.recordingId, 'USABC2600001');
       expect(track.providerId, 'jamendo');
@@ -64,6 +66,7 @@ void main() {
       });
 
       expect(track.downloadAllowed, isFalse);
+      expect(track.downloadUrl, isEmpty);
     });
   });
 
