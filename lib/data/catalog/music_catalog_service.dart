@@ -648,4 +648,3 @@ class _CatalogCacheEntry {
   final CatalogPage page;
   final DateTime expiresAt;
 }
-Formatted 1 file (1 changed) in 0.01 seconds.
