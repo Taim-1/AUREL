@@ -151,6 +151,9 @@ class MusicCatalogService {
     if (cached != null) return cached;
 
     final offset = page * pageSize;
+    // Default discovery is intentionally popularity-first. Broad open-audio
+    // indexes remain available for exact user searches, but are not allowed
+    // to flood Home/Discover with obscure long-tail recordings.
     final collected = await _collect([
       _SourceRequest(
         'Jamendo',
@@ -293,24 +296,6 @@ class MusicCatalogService {
           cancelToken: cancelToken,
         ),
       ),
-      _SourceRequest(
-        'Openverse',
-        () => openverse.search(
-          'instrumental music',
-          page: page + 1,
-          pageSize: 20,
-          cancelToken: cancelToken,
-        ),
-      ),
-      _SourceRequest(
-        'Internet Archive',
-        () => internetArchive.search(
-          'music',
-          page: page,
-          pageSize: 20,
-          cancelToken: cancelToken,
-        ),
-      ),
       if (enableSoundCloud)
         _SourceRequest(
           'SoundCloud',
@@ -338,14 +323,6 @@ class MusicCatalogService {
             cancelToken: cancelToken,
           ),
         ),
-      _SourceRequest(
-        'Open audio',
-        () => wikimediaCommons.search(
-          'instrumental music',
-          page: page,
-          cancelToken: cancelToken,
-        ),
-      ),
     ]);
     final result = _buildPage(collected);
     _writeCache(cacheKey, result);
