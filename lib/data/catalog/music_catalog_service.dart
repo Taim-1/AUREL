@@ -536,7 +536,10 @@ class MusicCatalogService {
           .recordingMbid;
       var strongestEvidence = selected;
       for (final candidate in best.skip(1)) {
-        if (CatalogRanking.comparePopularityEvidence(candidate, strongestEvidence) <
+        if (CatalogRanking.comparePopularityEvidence(
+              candidate,
+              strongestEvidence,
+            ) <
             0) {
           strongestEvidence = candidate;
         }
@@ -645,3 +648,4 @@ class _CatalogCacheEntry {
   final CatalogPage page;
   final DateTime expiresAt;
 }
+Formatted 1 file (1 changed) in 0.01 seconds.
