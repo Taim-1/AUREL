@@ -556,6 +556,34 @@ void main() {
     });
   });
 
+  group('Popularity evidence persistence', () {
+    test('preserves chart provenance, scope, tier and rank', () {
+      const original = Track(
+        id: 'listenbrainz-recording',
+        title: 'A famous recording',
+        artist: 'A known artist',
+        providerId: 'listenbrainz',
+        providerName: 'ListenBrainz',
+        isPlayable: false,
+        isMetadataOnly: true,
+        popularityTier: 5,
+        popularityRank: 12,
+        popularitySource: 'listenbrainz',
+        popularityChart: 'sitewide top recordings',
+        popularityScope: 'global all-time',
+      );
+
+      final restored = Track.fromJson(original.toJson());
+
+      expect(restored.popularityTier, 5);
+      expect(restored.popularityRank, 12);
+      expect(restored.popularitySource, 'listenbrainz');
+      expect(restored.popularityChart, 'sitewide top recordings');
+      expect(restored.popularityScope, 'global all-time');
+      expect(restored.canPlay, isFalse);
+    });
+  });
+
   group('MusicBrainz recording identity', () {
     test('keeps recording MBID separate from ISRC for MusicBrainz', () {
       final track = Track.fromMusicBrainz({
