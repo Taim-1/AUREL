@@ -7,7 +7,7 @@ This document describes the default provider configuration. A free API does not 
 | Source | Role | Access and usage notes |
 | --- | --- | --- |
 | Audius | Search, trending and playable audio | Public API access works without a key; the optional API key is a rate-limit credential. Use only tracks that the API exposes as streamable. |
-| Jamendo | Search and popular playable tracks | Requires the registered application ID. The app must stay within the usage category and licensing terms selected for the Jamendo application. Download only when the individual track explicitly permits it. |
+| Jamendo | Search and popular playable tracks | Requires the registered application ID. Jamendo's API is free for non-commercial use only; commercial use, including monetized apps, requires a separate licensing quote. Download only when the individual track explicitly permits it. |
 | Internet Archive | Open audio search and playback | Uses the public Advanced Search and item metadata APIs. A track is surfaced only when its item has an explicitly supported CC BY, CC BY-SA, CC0 or Public Domain Mark declaration and a public audio file. |
 | Openverse | Openly licensed audio search | Uses anonymous API access in the default app configuration. The response's individual license, media type, secure media URL and source page are checked before playback. |
 | Wikimedia Commons | Open audio search and playback | Uses the public MediaWiki API. A track is surfaced only when its audio MIME type, secure file URL and individual license metadata pass validation. |
