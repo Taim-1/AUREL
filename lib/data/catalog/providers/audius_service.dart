@@ -4,19 +4,19 @@ import '../../models/track.dart';
 
 class AudiusService {
   AudiusService({Dio? dio, String? apiKey})
-      : _apiKey = apiKey ??
-            const String.fromEnvironment('AUDIUS_API_KEY'),
-        _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: 'https://api.audius.co/v1/',
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 20),
-                sendTimeout: const Duration(seconds: 12),
-                responseType: ResponseType.json,
-                headers: const {'Accept': 'application/json'},
-              ),
-            );
+    : _apiKey = apiKey ?? const String.fromEnvironment('AUDIUS_API_KEY'),
+      _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://api.audius.co/v1/',
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 20),
+              sendTimeout: const Duration(seconds: 12),
+              responseType: ResponseType.json,
+              headers: const {'Accept': 'application/json'},
+            ),
+          );
 
   final Dio _dio;
   final String _apiKey;
@@ -33,21 +33,15 @@ class AudiusService {
     final normalized = query.trim();
     if (normalized.isEmpty) return const [];
 
-    final body = await _get(
-      'tracks/search',
-      {
-        'query': normalized,
-        'sort_method': 'popular',
-        'app_name': 'AUREL',
-        'limit': _safeLimit(limit),
-        'offset': _safeOffset(offset),
-      },
-      cancelToken: cancelToken,
-    );
+    final body = await _get('tracks/search', {
+      'query': normalized,
+      'sort_method': 'popular',
+      'app_name': 'AUREL',
+      'limit': _safeLimit(limit),
+      'offset': _safeOffset(offset),
+    }, cancelToken: cancelToken);
     return _rankByPosition(_parseTracks(body), baseScore: 35);
   }
-
-
 
   Future<List<Track>> trending({
     int limit = 25,
@@ -55,33 +49,26 @@ class AudiusService {
     String time = 'allTime',
     CancelToken? cancelToken,
   }) async {
-    final body = await _get(
-      'tracks/trending',
-      {
-        'time': time,
-        'app_name': 'AUREL',
-        'limit': _safeLimit(limit),
-        'offset': _safeOffset(offset),
-      },
-      cancelToken: cancelToken,
-    );
+    final body = await _get('tracks/trending', {
+      'time': time,
+      'app_name': 'AUREL',
+      'limit': _safeLimit(limit),
+      'offset': _safeOffset(offset),
+    }, cancelToken: cancelToken);
     return _rankByPosition(_parseTracks(body), baseScore: 150);
   }
 
   List<Track> _rankByPosition(
     List<Track> tracks, {
     required double baseScore,
-  }) =>
-      List<Track>.generate(tracks.length, (index) {
-        final withinSource = tracks.isEmpty
-            ? 0.0
-            : (tracks.length - index) / tracks.length;
-        return tracks[index].copyWith(
-          popularityScore: baseScore + withinSource * 10,
-        );
-      }, growable: false);
-
-
+  }) => List<Track>.generate(tracks.length, (index) {
+    final withinSource = tracks.isEmpty
+        ? 0.0
+        : (tracks.length - index) / tracks.length;
+    return tracks[index].copyWith(
+      popularityScore: baseScore + withinSource * 10,
+    );
+  }, growable: false);
 
   Future<Map<String, dynamic>> _get(
     String path,
@@ -97,12 +84,12 @@ class AudiusService {
       );
       final body = response.data;
       if (body == null) {
-        throw const AudiusException('The music catalogue returned an empty response.');
+        throw const AudiusException(
+          'The music catalogue returned an empty response.',
+        );
       }
       if (response.statusCode == 429) {
-        throw const AudiusException(
-          'Music search is busy. Try again shortly.',
-        );
+        throw const AudiusException('Music search is busy. Try again shortly.');
       }
       return body;
     } on DioException catch (error) {
@@ -112,8 +99,8 @@ class AudiusService {
         status == 429
             ? 'Music search is busy. Try again shortly.'
             : status == 401 || status == 403
-                ? 'Music catalogue access is unavailable.'
-                : 'A music collection could not be reached. Check your connection.',
+            ? 'Music catalogue access is unavailable.'
+            : 'A music collection could not be reached. Check your connection.',
       );
     }
   }
@@ -121,7 +108,9 @@ class AudiusService {
   List<Track> _parseTracks(Map<String, dynamic> body) {
     final raw = body['data'];
     if (raw is! List) {
-      throw const AudiusException('The music catalogue returned an unreadable track list.');
+      throw const AudiusException(
+        'The music catalogue returned an unreadable track list.',
+      );
     }
     return raw
         .whereType<Map>()
