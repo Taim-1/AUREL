@@ -58,7 +58,13 @@ class LastFmCatalogService {
       _throwForApiError(response.data);
       final chart = response.data?['tracks'];
       final rawTracks = chart is Map ? chart['track'] : null;
-      return _rankByPosition(_parseTracks(rawTracks), tier: 5, chart: 'top tracks', scope: 'Last.fm global chart');
+      return _rankByPosition(
+        _parseTracks(rawTracks),
+        tier: 5,
+        chart: 'top tracks',
+        scope: 'Last.fm global chart',
+        rankOffset: (page - 1) * limit.clamp(1, 100),
+      );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       throw const LastFmCatalogException(
@@ -100,7 +106,13 @@ class LastFmCatalogService {
       _throwForApiError(response.data);
       final topTracks = response.data?['toptracks'];
       final rawTracks = topTracks is Map ? topTracks['track'] : null;
-      return _rankByPosition(_parseTracks(rawTracks), tier: 3, chart: 'artist top tracks', scope: 'Last.fm artist');
+      return _rankByPosition(
+        _parseTracks(rawTracks),
+        tier: 3,
+        chart: 'artist top tracks',
+        scope: 'Last.fm artist',
+        rankOffset: (page - 1) * limit.clamp(1, 100),
+      );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       final status = error.response?.statusCode;
@@ -214,7 +226,13 @@ class LastFmCatalogService {
       final results = response.data?['results'];
       final matches = results is Map ? results['trackmatches'] : null;
       final rawTracks = matches is Map ? matches['track'] : null;
-      return _rankByPosition(_parseTracks(rawTracks), tier: 1, chart: 'search results', scope: 'Last.fm search');
+      return _rankByPosition(
+        _parseTracks(rawTracks),
+        tier: 1,
+        chart: 'search results',
+        scope: 'Last.fm search',
+        rankOffset: (page - 1) * limit.clamp(1, 100),
+      );
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       final status = error.response?.statusCode;
@@ -235,11 +253,12 @@ class LastFmCatalogService {
     required int tier,
     required String chart,
     required String scope,
+    int rankOffset = 0,
   }) =>
       List<Track>.generate(tracks.length, (index) {
         return tracks[index].copyWith(
           popularityTier: tier,
-          popularityRank: index + 1,
+          popularityRank: rankOffset + index + 1,
           popularitySource: 'lastfm',
           popularityChart: chart,
           popularityScope: scope,
