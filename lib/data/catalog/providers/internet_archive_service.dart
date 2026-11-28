@@ -110,7 +110,7 @@ class InternetArchiveService {
   }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
-        'https://archive.org/metadata/' + identifier,
+        'https://archive.org/metadata/' + Uri.encodeComponent(identifier),
         cancelToken: cancelToken,
       );
       final body = response.data;
@@ -242,7 +242,7 @@ class InternetArchiveService {
         (uri.hasPort && uri.port != 80 && uri.port != 443)) {
       return '';
     }
-    return uri.replace(scheme: 'https', port: null).toString();
+    return 'https://creativecommons.org' + uri.path;
   }
 
   String? _licenseName(String url) {
