@@ -40,8 +40,12 @@ class InternetArchiveService {
     if (safeQuery.isEmpty) return const [];
 
     try {
-      final searchExpression =
-          'mediatype:audio AND (title:"$safeQuery" OR creator:"$safeQuery" OR subject:"$safeQuery")';
+      final searchExpression = [
+        'mediatype:audio AND',
+        '(title:"$safeQuery"',
+        'OR creator:"$safeQuery"',
+        'OR subject:"$safeQuery")',
+      ].join(' ');
       final response = await _dio.get<Map<String, dynamic>>(
         'https://archive.org/advancedsearch.php',
         queryParameters: {

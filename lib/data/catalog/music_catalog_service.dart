@@ -177,32 +177,32 @@ class MusicCatalogService {
         _SourceRequest(
           'SoundCloud',
           () => soundcloud.search(
-          normalized,
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
+            normalized,
+            limit: pageSize,
+            offset: offset,
+            cancelToken: cancelToken,
+          ),
         ),
-      ),
       if (enableSpotifyMetadata)
         _SourceRequest(
           'Spotify',
           () => spotify.search(
-          normalized,
-          limit: 10,
-          offset: page * 10,
-          cancelToken: cancelToken,
+            normalized,
+            limit: 10,
+            offset: page * 10,
+            cancelToken: cancelToken,
+          ),
         ),
-      ),
       if (enableAppleMusicMetadata)
         _SourceRequest(
           'Apple Music',
           () => appleMusic.search(
-          normalized,
-          limit: 15,
-          offset: page * 15,
-          cancelToken: cancelToken,
+            normalized,
+            limit: 15,
+            offset: page * 15,
+            cancelToken: cancelToken,
+          ),
         ),
-      ),
       _SourceRequest(
         'Openverse',
         () => openverse.search(
@@ -320,13 +320,13 @@ class MusicCatalogService {
       if (enableSoundCloud)
         _SourceRequest(
           'SoundCloud',
-        () => soundcloud.search(
-          'trending music',
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
+          () => soundcloud.search(
+            'trending music',
+            limit: pageSize,
+            offset: offset,
+            cancelToken: cancelToken,
+          ),
         ),
-      ),
       _SourceRequest(
         'ListenBrainz global charts',
         () => listenBrainz.sitewideTopRecordings(
@@ -660,7 +660,6 @@ class _CollectedSources {
 
   final Map<String, _SourceResult> sources;
 }
-
 
 class _CatalogCacheEntry {
   const _CatalogCacheEntry(this.page, this.expiresAt);

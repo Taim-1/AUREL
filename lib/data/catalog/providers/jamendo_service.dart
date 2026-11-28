@@ -8,14 +8,14 @@ class JamendoService {
       : _dio = dio ??
             Dio(
               BaseOptions(
-            baseUrl: 'https://api.jamendo.com/v3.0/',
-            connectTimeout: const Duration(seconds: 12),
-            receiveTimeout: const Duration(seconds: 20),
-            sendTimeout: const Duration(seconds: 12),
-            responseType: ResponseType.json,
-            headers: const {'Accept': 'application/json'},
-          ),
-        );
+                baseUrl: 'https://api.jamendo.com/v3.0/',
+                connectTimeout: const Duration(seconds: 12),
+                receiveTimeout: const Duration(seconds: 20),
+                sendTimeout: const Duration(seconds: 12),
+                responseType: ResponseType.json,
+                headers: const {'Accept': 'application/json'},
+              ),
+            );
 
   final LibraryRepository _repository;
   final Dio _dio;
@@ -91,7 +91,7 @@ class JamendoService {
         .where((tag) => tag.isNotEmpty)
         .toSet()
         .toList(growable: false);
-    if (normalizedTags.isEmpty) return Future.value(const []);
+    if (normalizedTags.isEmpty) return Future.value(const <Track>[]);
 
     return _requestTracks({
       'fuzzytags': normalizedTags.join(' '),
