@@ -52,7 +52,13 @@ class JamendoService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(tracks, tier: 2, chart: 'popular', scope: 'Jamendo');
+    return _rankByPosition(
+      tracks,
+      tier: 2,
+      chart: 'popular',
+      scope: 'Jamendo',
+      rankOffset: offset,
+    );
   }
 
   Future<List<Track>> search(
@@ -71,7 +77,13 @@ class JamendoService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(tracks, tier: 1, chart: 'popular search', scope: 'Jamendo search');
+    return _rankByPosition(
+      tracks,
+      tier: 1,
+      chart: 'popular search',
+      scope: 'Jamendo search',
+      rankOffset: offset,
+    );
   }
 
   Future<List<Track>> byTag(
@@ -88,7 +100,13 @@ class JamendoService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(tracks, tier: 2, chart: 'popular tag results', scope: 'Jamendo');
+    return _rankByPosition(
+      tracks,
+      tier: 2,
+      chart: 'popular tag results',
+      scope: 'Jamendo',
+      rankOffset: offset,
+    );
   }
 
   /// Searches a union of genre, instrument and theme tags in one request.
@@ -113,7 +131,13 @@ class JamendoService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(tracks, tier: 2, chart: 'monthly popular genre results', scope: 'Jamendo genres');
+    return _rankByPosition(
+      tracks,
+      tier: 2,
+      chart: 'monthly popular genre results',
+      scope: 'Jamendo genres',
+      rankOffset: offset,
+    );
   }
 
   List<Track> _rankByPosition(
@@ -121,10 +145,11 @@ class JamendoService {
     required int tier,
     required String chart,
     required String scope,
+    int rankOffset = 0,
   }) => List<Track>.generate(tracks.length, (index) {
     return tracks[index].copyWith(
       popularityTier: tier,
-      popularityRank: index + 1,
+      popularityRank: rankOffset + index + 1,
       popularitySource: 'jamendo',
       popularityChart: chart,
       popularityScope: scope,
