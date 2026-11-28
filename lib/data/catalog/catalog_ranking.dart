@@ -48,6 +48,23 @@ class CatalogRanking {
     return a.id.compareTo(b.id);
   }
 
+  /// User-facing ordering: after playback eligibility, tracks with explicit
+  /// popularity evidence from catalogue charts/search ranking appear first.
+  /// Provider priority remains the deterministic tie-breaker and still decides
+  /// which same-recording copy is selected for playback.
+  static int compareForDisplay(Track a, Track b) {
+    final playable = _descending(a.canPlay ? 1 : 0, b.canPlay ? 1 : 0);
+    if (playable != 0) return playable;
+
+    final local = _descending(a.isLocal ? 1 : 0, b.isLocal ? 1 : 0);
+    if (local != 0) return local;
+
+    final popularity = b.popularityScore.compareTo(a.popularityScore);
+    if (popularity != 0) return popularity;
+
+    return compare(a, b);
+  }
+
   static int _qualityScore(Track track) {
     var score = 0;
     if (track.recordingId.trim().isNotEmpty) score += 8;
