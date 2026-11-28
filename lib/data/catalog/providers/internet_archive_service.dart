@@ -26,8 +26,6 @@ class InternetArchiveService {
     final normalized = query.trim();
     if (normalized.isEmpty) return const [];
 
-    // Search title, creator and subject. The previous title-only query missed
-    // artist searches and many archive records whose artist is indexed as creator.
     var safeQuery = normalized;
     for (final marker in const [
       '"', ':', '/', '+', '-', '!', '(', ')', '{', '}', '[', ']',
@@ -42,10 +40,17 @@ class InternetArchiveService {
     if (safeQuery.isEmpty) return const [];
 
     try {
+      final searchExpression = 'mediatype:audio AND (title:"' +
+          safeQuery +
+          '" OR creator:"' +
+          safeQuery +
+          '" OR subject:"' +
+          safeQuery +
+          '")';
       final response = await _dio.get<Map<String, dynamic>>(
         'https://archive.org/advancedsearch.php',
         queryParameters: {
-          'q': 'mediatype:audio AND (title:"$safeQuery" OR creator:"$safeQuery" OR subject:"$safeQuery")',
+          'q': searchExpression,
           'fl[]': [
             'identifier',
             'title',
@@ -105,14 +110,18 @@ class InternetArchiveService {
   }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
-        'https://archive.org/metadata/$identifier',
+        'https://archive.org/metadata/' + identifier,
         cancelToken: cancelToken,
       );
       final body = response.data;
       if (body == null) return null;
 
       final metadata = body['metadata'];
-      if (metadata is! Map) return null;
+      if (metadata is! Map ||
+          (metadata['mediatype'] ?? '').toString().toLowerCase() != 'audio') {
+        return null;
+      }
+
       final licenseUrl = _canonicalLicenseUrl(
         _firstString(metadata['licenseurl']),
       );
@@ -125,7 +134,9 @@ class InternetArchiveService {
           .whereType<Map>()
           .where(_isPublicAudioFile)
           .toList(growable: false)
-        ..sort((a, b) => _fileRank(_fileName(a)).compareTo(_fileRank(_fileName(b))));
+        ..sort(
+          (a, b) => _fileRank(_fileName(a)).compareTo(_fileRank(_fileName(b))),
+        );
       if (candidates.isEmpty) return null;
 
       final fileName = _fileName(candidates.first);
@@ -136,15 +147,29 @@ class InternetArchiveService {
       final album = _firstString(metadata['album']);
       final runtime = _firstString(metadata['runtime']);
       final seconds = double.tryParse(runtime) ?? 0;
-      final mediaUrl =
-          'https://archive.org/download/${Uri.encodeComponent(identifier)}/${Uri.encodeComponent(fileName)}';
+      final encodedIdentifier = Uri.encodeComponent(identifier);
+      final mediaUrl = 'https://archive.org/download/' +
+          encodedIdentifier +
+          '/' +
+          Uri.encodeComponent(fileName);
       if (!_isSecureArchiveUrl(mediaUrl)) return null;
+
       final sourceUrl =
-          'https://archive.org/details/${Uri.encodeComponent(identifier)}';
-      final attribution =
-          '"${title.isEmpty ? 'Untitled audio' : title}" by '
-          '${artist.isEmpty ? 'Internet Archive contributor' : artist}. '
-          'Source: $sourceUrl. License: $licenseName ($licenseUrl).';
+          'https://archive.org/details/' + encodedIdentifier;
+      final attributionTitle = title.isEmpty ? 'Untitled audio' : title;
+      final attributionArtist =
+          artist.isEmpty ? 'Internet Archive contributor' : artist;
+      final attribution = '"' +
+          attributionTitle +
+          '" by ' +
+          attributionArtist +
+          '. Source: ' +
+          sourceUrl +
+          '. License: ' +
+          licenseName +
+          ' (' +
+          licenseUrl +
+          ').';
 
       return Track.fromInternetArchive(
         identifier: identifier,
@@ -152,7 +177,7 @@ class InternetArchiveService {
         artist: artist,
         album: album,
         artworkUrl:
-            'https://archive.org/services/img/${Uri.encodeComponent(identifier)}',
+            'https://archive.org/services/img/' + encodedIdentifier,
         mediaUrl: mediaUrl,
         sourceUrl: sourceUrl,
         licenseUrl: licenseUrl,
@@ -170,7 +195,8 @@ class InternetArchiveService {
 
   bool _isPublicAudioFile(Map file) {
     final name = _fileName(file).toLowerCase();
-    final isPrivate = (file['private'] ?? false).toString().toLowerCase() == 'true';
+    final isPrivate =
+        (file['private'] ?? false).toString().toLowerCase() == 'true';
     final source = (file['source'] ?? '').toString().toLowerCase();
     if (isPrivate || source == 'metadata') return false;
     return const [
@@ -226,59 +252,18 @@ class InternetArchiveService {
         uri.host.toLowerCase() != 'creativecommons.org') {
       return null;
     }
+
     final path = uri.path.toLowerCase();
-    final bySa = RegExp(r'/licenses/by-sa/([0-9.]+)/?
-}
+    final bySa = RegExp(r'/licenses/by-sa/([0-9.]+)/?$').firstMatch(path);
+    if (bySa != null) return 'CC BY-SA ' + (bySa.group(1) ?? '');
 
-class InternetArchiveException implements Exception {
-  const InternetArchiveException(this.message);
+    final by = RegExp(r'/licenses/by/([0-9.]+)/?$').firstMatch(path);
+    if (by != null) return 'CC BY ' + (by.group(1) ?? '');
 
-  final String message;
-
-  @override
-  String toString() => message;
-}
-).firstMatch(path);
-    if (bySa != null) return 'CC BY-SA ${bySa.group(1)}';
-    final by = RegExp(r'/licenses/by/([0-9.]+)/?
-}
-
-class InternetArchiveException implements Exception {
-  const InternetArchiveException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
-).firstMatch(path);
-    if (by != null) return 'CC BY ${by.group(1)}';
-    if (RegExp(r'/publicdomain/zero/([0-9.]+)/?
-}
-
-class InternetArchiveException implements Exception {
-  const InternetArchiveException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
-).hasMatch(path)) {
+    if (RegExp(r'/publicdomain/zero/([0-9.]+)/?$').hasMatch(path)) {
       return 'CC0';
     }
-    if (RegExp(r'/publicdomain/mark/([0-9.]+)/?
-}
-
-class InternetArchiveException implements Exception {
-  const InternetArchiveException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
-).hasMatch(path)) {
+    if (RegExp(r'/publicdomain/mark/([0-9.]+)/?$').hasMatch(path)) {
       return 'Public Domain Mark';
     }
     return null;
