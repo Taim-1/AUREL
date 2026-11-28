@@ -40,7 +40,13 @@ class AudiusService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(_parseTracks(body), tier: 1, chart: 'popular search', scope: 'Audius search');
+    return _rankByPosition(
+      _parseTracks(body),
+      tier: 1,
+      chart: 'popular search',
+      scope: 'Audius search',
+      rankOffset: offset,
+    );
   }
 
   Future<List<Track>> trending({
@@ -55,7 +61,13 @@ class AudiusService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(_parseTracks(body), tier: 2, chart: 'trending', scope: 'Audius');
+    return _rankByPosition(
+      _parseTracks(body),
+      tier: 2,
+      chart: 'trending',
+      scope: 'Audius',
+      rankOffset: offset,
+    );
   }
 
   List<Track> _rankByPosition(
@@ -63,10 +75,11 @@ class AudiusService {
     required int tier,
     required String chart,
     required String scope,
+    int rankOffset = 0,
   }) => List<Track>.generate(tracks.length, (index) {
     return tracks[index].copyWith(
       popularityTier: tier,
-      popularityRank: index + 1,
+      popularityRank: rankOffset + index + 1,
       popularitySource: 'audius',
       popularityChart: chart,
       popularityScope: scope,
