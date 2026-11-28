@@ -104,7 +104,7 @@ Count a recording once, regardless of how many providers return it. Count distin
 
 ## Practical delivery phases
 
-1. **Stabilize popularity semantics:** make chart provenance and scope explicit; remove any score that falsely implies cross-provider global popularity.
+1. **Stabilize popularity semantics:** chart provenance, scope, evidence tier and real rank are now represented separately in Track; provider-local ranks no longer masquerade as a shared global score. Home/Discover only shows playable recordings with a popularity signal.
 2. **Build a trusted popular seed:** collect only chart/listening sources whose terms permit AUREL's intended public use; include multiple regions and genres when permitted.
 3. **Resolve identities:** match seed entries to MBID/ISRC and preserve version distinctions.
 4. **Resolve authorized audio:** query permitted playback providers for the exact recording and validate rights before enabling Play.
