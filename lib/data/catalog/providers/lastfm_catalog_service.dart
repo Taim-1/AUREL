@@ -58,7 +58,7 @@ class LastFmCatalogService {
       _throwForApiError(response.data);
       final chart = response.data?['tracks'];
       final rawTracks = chart is Map ? chart['track'] : null;
-      return _rankByPosition(_parseTracks(rawTracks), tier: 4, chart: 'top tracks', scope: 'Last.fm global chart');
+      return _rankByPosition(_parseTracks(rawTracks), tier: 5, chart: 'top tracks', scope: 'Last.fm global chart');
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       throw const LastFmCatalogException(
