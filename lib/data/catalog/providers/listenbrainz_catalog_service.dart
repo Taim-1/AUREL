@@ -50,13 +50,15 @@ class ListenBrainzCatalogService {
           .where((track) => track.id.isNotEmpty)
           .toList(growable: false);
 
-      // Preserve the ordinal position in ListenBrainz's site-wide chart.
-      // This remains metadata only and never creates an audio stream.
+      // Global listening-statistics chart, not an audio host. Keep its
+      // provenance and actual one-based rank; do not invent a shared score.
       return List<Track>.generate(tracks.length, (index) {
-        final globalRank = offset + index;
-        final normalizedRank = (1000 - globalRank.clamp(0, 999)) / 1000;
         return tracks[index].copyWith(
-          popularityScore: 300 + normalizedRank * 100,
+          popularityTier: 5,
+          popularityRank: offset + index + 1,
+          popularitySource: 'listenbrainz',
+          popularityChart: 'sitewide top recordings',
+          popularityScope: 'global all-time',
         );
       }, growable: false);
     } on DioException catch (error) {
