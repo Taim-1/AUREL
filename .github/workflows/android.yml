@@ -179,6 +179,17 @@ jobs:
       - name: Generate AUREL launcher icons
         run: dart run flutter_launcher_icons
 
+      - name: Export Dart formatter output for repair
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in lib/data/catalog/music_catalog_service.dart lib/data/catalog/providers/lastfm_catalog_service.dart lib/data/models/track.dart test/catalog_ranking_test.dart test/track_test.dart; do
+            echo "FORMATTER_FILE_BEGIN:$file"
+            dart format --output=show "$file" 2>/dev/null | base64 -w0
+            echo
+            echo "FORMATTER_FILE_END:$file"
+          done
+
       - name: Check formatting of changed Dart sources
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
