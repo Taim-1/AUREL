@@ -40,13 +40,8 @@ class InternetArchiveService {
     if (safeQuery.isEmpty) return const [];
 
     try {
-      final searchExpression = 'mediatype:audio AND (title:"' +
-          safeQuery +
-          '" OR creator:"' +
-          safeQuery +
-          '" OR subject:"' +
-          safeQuery +
-          '")';
+      final searchExpression =
+          'mediatype:audio AND (title:"$safeQuery" OR creator:"$safeQuery" OR subject:"$safeQuery")';
       final response = await _dio.get<Map<String, dynamic>>(
         'https://archive.org/advancedsearch.php',
         queryParameters: {
@@ -110,7 +105,7 @@ class InternetArchiveService {
   }) async {
     try {
       final response = await _dio.get<Map<String, dynamic>>(
-        'https://archive.org/metadata/' + Uri.encodeComponent(identifier),
+        'https://archive.org/metadata/${Uri.encodeComponent(identifier)}',
         cancelToken: cancelToken,
       );
       final body = response.data;
@@ -148,36 +143,23 @@ class InternetArchiveService {
       final runtime = _firstString(metadata['runtime']);
       final seconds = double.tryParse(runtime) ?? 0;
       final encodedIdentifier = Uri.encodeComponent(identifier);
-      final mediaUrl = 'https://archive.org/download/' +
-          encodedIdentifier +
-          '/' +
-          Uri.encodeComponent(fileName);
+      final mediaUrl =
+          'https://archive.org/download/$encodedIdentifier/${Uri.encodeComponent(fileName)}';
       if (!_isSecureArchiveUrl(mediaUrl)) return null;
 
-      final sourceUrl =
-          'https://archive.org/details/' + encodedIdentifier;
+      final sourceUrl = 'https://archive.org/details/$encodedIdentifier';
       final attributionTitle = title.isEmpty ? 'Untitled audio' : title;
       final attributionArtist =
           artist.isEmpty ? 'Internet Archive contributor' : artist;
-      final attribution = '"' +
-          attributionTitle +
-          '" by ' +
-          attributionArtist +
-          '. Source: ' +
-          sourceUrl +
-          '. License: ' +
-          licenseName +
-          ' (' +
-          licenseUrl +
-          ').';
+      final attribution = '"$attributionTitle" by $attributionArtist. '
+          'Source: $sourceUrl. License: $licenseName ($licenseUrl).';
 
       return Track.fromInternetArchive(
         identifier: identifier,
         title: title,
         artist: artist,
         album: album,
-        artworkUrl:
-            'https://archive.org/services/img/' + encodedIdentifier,
+        artworkUrl: 'https://archive.org/services/img/$encodedIdentifier',
         mediaUrl: mediaUrl,
         sourceUrl: sourceUrl,
         licenseUrl: licenseUrl,
@@ -242,7 +224,7 @@ class InternetArchiveService {
         (uri.hasPort && uri.port != 80 && uri.port != 443)) {
       return '';
     }
-    return 'https://creativecommons.org' + uri.path;
+    return 'https://creativecommons.org${uri.path}';
   }
 
   String? _licenseName(String url) {
@@ -255,10 +237,10 @@ class InternetArchiveService {
 
     final path = uri.path.toLowerCase();
     final bySa = RegExp(r'/licenses/by-sa/([0-9.]+)/?$').firstMatch(path);
-    if (bySa != null) return 'CC BY-SA ' + (bySa.group(1) ?? '');
+    if (bySa != null) return 'CC BY-SA ${bySa.group(1)}';
 
     final by = RegExp(r'/licenses/by/([0-9.]+)/?$').firstMatch(path);
-    if (by != null) return 'CC BY ' + (by.group(1) ?? '');
+    if (by != null) return 'CC BY ${by.group(1)}';
 
     if (RegExp(r'/publicdomain/zero/([0-9.]+)/?$').hasMatch(path)) {
       return 'CC0';
