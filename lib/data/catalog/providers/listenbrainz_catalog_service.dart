@@ -6,19 +6,20 @@ import '../../models/track.dart';
 /// This is a popularity index, not an audio host; entries remain metadata-only.
 class ListenBrainzCatalogService {
   ListenBrainzCatalogService({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: 'https://api.listenbrainz.org/1/',
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 18),
-                responseType: ResponseType.json,
-                headers: const {
-                  'Accept': 'application/json',
-                  'User-Agent': 'AUREL/1.0.0 (https://github.com/Taim-1/AUREL)',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://api.listenbrainz.org/1/',
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 18),
+              responseType: ResponseType.json,
+              headers: const {
+                'Accept': 'application/json',
+                'User-Agent': 'AUREL/1.0.0 (https://github.com/Taim-1/AUREL)',
+              },
+            ),
+          );
 
   final Dio _dio;
 
@@ -43,9 +44,9 @@ class ListenBrainzCatalogService {
       if (recordings is! List) return const [];
       final tracks = recordings
           .whereType<Map>()
-          .map((item) => Track.fromListenBrainz(
-                Map<String, dynamic>.from(item),
-              ))
+          .map(
+            (item) => Track.fromListenBrainz(Map<String, dynamic>.from(item)),
+          )
           .where((track) => track.id.isNotEmpty)
           .toList(growable: false);
 
