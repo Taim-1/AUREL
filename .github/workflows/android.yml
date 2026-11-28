@@ -211,12 +211,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for file in \\
-            lib/data/catalog/music_catalog_service.dart \\
-            lib/data/catalog/providers/lastfm_catalog_service.dart \\
-            lib/data/models/track.dart \\
-            test/catalog_ranking_test.dart \\
-            test/track_test.dart; do
+          for file in lib/data/catalog/music_catalog_service.dart lib/data/catalog/providers/lastfm_catalog_service.dart lib/data/models/track.dart test/catalog_ranking_test.dart test/track_test.dart; do
             echo "FORMATTER_FILE_BEGIN:$file"
             dart format --output=show "$file" | base64 -w0
             echo
