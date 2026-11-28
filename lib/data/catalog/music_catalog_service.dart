@@ -534,15 +534,13 @@ class MusicCatalogService {
             orElse: () => selected,
           )
           .recordingMbid;
-      final popularityEvidence = [...best]
-        ..sort((a, b) {
-          final tier = b.popularityTier.compareTo(a.popularityTier);
-          if (tier != 0) return tier;
-          if (a.popularityRank <= 0) return b.popularityRank <= 0 ? 0 : 1;
-          if (b.popularityRank <= 0) return -1;
-          return a.popularityRank.compareTo(b.popularityRank);
-        });
-      final strongestEvidence = popularityEvidence.first;
+      var strongestEvidence = selected;
+      for (final candidate in best.skip(1)) {
+        if (CatalogRanking.comparePopularityEvidence(candidate, strongestEvidence) <
+            0) {
+          strongestEvidence = candidate;
+        }
+      }
 
       ranked.add(
         selected.copyWith(
