@@ -37,32 +37,51 @@ class AudiusService {
       'tracks/search',
       {
         'query': normalized,
+        'sort_method': 'popular',
         'app_name': 'AUREL',
         'limit': _safeLimit(limit),
         'offset': _safeOffset(offset),
       },
       cancelToken: cancelToken,
     );
-    return _parseTracks(body);
+    return _rankByPosition(_parseTracks(body), baseScore: 35);
   }
+
+
 
   Future<List<Track>> trending({
     int limit = 25,
     int offset = 0,
+    String time = 'allTime',
     CancelToken? cancelToken,
   }) async {
     final body = await _get(
       'tracks/trending',
       {
-        'time': 'week',
+        'time': time,
         'app_name': 'AUREL',
         'limit': _safeLimit(limit),
         'offset': _safeOffset(offset),
       },
       cancelToken: cancelToken,
     );
-    return _parseTracks(body);
+    return _rankByPosition(_parseTracks(body), baseScore: 150);
   }
+
+  List<Track> _rankByPosition(
+    List<Track> tracks, {
+    required double baseScore,
+  }) =>
+      List<Track>.generate(tracks.length, (index) {
+        final withinSource = tracks.isEmpty
+            ? 0.0
+            : (tracks.length - index) / tracks.length;
+        return tracks[index].copyWith(
+          popularityScore: baseScore + withinSource * 10,
+        );
+      }, growable: false);
+
+
 
   Future<Map<String, dynamic>> _get(
     String path,
