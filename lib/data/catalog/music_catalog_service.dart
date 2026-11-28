@@ -324,7 +324,16 @@ class MusicCatalogService {
           ),
         ),
     ]);
-    final result = _buildPage(collected);
+    final pageResult = _buildPage(collected);
+    final popularityRanked = pageResult.tracks
+        .where((track) => track.popularityScore > 0)
+        .toList(growable: false);
+    final result = CatalogPage(
+      tracks: popularityRanked,
+      hasMore: pageResult.hasMore,
+      sourceCounts: pageResult.sourceCounts,
+      sourceErrors: pageResult.sourceErrors,
+    );
     _writeCache(cacheKey, result);
     return result;
   }
