@@ -52,7 +52,7 @@ class JamendoService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(tracks, baseScore: 200);
+    return _rankByPosition(tracks, tier: 2, chart: 'popular', scope: 'Jamendo');
   }
 
   Future<List<Track>> search(
@@ -71,7 +71,7 @@ class JamendoService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(tracks, baseScore: 55);
+    return _rankByPosition(tracks, tier: 1, chart: 'popular search', scope: 'Jamendo search');
   }
 
   Future<List<Track>> byTag(
@@ -88,7 +88,7 @@ class JamendoService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(tracks, baseScore: 65);
+    return _rankByPosition(tracks, tier: 2, chart: 'popular tag results', scope: 'Jamendo');
   }
 
   /// Searches a union of genre, instrument and theme tags in one request.
@@ -113,18 +113,21 @@ class JamendoService {
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
-    return _rankByPosition(tracks, baseScore: 75);
+    return _rankByPosition(tracks, tier: 2, chart: 'monthly popular genre results', scope: 'Jamendo genres');
   }
 
   List<Track> _rankByPosition(
     List<Track> tracks, {
-    required double baseScore,
+    required int tier,
+    required String chart,
+    required String scope,
   }) => List<Track>.generate(tracks.length, (index) {
-    final withinSource = tracks.isEmpty
-        ? 0.0
-        : (tracks.length - index) / tracks.length;
     return tracks[index].copyWith(
-      popularityScore: baseScore + withinSource * 10,
+      popularityTier: tier,
+      popularityRank: index + 1,
+      popularitySource: 'jamendo',
+      popularityChart: chart,
+      popularityScope: scope,
     );
   }, growable: false);
 
