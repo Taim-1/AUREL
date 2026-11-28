@@ -42,6 +42,9 @@ class MusicCatalogService {
     required this.musicBrainz,
     required this.lastFm,
     required this.listenBrainz,
+    this.enableSoundCloud = false,
+    this.enableSpotifyMetadata = false,
+    this.enableAppleMusicMetadata = false,
   });
 
   final JamendoService jamendo;
@@ -55,6 +58,12 @@ class MusicCatalogService {
   final MusicBrainzService musicBrainz;
   final LastFmCatalogService lastFm;
   final ListenBrainzCatalogService listenBrainz;
+
+  /// Token-based providers stay off in the no-cost baseline. Enable them only
+  /// after their official access and any backend requirements are approved.
+  final bool enableSoundCloud;
+  final bool enableSpotifyMetadata;
+  final bool enableAppleMusicMetadata;
 
   static const pageSize = 30;
 
@@ -146,8 +155,9 @@ class MusicCatalogService {
           cancelToken: cancelToken,
         ),
       ),
-      _SourceRequest(
-        'SoundCloud',
+      if (enableSoundCloud)
+        _SourceRequest(
+          'SoundCloud',
         () => soundcloud.search(
           normalized,
           limit: pageSize,
@@ -155,8 +165,9 @@ class MusicCatalogService {
           cancelToken: cancelToken,
         ),
       ),
-      _SourceRequest(
-        'Spotify',
+      if (enableSpotifyMetadata)
+        _SourceRequest(
+          'Spotify',
         () => spotify.search(
           normalized,
           limit: 10,
@@ -164,8 +175,9 @@ class MusicCatalogService {
           cancelToken: cancelToken,
         ),
       ),
-      _SourceRequest(
-        'Apple Music',
+      if (enableAppleMusicMetadata)
+        _SourceRequest(
+          'Apple Music',
         () => appleMusic.search(
           normalized,
           limit: 15,
@@ -278,8 +290,9 @@ class MusicCatalogService {
           cancelToken: cancelToken,
         ),
       ),
-      _SourceRequest(
-        'SoundCloud',
+      if (enableSoundCloud)
+        _SourceRequest(
+          'SoundCloud',
         () => soundcloud.search(
           'trending music',
           limit: pageSize,
