@@ -536,9 +536,8 @@ class MusicCatalogService {
           .recordingMbid;
       final popularityScore = best.fold<double>(
         0,
-        (highest, track) => track.popularityScore > highest
-            ? track.popularityScore
-            : highest,
+        (highest, track) =>
+            track.popularityScore > highest ? track.popularityScore : highest,
       );
 
       ranked.add(
@@ -596,7 +595,6 @@ class MusicCatalogService {
       sourceErrors: sourceErrors,
     );
   }
-
 }
 
 class CatalogPlaybackException implements Exception {
