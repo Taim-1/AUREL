@@ -63,14 +63,28 @@ class CatalogRanking {
     final tier = _descending(a.popularityTier, b.popularityTier);
     if (tier != 0) return tier;
 
-    if (a.popularityTier > 0 &&
-        b.popularityTier > 0 &&
-        a.popularityRank != b.popularityRank) {
-      final rank = _ascendingKnown(a.popularityRank, b.popularityRank);
-      if (rank != 0) return rank;
-    }
+    final evidence = comparePopularityEvidence(a, b);
+    if (evidence != 0) return evidence;
 
     return compare(a, b);
+  }
+
+  /// Compares evidence only when it belongs to the same chart population.
+  /// A rank of 1 in Audius is not directly comparable to rank 1 in Jamendo.
+  static int comparePopularityEvidence(Track a, Track b) {
+    final tier = _descending(a.popularityTier, b.popularityTier);
+    if (tier != 0) return tier;
+
+    if (a.popularityTier <= 0 ||
+        b.popularityTier <= 0 ||
+        a.popularitySource != b.popularitySource ||
+        a.popularityChart != b.popularityChart ||
+        a.popularityScope != b.popularityScope) {
+      return 0;
+    }
+
+    if (a.popularityRank == b.popularityRank) return 0;
+    return _ascendingKnown(a.popularityRank, b.popularityRank);
   }
 
   static int _ascendingKnown(int a, int b) {
