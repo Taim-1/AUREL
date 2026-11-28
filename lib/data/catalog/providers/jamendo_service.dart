@@ -5,17 +5,18 @@ import '../../repositories/library_repository.dart';
 
 class JamendoService {
   JamendoService(this._repository, {Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: 'https://api.jamendo.com/v3.0/',
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 20),
-                sendTimeout: const Duration(seconds: 12),
-                responseType: ResponseType.json,
-                headers: const {'Accept': 'application/json'},
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://api.jamendo.com/v3.0/',
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 20),
+              sendTimeout: const Duration(seconds: 12),
+              responseType: ResponseType.json,
+              headers: const {'Accept': 'application/json'},
+            ),
+          );
 
   final LibraryRepository _repository;
   final Dio _dio;
@@ -45,37 +46,34 @@ class JamendoService {
     int limit = 30,
     int offset = 0,
     CancelToken? cancelToken,
-  }) =>
-      _requestTracks({
-        'order': 'popularity_total',
-        'limit': _safeLimit(limit),
-        'offset': _safeOffset(offset),
-      }, cancelToken: cancelToken);
+  }) => _requestTracks({
+    'order': 'popularity_total',
+    'limit': _safeLimit(limit),
+    'offset': _safeOffset(offset),
+  }, cancelToken: cancelToken);
 
   Future<List<Track>> search(
     String query, {
     int limit = 30,
     int offset = 0,
     CancelToken? cancelToken,
-  }) =>
-      _requestTracks({
-        'search': query.trim(),
-        'limit': _safeLimit(limit),
-        'offset': _safeOffset(offset),
-      }, cancelToken: cancelToken);
+  }) => _requestTracks({
+    'search': query.trim(),
+    'limit': _safeLimit(limit),
+    'offset': _safeOffset(offset),
+  }, cancelToken: cancelToken);
 
   Future<List<Track>> byTag(
     String tag, {
     int limit = 30,
     int offset = 0,
     CancelToken? cancelToken,
-  }) =>
-      _requestTracks({
-        'tags': tag.trim(),
-        'order': 'popularity_total',
-        'limit': _safeLimit(limit),
-        'offset': _safeOffset(offset),
-      }, cancelToken: cancelToken);
+  }) => _requestTracks({
+    'tags': tag.trim(),
+    'order': 'popularity_total',
+    'limit': _safeLimit(limit),
+    'offset': _safeOffset(offset),
+  }, cancelToken: cancelToken);
 
   /// Searches a union of genre, instrument and theme tags in one request.
   /// Jamendo's fuzzytags parameter treats the supplied tags as OR, unlike
@@ -158,8 +156,8 @@ class JamendoService {
       final detail = status == 401 || status == 403
           ? 'The music catalogue access settings need to be checked.'
           : status == 429
-              ? 'Music search is temporarily busy. Try again in a moment.'
-              : 'Could not reach the music catalogue. Check your connection and try again.';
+          ? 'Music search is temporarily busy. Try again in a moment.'
+          : 'Could not reach the music catalogue. Check your connection and try again.';
       throw JamendoException(detail);
     } on FormatException {
       throw const JamendoException(

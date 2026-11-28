@@ -197,7 +197,7 @@ jobs:
                 esac
               done
           )
-          dart format --output=show \
+          dart format --output=none --set-exit-if-changed \
             lib/data/catalog/providers/internet_archive_service.dart \
             lib/data/catalog/music_catalog_service.dart \
             lib/data/catalog/providers/jamendo_service.dart \

@@ -4,16 +4,17 @@ import '../../models/track.dart';
 
 class InternetArchiveService {
   InternetArchiveService({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 25),
-                sendTimeout: const Duration(seconds: 12),
-                responseType: ResponseType.json,
-                headers: const {'Accept': 'application/json'},
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 25),
+              sendTimeout: const Duration(seconds: 12),
+              responseType: ResponseType.json,
+              headers: const {'Accept': 'application/json'},
+            ),
+          );
 
   final Dio _dio;
 
@@ -28,8 +29,22 @@ class InternetArchiveService {
 
     var safeQuery = normalized;
     for (final marker in const [
-      '"', ':', '/', '+', '-', '!', '(', ')', '{', '}', '[', ']',
-      '^', '~', '*', '?',
+      '"',
+      ':',
+      '/',
+      '+',
+      '-',
+      '!',
+      '(',
+      ')',
+      '{',
+      '}',
+      '[',
+      ']',
+      '^',
+      '~',
+      '*',
+      '?',
     ]) {
       safeQuery = safeQuery.replaceAll(marker, ' ');
     }
@@ -83,10 +98,7 @@ class InternetArchiveService {
         final chunk = identifiers.skip(start).take(3);
         final batch = await Future.wait(
           chunk.map(
-            (identifier) => _resolveItem(
-              identifier,
-              cancelToken: cancelToken,
-            ),
+            (identifier) => _resolveItem(identifier, cancelToken: cancelToken),
           ),
         );
         resolved.addAll(batch.whereType<Track>());
@@ -129,13 +141,15 @@ class InternetArchiveService {
 
       final rawFiles = body['files'];
       if (rawFiles is! List) return null;
-      final candidates = rawFiles
-          .whereType<Map>()
-          .where(_isPublicAudioFile)
-          .toList(growable: false)
-        ..sort(
-          (a, b) => _fileRank(_fileName(a)).compareTo(_fileRank(_fileName(b))),
-        );
+      final candidates =
+          rawFiles
+              .whereType<Map>()
+              .where(_isPublicAudioFile)
+              .toList(growable: false)
+            ..sort(
+              (a, b) =>
+                  _fileRank(_fileName(a)).compareTo(_fileRank(_fileName(b))),
+            );
       if (candidates.isEmpty) return null;
 
       final fileName = _fileName(candidates.first);
@@ -153,9 +167,11 @@ class InternetArchiveService {
 
       final sourceUrl = 'https://archive.org/details/$encodedIdentifier';
       final attributionTitle = title.isEmpty ? 'Untitled audio' : title;
-      final attributionArtist =
-          artist.isEmpty ? 'Internet Archive contributor' : artist;
-      final attribution = '"$attributionTitle" by $attributionArtist. '
+      final attributionArtist = artist.isEmpty
+          ? 'Internet Archive contributor'
+          : artist;
+      final attribution =
+          '"$attributionTitle" by $attributionArtist. '
           'Source: $sourceUrl. License: $licenseName ($licenseUrl).';
 
       return Track.fromInternetArchive(

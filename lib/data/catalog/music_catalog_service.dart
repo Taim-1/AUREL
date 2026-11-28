@@ -129,10 +129,7 @@ class MusicCatalogService {
     final lifetime = page.sourceErrors.isEmpty
         ? const Duration(minutes: 4)
         : const Duration(seconds: 30);
-    _pageCache[key] = _CatalogCacheEntry(
-      page,
-      DateTime.now().add(lifetime),
-    );
+    _pageCache[key] = _CatalogCacheEntry(page, DateTime.now().add(lifetime));
   }
 
   Future<CatalogPage> search(
@@ -264,10 +261,7 @@ class MusicCatalogService {
     return result;
   }
 
-  Future<CatalogPage> discover({
-    int page = 0,
-    CancelToken? cancelToken,
-  }) async {
+  Future<CatalogPage> discover({int page = 0, CancelToken? cancelToken}) async {
     final cacheKey = 'discover:$page';
     final cached = _readCache(cacheKey, cancelToken);
     if (cached != null) return cached;
@@ -402,8 +396,8 @@ class MusicCatalogService {
         final prepared = candidate.isLocal && candidate.canPlay
             ? candidate
             : candidate.providerId == 'soundcloud'
-                ? await soundcloud.prepareForPlayback(candidate)
-                : candidate;
+            ? await soundcloud.prepareForPlayback(candidate)
+            : candidate;
         final preparedSourceKey = CatalogIdentity.providerKeyOf(prepared);
 
         // Only remove the source that was prepared successfully. Sources that
@@ -411,13 +405,11 @@ class MusicCatalogService {
         final remaining = track.alternatives
             .where(
               (alternative) =>
-                  CatalogIdentity.providerKeyOf(alternative) != preparedSourceKey,
+                  CatalogIdentity.providerKeyOf(alternative) !=
+                  preparedSourceKey,
             )
             .toList(growable: false);
-        return prepared.copyWith(
-          id: track.id,
-          alternatives: remaining,
-        );
+        return prepared.copyWith(id: track.id, alternatives: remaining);
       } catch (error) {
         lastError = error;
       }
@@ -457,13 +449,11 @@ class MusicCatalogService {
         final remaining = track.alternatives
             .where(
               (alternative) =>
-                  CatalogIdentity.providerKeyOf(alternative) != preparedSourceKey,
+                  CatalogIdentity.providerKeyOf(alternative) !=
+                  preparedSourceKey,
             )
             .toList(growable: false);
-        return prepared.copyWith(
-          id: track.id,
-          alternatives: remaining,
-        );
+        return prepared.copyWith(id: track.id, alternatives: remaining);
       } catch (error) {
         lastError = error;
       }
@@ -479,9 +469,7 @@ class MusicCatalogService {
     );
   }
 
-  Future<_CollectedSources> _collect(
-    List<_SourceRequest> requests,
-  ) async {
+  Future<_CollectedSources> _collect(List<_SourceRequest> requests) async {
     final tasks = requests.map((request) async {
       try {
         final tracks = await request.load();
@@ -546,10 +534,7 @@ class MusicCatalogService {
           )
           .album;
       final duration = best
-          .firstWhere(
-            (track) => track.durationMs > 0,
-            orElse: () => selected,
-          )
+          .firstWhere((track) => track.durationMs > 0, orElse: () => selected)
           .durationMs;
       final recordingId = best
           .firstWhere(
@@ -570,9 +555,7 @@ class MusicCatalogService {
               ? artwork
               : selected.artworkUrl,
           album: selected.album.trim().isEmpty ? album : selected.album,
-          durationMs: selected.durationMs > 0
-              ? selected.durationMs
-              : duration,
+          durationMs: selected.durationMs > 0 ? selected.durationMs : duration,
           recordingId: selected.recordingId.trim().isEmpty
               ? recordingId
               : selected.recordingId,
@@ -610,8 +593,7 @@ class MusicCatalogService {
     };
     final hasMore = results.sources.entries.any(
       (entry) =>
-          entry.value.tracks.length >=
-          (pageThresholds[entry.key] ?? pageSize),
+          entry.value.tracks.length >= (pageThresholds[entry.key] ?? pageSize),
     );
 
     return CatalogPage(
@@ -622,8 +604,7 @@ class MusicCatalogService {
     );
   }
 
-  int _compareTracks(Track a, Track b) =>
-      CatalogRanking.compare(a, b);
+  int _compareTracks(Track a, Track b) => CatalogRanking.compare(a, b);
 }
 
 class CatalogPlaybackException implements Exception {
