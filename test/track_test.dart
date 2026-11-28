@@ -624,7 +624,7 @@ void main() {
   });
 
   group('Same-recording download eligibility', () {
-    test('recognizes a permitted download on a matched alternative', () {
+    test('rejects offline download eligibility for a Jamendo alternative', () {
       const primary = Track(
         id: 'audius-42',
         title: 'Golden Hour',
@@ -648,8 +648,10 @@ void main() {
       expect(primary.canPlay, isTrue);
       expect(primary.downloadAllowed, isFalse);
       expect(primary.canDownloadDirectly, isFalse);
-      expect(primary.alternatives.single.canDownloadDirectly, isTrue);
-      expect(primary.hasDownloadableSource, isTrue);
+      // Legacy or malformed records may still contain a Jamendo download
+      // URL, but AUREL must never make that source available offline.
+      expect(primary.alternatives.single.canDownloadDirectly, isFalse);
+      expect(primary.hasDownloadableSource, isFalse);
     });
 
     test('does not infer download eligibility from an insecure alternative', () {
