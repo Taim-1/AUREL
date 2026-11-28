@@ -6,27 +6,24 @@ import '../../models/track.dart';
 /// It is deliberately metadata-only: Last.fm does not provide AUREL with
 /// an authorized full-track audio stream.
 class LastFmCatalogService {
-  LastFmCatalogService({
-    Dio? dio,
-    String? apiKey,
-    bool? termsApproved,
-  })  : _apiKey = apiKey ?? const String.fromEnvironment('LASTFM_API_KEY'),
-        _termsApproved =
-            termsApproved ?? const bool.fromEnvironment('LASTFM_API_APPROVED'),
-        _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: 'https://ws.audioscrobbler.com/2.0/',
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 18),
-                responseType: ResponseType.json,
-                headers: const {
-                  'Accept': 'application/json',
-                  'User-Agent':
-                      'AUREL/1.0.0 (https://github.com/Taim-1/AUREL)',
-                },
-              ),
-            );
+  LastFmCatalogService({Dio? dio, String? apiKey, bool? termsApproved})
+    : _apiKey = apiKey ?? const String.fromEnvironment('LASTFM_API_KEY'),
+      _termsApproved =
+          termsApproved ?? const bool.fromEnvironment('LASTFM_API_APPROVED'),
+      _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://ws.audioscrobbler.com/2.0/',
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 18),
+              responseType: ResponseType.json,
+              headers: const {
+                'Accept': 'application/json',
+                'User-Agent': 'AUREL/1.0.0 (https://github.com/Taim-1/AUREL)',
+              },
+            ),
+          );
 
   final Dio _dio;
   final String _apiKey;
@@ -61,10 +58,7 @@ class LastFmCatalogService {
       _throwForApiError(response.data);
       final chart = response.data?['tracks'];
       final rawTracks = chart is Map ? chart['track'] : null;
-      return _rankByPosition(
-        _parseTracks(rawTracks),
-        baseScore: 280,
-      );
+      return _rankByPosition(_parseTracks(rawTracks), baseScore: 280);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       throw const LastFmCatalogException(
@@ -106,10 +100,7 @@ class LastFmCatalogService {
       _throwForApiError(response.data);
       final topTracks = response.data?['toptracks'];
       final rawTracks = topTracks is Map ? topTracks['track'] : null;
-      return _rankByPosition(
-        _parseTracks(rawTracks),
-        baseScore: 250,
-      );
+      return _rankByPosition(_parseTracks(rawTracks), baseScore: 250);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       final status = error.response?.statusCode;
@@ -117,8 +108,8 @@ class LastFmCatalogService {
         status == 429
             ? 'Last.fm artist discovery is busy. Try again shortly.'
             : status == 403
-                ? 'Last.fm API access is unavailable for this key.'
-                : 'Artist recordings could not be reached.',
+            ? 'Last.fm API access is unavailable for this key.'
+            : 'Artist recordings could not be reached.',
       );
     }
   }
@@ -161,8 +152,10 @@ class LastFmCatalogService {
       final target = normalized.toLowerCase();
       for (final item in artists) {
         final name = (item['name'] ?? '').toString().trim();
-        final normalizedName =
-            name.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+        final normalizedName = name.toLowerCase().replaceAll(
+          RegExp(r'\s+'),
+          ' ',
+        );
         if (name.isNotEmpty && normalizedName == target) {
           exactArtist = name;
           break;
@@ -183,8 +176,8 @@ class LastFmCatalogService {
         status == 429
             ? 'Last.fm artist discovery is busy. Try again shortly.'
             : status == 403
-                ? 'Last.fm API access is unavailable for this key.'
-                : 'Artist search could not be reached.',
+            ? 'Last.fm API access is unavailable for this key.'
+            : 'Artist search could not be reached.',
       );
     }
   }
@@ -221,10 +214,7 @@ class LastFmCatalogService {
       final results = response.data?['results'];
       final matches = results is Map ? results['trackmatches'] : null;
       final rawTracks = matches is Map ? matches['track'] : null;
-      return _rankByPosition(
-        _parseTracks(rawTracks),
-        baseScore: 100,
-      );
+      return _rankByPosition(_parseTracks(rawTracks), baseScore: 100);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       final status = error.response?.statusCode;
@@ -232,8 +222,8 @@ class LastFmCatalogService {
         status == 429
             ? 'Last.fm discovery is busy. Try again shortly.'
             : status == 403
-                ? 'Last.fm API access is unavailable for this key.'
-                : 'Last.fm discovery could not be reached.',
+            ? 'Last.fm API access is unavailable for this key.'
+            : 'Last.fm discovery could not be reached.',
       );
     }
   }
@@ -243,15 +233,14 @@ class LastFmCatalogService {
   List<Track> _rankByPosition(
     List<Track> tracks, {
     required double baseScore,
-  }) =>
-      List<Track>.generate(tracks.length, (index) {
-        final withinSource = tracks.isEmpty
-            ? 0.0
-            : (tracks.length - index) / tracks.length;
-        return tracks[index].copyWith(
-          popularityScore: baseScore + withinSource * 10,
-        );
-      }, growable: false);
+  }) => List<Track>.generate(tracks.length, (index) {
+    final withinSource = tracks.isEmpty
+        ? 0.0
+        : (tracks.length - index) / tracks.length;
+    return tracks[index].copyWith(
+      popularityScore: baseScore + withinSource * 10,
+    );
+  }, growable: false);
 
   void _throwForApiError(Map<String, dynamic>? payload) {
     final rawCode = payload?['error'];
