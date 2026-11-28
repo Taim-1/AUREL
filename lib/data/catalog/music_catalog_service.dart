@@ -326,7 +326,7 @@ class MusicCatalogService {
     ]);
     final pageResult = _buildPage(collected);
     final popularityRanked = pageResult.tracks
-        .where((track) => track.popularityScore > 0)
+        .where((track) => track.popularityTier > 0)
         .toList(growable: false);
     final result = CatalogPage(
       tracks: popularityRanked,
@@ -534,11 +534,15 @@ class MusicCatalogService {
             orElse: () => selected,
           )
           .recordingMbid;
-      final popularityScore = best.fold<double>(
-        0,
-        (highest, track) =>
-            track.popularityScore > highest ? track.popularityScore : highest,
-      );
+      final popularityEvidence = [...best]
+        ..sort((a, b) {
+          final tier = b.popularityTier.compareTo(a.popularityTier);
+          if (tier != 0) return tier;
+          if (a.popularityRank <= 0) return b.popularityRank <= 0 ? 0 : 1;
+          if (b.popularityRank <= 0) return -1;
+          return a.popularityRank.compareTo(b.popularityRank);
+        });
+      final strongestEvidence = popularityEvidence.first;
 
       ranked.add(
         selected.copyWith(
@@ -553,7 +557,12 @@ class MusicCatalogService {
           recordingMbid: selected.recordingMbid.trim().isEmpty
               ? recordingMbid
               : selected.recordingMbid,
-          popularityScore: popularityScore,
+          popularityScore: strongestEvidence.popularityScore,
+          popularityTier: strongestEvidence.popularityTier,
+          popularityRank: strongestEvidence.popularityRank,
+          popularitySource: strongestEvidence.popularitySource,
+          popularityChart: strongestEvidence.popularityChart,
+          popularityScope: strongestEvidence.popularityScope,
           matchedSources: sources,
           alternatives: best.skip(1).toList(growable: false),
         ),
