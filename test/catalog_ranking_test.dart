@@ -138,7 +138,11 @@ void main() {
     test(
       'popular chart-matched playable tracks outrank unscored long-tail tracks',
       () {
-        final knownHit = track(provider: 'jamendo', popularityTier: 2, popularityRank: 1);
+        final knownHit = track(
+          provider: 'jamendo',
+          popularityTier: 2,
+          popularityRank: 1,
+        );
         final unscoredTrack = track(id: 'long-tail', provider: 'audius');
 
         expect(
@@ -149,15 +153,37 @@ void main() {
     );
 
     test('global chart evidence outranks provider-local popularity', () {
-      final globalChart = track(provider: 'audius', popularityTier: 5, popularityRank: 700);
-      final providerChart = track(provider: 'jamendo', popularityTier: 2, popularityRank: 1);
-      expect(CatalogRanking.compareForDisplay(globalChart, providerChart), lessThan(0));
+      final globalChart = track(
+        provider: 'audius',
+        popularityTier: 5,
+        popularityRank: 700,
+      );
+      final providerChart = track(
+        provider: 'jamendo',
+        popularityTier: 2,
+        popularityRank: 1,
+      );
+      expect(
+        CatalogRanking.compareForDisplay(globalChart, providerChart),
+        lessThan(0),
+      );
     });
 
     test('better rank wins inside the same evidence tier', () {
-      final rankFive = track(provider: 'jamendo', popularityTier: 2, popularityRank: 5);
-      final rankTwenty = track(provider: 'audius', popularityTier: 2, popularityRank: 20);
-      expect(CatalogRanking.compareForDisplay(rankFive, rankTwenty), lessThan(0));
+      final rankFive = track(
+        provider: 'jamendo',
+        popularityTier: 2,
+        popularityRank: 5,
+      );
+      final rankTwenty = track(
+        provider: 'audius',
+        popularityTier: 2,
+        popularityRank: 20,
+      );
+      expect(
+        CatalogRanking.compareForDisplay(rankFive, rankTwenty),
+        lessThan(0),
+      );
     });
 
     test('playable audio stays ahead of a popular metadata-only match', () {
@@ -180,7 +206,11 @@ void main() {
     test(
       'source priority remains the tie-breaker when popularity is equal',
       () {
-        final preferredSource = track(provider: 'audius', popularityTier: 2, popularityRank: 5);
+        final preferredSource = track(
+          provider: 'audius',
+          popularityTier: 2,
+          popularityRank: 5,
+        );
         final lowerPrioritySource = track(
           provider: 'jamendo',
           popularityTier: 2,
@@ -198,3 +228,4 @@ void main() {
     );
   });
 }
+Formatted 1 file (1 changed) in 0.00 seconds.
