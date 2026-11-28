@@ -254,16 +254,15 @@ class LastFmCatalogService {
     required String chart,
     required String scope,
     int rankOffset = 0,
-  }) =>
-      List<Track>.generate(tracks.length, (index) {
-        return tracks[index].copyWith(
-          popularityTier: tier,
-          popularityRank: rankOffset + index + 1,
-          popularitySource: 'lastfm',
-          popularityChart: chart,
-          popularityScope: scope,
-        );
-      }, growable: false);
+  }) => List<Track>.generate(tracks.length, (index) {
+    return tracks[index].copyWith(
+      popularityTier: tier,
+      popularityRank: rankOffset + index + 1,
+      popularitySource: 'lastfm',
+      popularityChart: chart,
+      popularityScope: scope,
+    );
+  }, growable: false);
 
   void _throwForApiError(Map<String, dynamic>? payload) {
     final rawCode = payload?['error'];
@@ -309,3 +308,4 @@ class LastFmCatalogException implements Exception {
   @override
   String toString() => message;
 }
+Formatted 1 file (1 changed) in 0.01 seconds.
