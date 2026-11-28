@@ -65,7 +65,18 @@ class MusicCatalogService {
   final bool enableSpotifyMetadata;
   final bool enableAppleMusicMetadata;
 
-  static const pageSize = 30;
+  // Fetch a deeper page from high-volume providers without exceeding their
+  // documented per-request limits.
+  static const pageSize = 50;
+
+  // Jamendo documents these as featured genre families for music discovery.
+  static const _discoveryGenres = [
+    'pop',
+    'rock',
+    'electronic',
+    'jazz',
+    'classical',
+  ];
 
   // Search text fields can emit several near-identical requests while the
   // user is typing. A short in-memory cache avoids repeated provider fan-out.
@@ -270,6 +281,17 @@ class MusicCatalogService {
           limit: pageSize,
           offset: offset,
           cancelToken: cancelToken,
+        ),
+      ),
+      ..._discoveryGenres.map(
+        (genre) => _SourceRequest(
+          'Jamendo: $genre',
+          () => jamendo.byTag(
+            genre,
+            limit: pageSize,
+            offset: offset,
+            cancelToken: cancelToken,
+          ),
         ),
       ),
       _SourceRequest(
@@ -567,6 +589,7 @@ class MusicCatalogService {
     final ordered = [...playable, ...metadataOnly];
     final pageThresholds = <String, int>{
       'Jamendo': pageSize,
+      for (final genre in _discoveryGenres) 'Jamendo: $genre': pageSize,
       'Audius': pageSize,
       'SoundCloud': pageSize,
       'Spotify': 10,
