@@ -198,11 +198,7 @@ jobs:
               done
           )
           if (( ${#dart_files[@]} > 0 )); then
-            for file in "${dart_files[@]}"; do
-              echo "::group::Formatted Dart source: $file"
-              dart format --output=show "$file"
-              echo "::endgroup::"
-            done
+            dart format --output=none --set-exit-if-changed "${dart_files[@]}"
           else
             echo "No Dart files changed; formatting baseline is unchanged."
           fi
