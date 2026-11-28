@@ -73,11 +73,7 @@ void main() {
       expect(
         CatalogRanking.compare(
           track(provider: 'audius', playable: true),
-          track(
-            provider: 'apple_music',
-            playable: false,
-            stream: '',
-          ),
+          track(provider: 'apple_music', playable: false, stream: ''),
         ),
         lessThan(0),
       );
@@ -111,11 +107,7 @@ void main() {
         artwork: 'https://img.example/art.jpg',
         album: 'Album',
       );
-      final sparse = track(
-        id: 'sparse',
-        provider: 'audius',
-        duration: 0,
-      );
+      final sparse = track(id: 'sparse', provider: 'audius', duration: 0);
 
       expect(CatalogRanking.compare(rich, sparse), lessThan(0));
     });
@@ -139,27 +131,21 @@ void main() {
         );
       }
     });
-    test('popular chart-matched playable tracks outrank unscored long-tail tracks', () {
-      final knownHit = track(
-        provider: 'jamendo',
-        popularityScore: 205,
-      );
-      final unscoredTrack = track(
-        id: 'long-tail',
-        provider: 'audius',
-      );
+    test(
+      'popular chart-matched playable tracks outrank unscored long-tail tracks',
+      () {
+        final knownHit = track(provider: 'jamendo', popularityScore: 205);
+        final unscoredTrack = track(id: 'long-tail', provider: 'audius');
 
-      expect(
-        CatalogRanking.compareForDisplay(knownHit, unscoredTrack),
-        lessThan(0),
-      );
-    });
+        expect(
+          CatalogRanking.compareForDisplay(knownHit, unscoredTrack),
+          lessThan(0),
+        );
+      },
+    );
 
     test('playable audio stays ahead of a popular metadata-only match', () {
-      final playable = track(
-        provider: 'audius',
-        popularityScore: 0,
-      );
+      final playable = track(provider: 'audius', popularityScore: 0);
       final metadataHit = track(
         provider: 'listenbrainz',
         playable: false,
@@ -173,20 +159,23 @@ void main() {
       );
     });
 
-    test('source priority remains the tie-breaker when popularity is equal', () {
-      final preferredSource = track(
-        provider: 'audius',
-        popularityScore: 205,
-      );
-      final lowerPrioritySource = track(
-        provider: 'jamendo',
-        popularityScore: 205,
-      );
+    test(
+      'source priority remains the tie-breaker when popularity is equal',
+      () {
+        final preferredSource = track(provider: 'audius', popularityScore: 205);
+        final lowerPrioritySource = track(
+          provider: 'jamendo',
+          popularityScore: 205,
+        );
 
-      expect(
-        CatalogRanking.compareForDisplay(preferredSource, lowerPrioritySource),
-        lessThan(0),
-      );
-    });
+        expect(
+          CatalogRanking.compareForDisplay(
+            preferredSource,
+            lowerPrioritySource,
+          ),
+          lessThan(0),
+        );
+      },
+    );
   });
 }
