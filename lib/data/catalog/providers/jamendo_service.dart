@@ -109,7 +109,7 @@ class JamendoService {
 
     final tracks = await _requestTracks({
       'fuzzytags': normalizedTags.join(' '),
-      'boost': 'popularity_total',
+      'boost': 'popularity_month',
       'limit': _safeLimit(limit),
       'offset': _safeOffset(offset),
     }, cancelToken: cancelToken);
@@ -119,17 +119,14 @@ class JamendoService {
   List<Track> _rankByPosition(
     List<Track> tracks, {
     required double baseScore,
-  }) =>
-      List<Track>.generate(tracks.length, (index) {
-        final withinSource = tracks.isEmpty
-            ? 0.0
-            : (tracks.length - index) / tracks.length;
-        return tracks[index].copyWith(
-          popularityScore: baseScore + withinSource * 10,
-        );
-      }, growable: false);
-
-
+  }) => List<Track>.generate(tracks.length, (index) {
+    final withinSource = tracks.isEmpty
+        ? 0.0
+        : (tracks.length - index) / tracks.length;
+    return tracks[index].copyWith(
+      popularityScore: baseScore + withinSource * 10,
+    );
+  }, growable: false);
 
   String _safeLimit(int value) => value.clamp(1, 200).toString();
   String _safeOffset(int value) => value.clamp(0, 1000000).toString();
