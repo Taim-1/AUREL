@@ -4,9 +4,10 @@ import '../../models/track.dart';
 import '../../repositories/library_repository.dart';
 
 class JamendoService {
-  JamendoService(this._repository)
-      : _dio = Dio(
-          BaseOptions(
+  JamendoService(this._repository, {Dio? dio})
+      : _dio = dio ??
+            Dio(
+              BaseOptions(
             baseUrl: 'https://api.jamendo.com/v3.0/',
             connectTimeout: const Duration(seconds: 12),
             receiveTimeout: const Duration(seconds: 20),
@@ -75,6 +76,30 @@ class JamendoService {
         'limit': _safeLimit(limit),
         'offset': _safeOffset(offset),
       }, cancelToken: cancelToken);
+
+  /// Searches a union of genre, instrument and theme tags in one request.
+  /// Jamendo's fuzzytags parameter treats the supplied tags as OR, unlike
+  /// tags, which requires every tag to match.
+  Future<List<Track>> byFuzzyTags(
+    List<String> tags, {
+    int limit = 50,
+    int offset = 0,
+    CancelToken? cancelToken,
+  }) {
+    final normalizedTags = tags
+        .map((tag) => tag.trim().toLowerCase())
+        .where((tag) => tag.isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (normalizedTags.isEmpty) return Future.value(const []);
+
+    return _requestTracks({
+      'fuzzytags': normalizedTags.join(' '),
+      'boost': 'popularity_month',
+      'limit': _safeLimit(limit),
+      'offset': _safeOffset(offset),
+    }, cancelToken: cancelToken);
+  }
 
   String _safeLimit(int value) => value.clamp(1, 200).toString();
   String _safeOffset(int value) => value.clamp(0, 1000000).toString();
