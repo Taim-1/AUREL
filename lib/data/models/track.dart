@@ -392,6 +392,7 @@ class Track {
     required String sourceUrl,
     required String licenseUrl,
     required String licenseName,
+    String attribution = '',
     required int durationMs,
   }) =>
       Track(
@@ -404,7 +405,9 @@ class Track {
         downloadUrl: mediaUrl,
         licenseUrl: licenseUrl,
         licenseName: licenseName,
-        attribution: '$title by $artist — Internet Archive. $licenseUrl',
+        attribution: attribution.isEmpty
+            ? '$title by $artist — Internet Archive. $licenseUrl'
+            : attribution,
         durationMs: durationMs,
         downloadAllowed: _isSecureHttpsUrl(mediaUrl),
         providerId: 'internet_archive',
