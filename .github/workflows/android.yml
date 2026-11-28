@@ -197,11 +197,10 @@ jobs:
                 esac
               done
           )
-          if (( ${#dart_files[@]} > 0 )); then
-            dart format --output=show lib/data/catalog/providers/internet_archive_service.dart "${dart_files[@]}"
-          else
-            echo "No Dart source or test files changed; formatting baseline is unchanged."
-          fi
+          dart format --output=show \
+            lib/data/catalog/providers/internet_archive_service.dart \
+            lib/data/catalog/music_catalog_service.dart \
+            "${dart_files[@]}"
 
       - name: Analyze
         run: flutter analyze
