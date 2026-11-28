@@ -151,9 +151,6 @@ class MusicCatalogService {
     if (cached != null) return cached;
 
     final offset = page * pageSize;
-    // Default discovery is intentionally popularity-first. Broad open-audio
-    // indexes remain available for exact user searches, but are not allowed
-    // to flood Home/Discover with obscure long-tail recordings.
     final collected = await _collect([
       _SourceRequest(
         'Jamendo',
@@ -270,6 +267,9 @@ class MusicCatalogService {
     if (cached != null) return cached;
 
     final offset = page * pageSize;
+    // Default discovery is intentionally popularity-first. Broad open-audio
+    // indexes remain available for exact user searches, but are not allowed
+    // to flood Home/Discover with obscure long-tail recordings.
     final collected = await _collect([
       _SourceRequest(
         'Jamendo',
@@ -588,8 +588,6 @@ class MusicCatalogService {
     );
   }
 
-  int _compareTracks(Track a, Track b) =>
-      CatalogRanking.compareForDisplay(a, b);
 }
 
 class CatalogPlaybackException implements Exception {
