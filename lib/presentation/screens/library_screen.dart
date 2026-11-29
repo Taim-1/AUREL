@@ -6,33 +6,8 @@ import '../../data/models/music_playlist.dart';
 import '../../data/models/track.dart';
 import '../../data/services/aurel_controller.dart';
 import '../../data/services/library_collection_service.dart';
-import '../../data/catalog/local_track_priority.dart';
 import '../widgets/album_art.dart';
 import '../widgets/track_tile.dart';
-
-List<Track> _tracksAvailableForMode(
-  Iterable<Track> tracks,
-  AurelController controller,
-) {
-  if (!controller.offlineMode) {
-    return List<Track>.unmodifiable(tracks);
-  }
-
-  final availableDownloads = controller.downloadedTracks.where(
-    (track) => track.isDownloaded && track.isLocal && track.canPlay,
-  );
-
-  return List<Track>.unmodifiable(
-    tracks
-        .map(
-          (track) => LocalTrackPriority.findLocalCopy(
-            track,
-            availableDownloads,
-          ),
-        )
-        .whereType<Track>(),
-  );
-}
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -115,7 +90,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final unique = <String, Track>{};
     for (final track in [
       ...controller.favoriteTracks,
-      ...controller.downloadedTracks,
       ...controller.recentlyPlayed,
     ]) {
       final key = LibraryCollectionService.trackKey(track);
@@ -127,23 +101,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
-    final savedSource = controller.offlineMode
-        ? controller.downloadedTracks
-        : _savedTracks(controller);
-    final saved = _filterTracks(savedSource);
-    final favorites = _filterTracks(
-      _tracksAvailableForMode(controller.favoriteTracks, controller),
-    );
-    final recent = _filterTracks(
-      _tracksAvailableForMode(controller.recentlyPlayed, controller),
-    );
-    final playlists = _filterPlaylists(
-      controller.playlists.map(
-        (playlist) => playlist.copyWith(
-          tracks: _tracksAvailableForMode(playlist.tracks, controller),
-        ),
-      ),
-    );
+    final saved = _filterTracks(_savedTracks(controller));
+    final favorites = _filterTracks(controller.favoriteTracks);
+    final recent = _filterTracks(controller.recentlyPlayed);
+    final playlists = _filterPlaylists(controller.playlists);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 25, 20, 28),
@@ -304,16 +265,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
           const SizedBox(height: 13),
           _LibrarySummary(
-            title: 'Downloads',
-            subtitle: '${_filterTracks(controller.downloadedTracks).length} songs saved by AUREL',
-            icon: Icons.download_rounded,
-            tint: const Color(0xFF594A39),
-            onTap: () => controller.selectTab(3),
-          ),
-          const SizedBox(height: 9),
-          _LibrarySummary(
-            title: 'Recently Played',
-            subtitle: '${recent.length} listening memories',
+            title: 'Listening History',
+            subtitle: '${recent.length} recently played',
             icon: Icons.history_rounded,
             tint: const Color(0xFF394A50),
             onTap: () => setState(() => _selectedTab = 4),
@@ -360,16 +313,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
           if (favorites.isEmpty)
             _LibraryEmptyState(
-              title: _query.isNotEmpty
-                  ? 'No matching songs'
-                  : controller.offlineMode
-                      ? 'No liked downloads yet'
-                      : 'No liked songs yet',
+              title: _query.isNotEmpty ? 'No matching songs' : 'No liked songs yet',
               message: _query.isNotEmpty
                   ? 'Try a different title, artist or album name.'
-                  : controller.offlineMode
-                      ? 'Liked songs appear here in Offline mode after you save an allowed download inside AUREL.'
-                      : 'Tap the heart on any track to save it to your collection.',
+                  : 'Tap the heart on any track to save it to your collection.',
               action: _query.isEmpty ? null : 'Clear search',
               onTap: _query.isEmpty ? null : _clearSearch,
             )
@@ -1050,10 +997,8 @@ class PlaylistDetailScreen extends StatelessWidget {
     if (firstPlayable == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            controller.offlineMode
-                ? 'No downloaded tracks from this playlist are available offline.'
-                : 'No tracks in this playlist are currently playable.',
+          content: const Text(
+            'No tracks in this playlist are currently playable from an authorized source.',
           ),
         ),
       );
@@ -1081,9 +1026,7 @@ class PlaylistDetailScreen extends StatelessWidget {
       }
     }
     final selectedPlaylist = playlist;
-    final playlistTracks = selectedPlaylist == null
-        ? const <Track>[]
-        : _tracksAvailableForMode(selectedPlaylist.tracks, controller);
+    final playlistTracks = selectedPlaylist?.tracks ?? const <Track>[];
     final firstArtwork = playlistTracks.isNotEmpty
         ? playlistTracks.first.artworkUrl
         : '';

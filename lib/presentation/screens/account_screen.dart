@@ -666,10 +666,10 @@ class _AccountScreenState extends State<AccountScreen> {
             description: 'Your saved music lists follow your AUREL account.',
           ),
           const _SyncFeature(
-            icon: Icons.download_for_offline_outlined,
-            title: 'Downloaded audio',
+            icon: Icons.person_outline_rounded,
+            title: 'Profile & username',
             description:
-                'Your previous download list returns with your account. Audio files remain private to this device and can be downloaded again when the source still permits it.',
+                'Your AUREL username and account profile are restored when you sign in again.',
           ),
         ],
       ),

@@ -69,14 +69,14 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showPremiumFeatures(BuildContext context) {
+  void _showListeningFeatures(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AurelColors.surfaceRaised,
-        title: const Text('Premium Features'),
+        title: const Text('Free Listening'),
         content: const Text(
-          'AUREL’s current listening features are free to use. Account sync, playlists, favourites, licensed lyrics and permitted offline downloads are part of the listening experience.',
+          'AUREL is free to use. Stream from authorized music sources, keep favourites and playlists, sync your listening history, and use licensed lyrics when available. AUREL does not save permanent audio files or require a subscription.',
           style: TextStyle(
             color: AurelColors.muted,
             fontSize: 13,
@@ -111,7 +111,7 @@ class ProfileScreen extends StatelessWidget {
         Text('Feel the Music'),
         SizedBox(height: 8),
         Text(
-          'A refined music experience with discovery, playback, account sync and private offline listening.',
+          'A refined streaming experience with music discovery, playback, account sync and personal collections.',
         ),
       ],
     );
@@ -184,14 +184,14 @@ class ProfileScreen extends StatelessWidget {
         ),
         _ProfileMenuItem(
           icon: Icons.workspace_premium_rounded,
-          title: 'Premium Features',
-          subtitle: 'Free Forever',
-          onTap: () => _showPremiumFeatures(context),
+          title: 'Listening Features',
+          subtitle: 'Free to use • Streaming only',
+          onTap: () => _showListeningFeatures(context),
         ),
         _ProfileMenuItem(
           icon: Icons.settings_outlined,
           title: 'Settings',
-          subtitle: 'Music, offline mode and lyrics',
+          subtitle: 'Music, playback and lyrics',
           onTap: () => _openSettings(context),
         ),
         _ProfileMenuItem(
