@@ -75,7 +75,7 @@ class LocalTrackPriority {
             )
             .durationMs;
     final recordingIsrcs = CatalogIdentity.mergeIsrcs(
-      [local, ...recordingMetadata],
+      [local, ...local.alternatives, ...recordingMetadata],
       primaryIsrc: local.recordingId,
     );
     final recordingId =

@@ -555,15 +555,18 @@ class AurelController extends ChangeNotifier {
 
   List<Track> _mergeCatalogResults(List<Track> current, List<Track> incoming) {
     // Pagination must retain alternatives already found on earlier pages.
-    final byId = <String, Track>{};
+    final byProviderRecord = <String, Track>{};
     for (final track in [...current, ...incoming]) {
-      byId[track.id] = track;
+      byProviderRecord[CatalogIdentity.providerKeyOf(track)] = track;
       for (final alternative in track.alternatives) {
-        byId[alternative.id] = alternative;
+        byProviderRecord[CatalogIdentity.providerKeyOf(alternative)] =
+            alternative;
       }
     }
 
-    final groups = CatalogIdentity.group(byId.values.toList(growable: false));
+    final groups = CatalogIdentity.group(
+      byProviderRecord.values.toList(growable: false),
+    );
     return groups
         .map((group) {
           final ranked = [...group]..sort(CatalogRanking.compare);

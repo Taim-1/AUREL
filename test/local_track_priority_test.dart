@@ -287,6 +287,41 @@ void main() {
       expect(selected.matchedSources, contains('Jamendo'));
     });
 
+
+    test('keeps ISRCs from both local and online fallback alternatives', () {
+      final localAlternative = recording(
+        id: 'local-alt-53',
+        providerId: 'audius',
+        providerName: 'Audius',
+        title: 'Midnight Avenue',
+        artist: 'Aurel Ensemble',
+        streamUrl: 'https://audio.example/local-alt-53.mp3',
+      ).copyWith(recordingIsrcs: ['USABC2600003']);
+      final savedWithAlternative = savedDownload.copyWith(
+        recordingIsrcs: ['USABC2600002'],
+        alternatives: [localAlternative],
+      );
+      final onlineWithIsrc = onlineJamendo.copyWith(
+        recordingIsrcs: ['USABC2600004'],
+      );
+
+      final selected = LocalTrackPriority.preferLocalCopy(
+        onlineWithIsrc,
+        [savedWithAlternative],
+      );
+
+      expect(
+        selected.recordingIsrcs,
+        [
+          'USABC2600001',
+          'USABC2600002',
+          'USABC2600003',
+          'USABC2600004',
+        ],
+      );
+      expect(selected.recordingId, 'USABC2600001');
+    });
+
     test('keeps fallback sources in deterministic AUREL priority order', () {
       final audius = recording(
         id: 'audius-21',
