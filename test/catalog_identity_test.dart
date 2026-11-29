@@ -98,6 +98,57 @@ void main() {
     });
 
 
+
+    test('keeps explicit alternate versions separate even with a shared ISRC', () {
+      final original = recording(
+        title: 'Blue Hour',
+        isrc: 'USABC2600001',
+      );
+      final remix = recording(
+        id: 'remix',
+        title: 'Blue Hour (Official Remix)',
+        isrc: 'USABC2600001',
+        provider: 'audius',
+      );
+
+      expect(CatalogIdentity.matches(original, remix), isFalse);
+      expect(CatalogIdentity.keyOf(original), isNot(CatalogIdentity.keyOf(remix)));
+      expect(CatalogIdentity.group([original, remix]), hasLength(2));
+    });
+
+    test('keeps live and acoustic versions separate even with a shared MBID', () {
+      const mbid = '13dd61c7-ce73-4e97-9f0c-9f0e53144411';
+      final studio = recording(mbid: mbid);
+      final live = recording(
+        id: 'live',
+        title: 'Blue Hour (Live at Wembley)',
+        mbid: mbid,
+        provider: 'audius',
+      );
+      final acoustic = recording(
+        id: 'acoustic',
+        title: 'Blue Hour - Acoustic',
+        mbid: mbid,
+        provider: 'wikimedia_commons',
+      );
+
+      expect(CatalogIdentity.matches(studio, live), isFalse);
+      expect(CatalogIdentity.matches(studio, acoustic), isFalse);
+      expect(CatalogIdentity.matches(live, acoustic), isFalse);
+      expect(CatalogIdentity.group([studio, live, acoustic]), hasLength(3));
+    });
+
+    test('does not treat an ordinary title containing live as a live version', () {
+      final first = recording(title: 'Live Your Life');
+      final second = recording(
+        id: 'same-song',
+        title: 'Live Your Life',
+        provider: 'audius',
+      );
+
+      expect(CatalogIdentity.matches(first, second), isTrue);
+    });
+
     test('matches exact ISRC even when catalogue metadata differs', () {
       expect(
         CatalogIdentity.matches(
