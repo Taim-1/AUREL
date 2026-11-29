@@ -1,0 +1,251 @@
+from __future__ import annotations
+
+import os
+import unittest
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+
+DATABASE_URL = os.environ.get("AUREL_CATALOG_DATABASE_URL", "").strip()
+RECORDING_A = "22222222-2222-4222-8222-222222222222"
+RECORDING_B = "33333333-3333-4333-8333-333333333333"
+ARTIST_M = "44444444-4444-4444-8444-444444444444"
+RELEASE_M = "55555555-5555-4555-8555-555555555555"
+
+
+@unittest.skipUnless(DATABASE_URL, "PostgreSQL integration is enabled in CI only.")
+class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        import psycopg
+
+        cls.connection = psycopg.connect(DATABASE_URL, autocommit=True)
+        schema_path = Path(__file__).parents[1] / "schema.sql"
+        schema = schema_path.read_text(encoding="utf-8")
+        # Run twice to verify that schema installation and its migrations
+        # are idempotent for a fresh database and an already-initialized one.
+        cls.connection.execute(schema)
+        cls.connection.execute(schema)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.connection.close()
+
+    def test_schema_metrics_and_rights_gates_are_consistent(self):
+        connection = self.connection
+        connection.execute(
+            """
+            INSERT INTO aurel_mb_artists (mbid, name, sort_name)
+            VALUES (%s, %s, %s)
+            """,
+            (ARTIST_M, "AUREL Test Artist", "AUREL Test Artist"),
+        )
+        connection.executemany(
+            """
+            INSERT INTO aurel_mb_recordings (mbid, title, source_snapshot)
+            VALUES (%s, %s, 'test-snapshot')
+            """,
+            [
+                (RECORDING_A, "Test Recording A"),
+                (RECORDING_B, "Test Recording B"),
+            ],
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_mb_releases (mbid, title, source_snapshot)
+            VALUES (%s, %s, 'test-snapshot')
+            """,
+            (RELEASE_M, "Test Release"),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_mb_release_track_appearances
+                (release_mbid, medium_position, track_position, recording_mbid,
+                 title, source_snapshot)
+            VALUES (%s, 1, 1, %s, %s, 'test-snapshot')
+            """,
+            (RELEASE_M, RECORDING_A, "Test Recording A"),
+        )
+
+        today_utc = datetime.now(timezone.utc).date()
+        event_day = today_utc - timedelta(days=1)
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_catalog_state
+                (state_key, active_full_snapshot_id, active_full_window_end_date,
+                 latest_incremental_window_end_date)
+            VALUES ('public-listens', 'full-test', %s, %s)
+            """,
+            (today_utc, today_utc),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_full_popularity
+                (snapshot_id, recording_mbid, listen_count)
+            VALUES ('full-test', %s, 100)
+            """,
+            (RECORDING_A,),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_incremental_popularity
+                (incremental_snapshot_id, base_snapshot_id, recording_mbid, listen_count)
+            VALUES ('incremental-test', 'full-test', %s, 20)
+            """,
+            (RECORDING_A,),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_full_daily_popularity
+                (snapshot_id, recording_mbid, listen_date, listen_count)
+            VALUES ('full-test', %s, %s, 70)
+            """,
+            (RECORDING_A, event_day),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_incremental_daily_popularity
+                (incremental_snapshot_id, base_snapshot_id, recording_mbid,
+                 listen_date, listen_count)
+            VALUES ('incremental-test', 'full-test', %s, %s, 30)
+            """,
+            (RECORDING_A, event_day),
+        )
+        # An incremental from an obsolete full base must not be counted.
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_incremental_daily_popularity
+                (incremental_snapshot_id, base_snapshot_id, recording_mbid,
+                 listen_date, listen_count)
+            VALUES ('obsolete-incremental', 'old-full', %s, %s, 999)
+            """,
+            (RECORDING_A, event_day),
+        )
+
+        connection.executemany(
+            """
+            INSERT INTO aurel_catalog_provider_policies
+                (provider_id, policy_url, policy_revision, review_status,
+                 public_app_playback_allowed, public_app_download_allowed,
+                 commercial_use_allowed, reviewed_at)
+            VALUES (%s, %s, %s, 'approved', TRUE, TRUE, TRUE, %s)
+            """,
+            [
+                (
+                    "approved-provider",
+                    "https://provider.example/terms",
+                    "terms-v1",
+                    datetime.now(timezone.utc),
+                ),
+                (
+                    "stale-provider",
+                    "https://stale.example/terms",
+                    "terms-v1",
+                    datetime.now(timezone.utc) - timedelta(days=91),
+                ),
+            ],
+        )
+        now = datetime.now(timezone.utc)
+        common = {
+            "source_page_url": "https://provider.example/track",
+            "rights_evidence_url": "https://provider.example/license-evidence",
+            "license_name": "CC BY 4.0",
+            "license_url": "https://creativecommons.org/licenses/by/4.0/",
+            "attribution_text": "AUREL Test Artist",
+            "external_isrc": "",
+            "match_method": "recording_mbid",
+            "match_confidence": 1.0,
+            "playback_rights": "allowed",
+            "download_rights": "allowed",
+            "availability_status": "available",
+            "rights_checked_at": now,
+            "availability_checked_at": now,
+            "availability_expires_at": now + timedelta(days=1),
+        }
+        candidate_rows = [
+            (
+                "approved-provider", "full-a", RECORDING_A,
+                "terms-v1", "full_recording",
+            ),
+            (
+                "approved-provider", "wrong-policy-revision", RECORDING_B,
+                "terms-old", "full_recording",
+            ),
+            (
+                "stale-provider", "stale-policy", RECORDING_B,
+                "terms-v1", "full_recording",
+            ),
+            (
+                "approved-provider", "preview-only", RECORDING_B,
+                "terms-v1", "preview",
+            ),
+        ]
+        for provider_id, provider_track_id, recording_mbid, revision, media_kind in candidate_rows:
+            connection.execute(
+                """
+                INSERT INTO aurel_catalog_playback_candidates (
+                    provider_id, provider_track_id, recording_mbid,
+                    source_page_url, rights_evidence_url, license_name,
+                    license_url, attribution_text, external_isrc, match_method,
+                    match_confidence, media_kind, playback_rights, download_rights,
+                    availability_status, provider_terms_revision, rights_checked_at,
+                    availability_checked_at, availability_expires_at
+                ) VALUES (
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                    %s, %s, %s, %s, %s, %s, %s, %s, %s
+                )
+                """,
+                (
+                    provider_id, provider_track_id, recording_mbid,
+                    common["source_page_url"], common["rights_evidence_url"],
+                    common["license_name"], common["license_url"],
+                    common["attribution_text"], common["external_isrc"],
+                    common["match_method"], common["match_confidence"],
+                    media_kind, common["playback_rights"], common["download_rights"],
+                    common["availability_status"], revision,
+                    common["rights_checked_at"], common["availability_checked_at"],
+                    common["availability_expires_at"],
+                ),
+            )
+
+        playable = {
+            row[0]
+            for row in connection.execute(
+                "SELECT recording_mbid FROM aurel_catalog_playable_recordings"
+            ).fetchall()
+        }
+        downloadable = {
+            row[0]
+            for row in connection.execute(
+                "SELECT recording_mbid FROM aurel_catalog_downloadable_recordings"
+            ).fetchall()
+        }
+        self.assertEqual(playable, {RECORDING_A})
+        self.assertEqual(downloadable, {RECORDING_A})
+
+        cursor = connection.execute("SELECT * FROM aurel_catalog_target_progress")
+        row = cursor.fetchone()
+        progress = dict(zip((column.name for column in cursor.description), row))
+        self.assertEqual(progress["unique_metadata_recordings"], 2)
+        self.assertEqual(progress["release_track_appearances"], 1)
+        self.assertEqual(progress["indexed_artists"], 1)
+        self.assertEqual(progress["listenbrainz_popularity_backed_recordings"], 1)
+        self.assertEqual(progress["listenbrainz_recent_30d_recordings"], 1)
+        self.assertEqual(progress["listenbrainz_recent_90d_recordings"], 1)
+        self.assertEqual(progress["provider_track_copies"], 4)
+        self.assertEqual(progress["unique_currently_playable_recordings"], 1)
+        self.assertEqual(progress["unique_currently_downloadable_recordings"], 1)
+
+        daily_cursor = connection.execute(
+            """
+            SELECT listen_count
+            FROM aurel_listenbrainz_current_daily_recording_popularity
+            WHERE recording_mbid = %s AND listen_date = %s
+            """,
+            (RECORDING_A, event_day),
+        )
+        self.assertEqual(daily_cursor.fetchone()[0], 100)
+
+
+if __name__ == "__main__":
+    unittest.main()

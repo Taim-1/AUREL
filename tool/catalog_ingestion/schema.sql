@@ -244,7 +244,9 @@ FROM aurel_catalog_playback_candidates AS candidate
 JOIN aurel_catalog_provider_policies AS policy
   ON policy.provider_id = candidate.provider_id
 WHERE policy.review_status = 'approved'
+  AND policy.reviewed_at >= now() - INTERVAL '90 days'
   AND policy.public_app_playback_allowed
+  AND candidate.provider_terms_revision = policy.policy_revision
   AND candidate.playback_rights = 'allowed'
   AND candidate.media_kind = 'full_recording'
   AND candidate.availability_status = 'available'
@@ -261,8 +263,10 @@ FROM aurel_catalog_playback_candidates AS candidate
 JOIN aurel_catalog_provider_policies AS policy
   ON policy.provider_id = candidate.provider_id
 WHERE policy.review_status = 'approved'
+  AND policy.reviewed_at >= now() - INTERVAL '90 days'
   AND policy.public_app_playback_allowed
   AND policy.public_app_download_allowed
+  AND candidate.provider_terms_revision = policy.policy_revision
   AND candidate.playback_rights = 'allowed'
   AND candidate.download_rights = 'allowed'
   AND candidate.media_kind = 'full_recording'
