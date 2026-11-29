@@ -31,14 +31,14 @@ void main() {
         title: 'Golden Hour',
         artist: 'AUREL Artist',
         providerId: 'audius',
-        recordingMbid: 'recording-001',
+        recordingMbid: '00000011-1111-4111-8111-111111111111',
       );
       const second = Track(
         id: 'jamendo-8',
         title: 'Golden Hour',
         artist: 'AUREL Artist',
         providerId: 'jamendo',
-        recordingMbid: 'recording-001',
+        recordingMbid: '00000011-1111-4111-8111-111111111111',
       );
 
       expect(
@@ -99,14 +99,14 @@ void main() {
         title: 'Golden Hour',
         artist: 'AUREL Artist',
         providerId: 'audius',
-        recordingMbid: 'recording-001',
+        recordingMbid: '00000011-1111-4111-8111-111111111111',
       );
       const matchedAlternative = Track(
         id: 'jamendo-1',
         title: 'Golden Hour',
         artist: 'AUREL Artist',
         providerId: 'jamendo',
-        recordingMbid: 'recording-001',
+        recordingMbid: '00000011-1111-4111-8111-111111111111',
       );
 
       final saved = LibraryCollectionService.toggleFavorite([], primary);
@@ -125,14 +125,14 @@ void main() {
         title: 'Evening Light',
         artist: 'AUREL Artist',
         providerId: 'audius',
-        recordingMbid: 'recording-002',
+        recordingMbid: '00000022-2222-4222-8222-222222222222',
       );
       const alternative = Track(
         id: 'jamendo-2',
         title: 'Evening Light',
         artist: 'AUREL Artist',
         providerId: 'jamendo',
-        recordingMbid: 'recording-002',
+        recordingMbid: '00000022-2222-4222-8222-222222222222',
       );
       final playlist = const MusicPlaylist(
         id: 'one',
