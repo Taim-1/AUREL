@@ -12,13 +12,11 @@ class TrackTile extends StatelessWidget {
     super.key,
     required this.track,
     this.queue,
-    this.showDownload = true,
     this.compact = false,
   });
 
   final Track track;
   final List<Track>? queue;
-  final bool showDownload;
   final bool compact;
 
   void _showTrackInformation(BuildContext context) {
@@ -33,8 +31,8 @@ class TrackTile extends StatelessWidget {
       if (track.providerId == 'lastfm') 'Catalogue source: Last.fm',
       if (track.sourceUrl.isNotEmpty && track.attribution.isNotEmpty)
         'Source page: ${track.sourceUrl}',
-      if (track.hasDownloadableSource) 'Offline download: Available',
-      if (!track.hasDownloadableSource) 'Offline download: Not available for this recording',
+      'Playback: Streaming when an authorized source is available',
+      'Audio storage: Not saved on this device',
     ];
 
     showDialog<void>(
@@ -188,8 +186,6 @@ class TrackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
     final favorite = controller.isFavorite(track);
-    final downloading = controller.downloadingIds.contains(track.id);
-    final alreadyDownloaded = controller.hasDownloadedCopy(track);
 
     return InkWell(
       borderRadius: BorderRadius.circular(17),
@@ -304,67 +300,10 @@ class TrackTile extends StatelessWidget {
                 ),
               ],
             ),
-            if (showDownload)
-              IconButton(
-                tooltip: downloading
-                    ? 'Cancel download'
-                    : alreadyDownloaded
-                        ? 'Saved offline'
-                        : controller.offlineMode
-                            ? 'Turn off Offline mode to download'
-                             : track.hasDownloadableSource
-                                ? 'Download for offline listening'
-                                : 'Download not allowed',
-                onPressed: downloading
-                    ? () => context
-                        .read<AurelController>()
-                        .cancelDownload(track.id)
-                    : alreadyDownloaded ||
-                            !track.hasDownloadableSource ||
-                            controller.offlineMode
-                        ? null
-                        : () async {
-                            final message = await context
-                                .read<AurelController>()
-                                .downloadTrack(track);
-                            if (!context.mounted) return;
-                            if (message != null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(message)),
-                              );
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Saved for offline listening'),
-                                ),
-                              );
-                            }
-                          },
-                icon: downloading
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          value: controller.downloadProgress[track.id],
-                          strokeWidth: 2.2,
-                          color: AurelColors.champagne,
-                          backgroundColor: AurelColors.divider,
-                        ),
-                      )
-                    : Icon(
-                        alreadyDownloaded
-                            ? Icons.download_done_rounded
-                            : track.hasDownloadableSource
-                                ? Icons.download_rounded
-                                : Icons.download_for_offline_outlined,
-                        color: alreadyDownloaded || track.hasDownloadableSource
-                            ? AurelColors.champagne
-                            : AurelColors.muted.withValues(alpha: 0.45),
-                        size: 20,
-                      ),
-              ),
-            if (!showDownload)
-              const Icon(Icons.chevron_right_rounded, color: AurelColors.muted),
+            const Icon(
+              Icons.chevron_right_rounded,
+              color: AurelColors.muted,
+            ),
           ],
         ),
       ),

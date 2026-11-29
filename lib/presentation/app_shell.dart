@@ -17,7 +17,7 @@ class AppShell extends StatelessWidget {
     HomeScreen(),
     SearchScreen(),
     LibraryScreen(),
-    DownloadsScreen(),
+    ListeningHistoryScreen(),
     ProfileScreen(),
   ];
 
@@ -25,7 +25,7 @@ class AppShell extends StatelessWidget {
     (Icons.home_rounded, 'Home'),
     (Icons.search_rounded, 'Search'),
     (Icons.library_music_rounded, 'Library'),
-    (Icons.download_rounded, 'Downloads'),
+    (Icons.history_rounded, 'History'),
     (Icons.person_outline_rounded, 'Profile'),
   ];
 

@@ -250,7 +250,6 @@ class _SearchScreenState extends State<SearchScreen> {
               (track) => TrackTile(
                 track: track,
                 queue: offlineTracks,
-                showDownload: false,
               ),
             ),
         ] else ...[

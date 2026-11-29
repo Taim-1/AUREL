@@ -184,7 +184,6 @@ class HomeScreen extends StatelessWidget {
                   (track) => TrackTile(
                     track: track,
                     queue: tracks,
-                    showDownload: !controller.offlineMode,
                   ),
                 ),
             if (!controller.offlineMode && controller.hasMoreDiscover)

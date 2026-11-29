@@ -144,7 +144,6 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                 (track) => TrackTile(
                   track: track,
                   queue: tracks,
-                  showDownload: true,
                 ),
               ),
             if (controller.searchMoreError != null) ...[
@@ -309,7 +308,6 @@ class ArtistAlbumDetailScreen extends StatelessWidget {
             (track) => TrackTile(
               track: track,
               queue: tracks,
-              showDownload: true,
             ),
           ),
         ],
