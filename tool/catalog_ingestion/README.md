@@ -1,0 +1,77 @@
+# AUREL MusicBrainz bulk metadata importer
+
+This tool imports only the CC0 core fields from official MusicBrainz JSONL snapshots.
+It is a metadata ingestion tool, not an audio downloader or streaming service.
+
+## Required inputs
+
+The JSON snapshot is published as separate XZ-compressed tar archives for Artist,
+Recording and Release entities. The Release archive is essential: the standalone
+Recording archive contains only standalone recordings, while most recordings are
+embedded in Release entities. The importer consumes all three and deduplicates
+recording identities by MusicBrainz Recording MBID.
+
+The importer stores release-track appearances separately from recording identities.
+A recording appearing on five editions of an album is one recording and five
+release-track appearances. Different Recording MBIDs remain distinct, which
+preserves different mixes, edits and live versions.
+
+Only explicitly selected core fields are written. The importer does not store
+annotations, genres, ratings or tags because those JSON dump fields have a
+separate CC BY-NC-SA 3.0 licence.
+
+## Security and integrity
+
+1. Download the three archives and their adjacent .asc signatures from the same
+   official MusicBrainz JSON snapshot directory.
+2. Import the official MusicBrainz signing public key using the instructions in
+   the JSON Data Dumps documentation.
+3. The importer verifies each signature and requires the pinned signing-key
+   fingerprint before opening the database.
+4. Database writes and the per-file checkpoint are committed in the same
+   transaction. Re-running the same snapshot resumes from the last committed
+   JSONL line; re-running a completed file is a no-op.
+
+The importer streams the .tar.xz archives and the internal JSONL member. It does
+not extract multi-gigabyte JSON files to disk or hold the entire catalogue in
+memory.
+
+## Database
+
+Use a PostgreSQL database that you operate and have capacity to store. The tool
+does not create cloud resources, start paid billing, download snapshots, or send
+records to an AUREL service. Set the database URL in the environment variable
+AUREL_CATALOG_DATABASE_URL.
+
+Install the optional PostgreSQL adapter:
+
+    python -m pip install -r tool/catalog_ingestion/requirements.txt
+
+Example:
+
+    export AUREL_CATALOG_DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DB'
+    python -m tool.catalog_ingestion.musicbrainz_jsonl_importer \
+      --snapshot-id 20261128-001001 \
+      --artist-dump ./artist.tar.xz \
+      --artist-signature ./artist.tar.xz.asc \
+      --recording-dump ./recording.tar.xz \
+      --recording-signature ./recording.tar.xz.asc \
+      --release-dump ./release.tar.xz \
+      --release-signature ./release.tar.xz.asc
+
+The password should be managed through an environment variable or local secret
+manager, not committed to GitHub. Do not place the database URL in shell history
+on a shared computer.
+
+## Important limits
+
+MusicBrainz metadata does not contain music audio and grants no right to play
+commercial recordings. An indexed recording remains metadata-only until another
+source independently verifies an authorized playable stream for that exact
+recording/version.
+
+This importer is a self-hosted ingestion foundation. It does not claim that the
+100-million target has been reached, and it does not provision the substantial
+storage, indexing, backups or network capacity needed for a production-scale
+catalogue.
+
