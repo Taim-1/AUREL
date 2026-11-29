@@ -377,7 +377,7 @@ class _FeaturedMusicCard extends StatelessWidget {
                 child: Row(
                   children: [
                     const Expanded(
-                      child: Column(
+                      child: const Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: const [
                           Text(
