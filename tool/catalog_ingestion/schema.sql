@@ -125,6 +125,52 @@ CREATE TABLE IF NOT EXISTS aurel_mb_appearance_snapshot_rows (
     FOREIGN KEY (snapshot_id, recording_mbid)
         REFERENCES aurel_mb_recording_snapshot_rows(snapshot_id, mbid)
 );
+-- Preserve existing MusicBrainz rows as a one-time legacy baseline.
+-- A newly created database with empty identity tables remains without an active
+-- snapshot until its first complete Artist/Recording/Release import.
+INSERT INTO aurel_mb_catalog_snapshots (snapshot_id)
+VALUES ('00000000-000000')
+ON CONFLICT (snapshot_id) DO NOTHING;
+
+INSERT INTO aurel_mb_artist_snapshot_rows
+    (snapshot_id, mbid, name, sort_name, artist_type, disambiguation)
+SELECT '00000000-000000', mbid, name, sort_name, artist_type, disambiguation
+FROM aurel_mb_artists
+ON CONFLICT (snapshot_id, mbid) DO NOTHING;
+
+INSERT INTO aurel_mb_recording_snapshot_rows
+    (snapshot_id, mbid, title, length_ms, artist_credit, artist_mbids,
+     isrcs, first_release_date, disambiguation, source_license)
+SELECT '00000000-000000', mbid, title, length_ms, artist_credit, artist_mbids,
+       isrcs, first_release_date, disambiguation, 'CC0-1.0'
+FROM aurel_mb_recordings
+ON CONFLICT (snapshot_id, mbid) DO NOTHING;
+
+INSERT INTO aurel_mb_release_snapshot_rows
+    (snapshot_id, mbid, title, release_date, country, status,
+     release_group_mbid, artist_credit, artist_mbids)
+SELECT '00000000-000000', mbid, title, release_date, country, status,
+       release_group_mbid, artist_credit, artist_mbids
+FROM aurel_mb_releases
+ON CONFLICT (snapshot_id, mbid) DO NOTHING;
+
+INSERT INTO aurel_mb_appearance_snapshot_rows
+    (snapshot_id, release_mbid, medium_position, track_position,
+     track_mbid, recording_mbid, title, length_ms)
+SELECT '00000000-000000', release_mbid, medium_position, track_position,
+       track_mbid, recording_mbid, title, length_ms
+FROM aurel_mb_release_track_appearances
+ON CONFLICT
+    (snapshot_id, release_mbid, medium_position, track_position) DO NOTHING;
+
+INSERT INTO aurel_mb_catalog_state (state_key, active_snapshot_id)
+SELECT 'musicbrainz-core', '00000000-000000'
+WHERE
+    EXISTS (SELECT 1 FROM aurel_mb_artist_snapshot_rows WHERE snapshot_id = '00000000-000000')
+ OR EXISTS (SELECT 1 FROM aurel_mb_recording_snapshot_rows WHERE snapshot_id = '00000000-000000')
+ OR EXISTS (SELECT 1 FROM aurel_mb_release_snapshot_rows WHERE snapshot_id = '00000000-000000')
+ON CONFLICT (state_key) DO NOTHING;
+
 CREATE OR REPLACE VIEW aurel_mb_artists_current AS
 SELECT rows.* FROM aurel_mb_artist_snapshot_rows AS rows
 JOIN aurel_mb_catalog_state AS state

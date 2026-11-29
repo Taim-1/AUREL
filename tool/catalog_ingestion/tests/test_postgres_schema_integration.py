@@ -296,7 +296,7 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
         self.assertEqual(progress["listenbrainz_popularity_backed_recordings"], 1)
         self.assertEqual(progress["listenbrainz_recent_30d_recordings"], 1)
         self.assertEqual(progress["listenbrainz_recent_90d_recordings"], 1)
-        self.assertEqual(progress["provider_track_copies"], 4)
+        self.assertEqual(progress["provider_track_copies"], 5)
         self.assertEqual(progress["unique_currently_playable_recordings"], 1)
         self.assertEqual(progress["unique_currently_downloadable_recordings"], 1)
 
