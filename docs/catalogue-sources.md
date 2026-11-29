@@ -137,3 +137,9 @@ The SQL view \`aurel_catalog_target_progress\` is the authoritative counter
 surface for the import database. It keeps unique recording metadata, release
 appearances, popularity-backed recordings, canonical groups, provider copies,
 currently playable recordings and currently downloadable recordings separate.
+
+
+ListenBrainz recent popularity is also available as UTC daily aggregates. AUREL
+keeps all-time counts separate from rolling 30-day and 90-day views, and stores
+no usernames, user IDs, precise timestamps or raw listen events. A fresh full
+dump is still needed to reflect deletions omitted from daily incrementals.

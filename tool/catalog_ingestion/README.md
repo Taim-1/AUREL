@@ -79,16 +79,50 @@ catalogue.
 
 ## ListenBrainz aggregate popularity (optional)
 
-A separate importer can add a public-community popularity signal by
-MusicBrainz Recording MBID. It reads only the matched MBID from each listen and
-stores counts grouped by recording. It does not persist usernames, user IDs,
-timestamps, artist text, track titles or raw listen events.
+A separate importer adds both all-time and recent public-community popularity
+signals by MusicBrainz Recording MBID. It reads the matched MBID and the UTC
+listen date from each transient input row, then stores only per-recording
+totals and per-recording/per-day counts. It does not persist usernames, user
+IDs, precise timestamps, artist text, track titles or raw listen events.
 
 Full dumps establish a new base snapshot. Daily incremental dumps are attached
 to that base. A newer full snapshot replaces the active base for the view, so
 old increments are no longer included. This matters because incremental dumps
 do not carry deleted listens; a full snapshot is required to correct those
 counts.
+
+
+The importer also requires an explicit `--window-end-date YYYY-MM-DD` for
+each full or incremental archive. It stores daily recording aggregates only
+for the 90-day window ending on that UTC date. The database exposes
+`aurel_listenbrainz_current_recording_popularity_30d` and
+`aurel_listenbrainz_current_recording_popularity_90d` views. These help
+distinguish currently rising recordings from tracks whose community listen
+count is mostly historical. The all-time view remains available separately.
+
+Example full import:
+
+    python -m tool.catalog_ingestion.listenbrainz_popularity_importer \\
+      --archive ./listenbrainz-listens-dump.tar.zst \\
+      --snapshot-id 20261115-full \\
+      --kind full \\
+      --window-end-date 2026-11-15
+
+Example incremental import:
+
+    python -m tool.catalog_ingestion.listenbrainz_popularity_importer \\
+      --archive ./listenbrainz-listens-incremental.tar.zst \\
+      --snapshot-id 20261116-incremental \\
+      --base-snapshot-id 20261115-full \\
+      --kind incremental \\
+      --window-end-date 2026-11-16
+
+The 90-day window is anchored to the supplied dump date for reproducibility.
+Resuming a partially imported archive with a different anchor date is rejected.
+Incrementals must be imported in chronological order and against the currently
+active full snapshot. A newer full dump resets the daily base and causes all
+incrementals attached to the older base to drop out of the active views.
+
 
 Install the optional Zstandard reader (it is included in requirements.txt):
 

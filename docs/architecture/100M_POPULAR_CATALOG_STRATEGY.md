@@ -186,3 +186,25 @@ release-track appearances, ListenBrainz popularity-backed recordings,
 canonical representative groups, provider copies, currently playable
 recordings and currently downloadable recordings independently. These values
 are intentionally not combined into one inflated total.
+
+
+## Time-aware community popularity
+
+The ListenBrainz importer stores all-time counts and a separate 90-day daily
+aggregate. The daily input is derived from each listen's UTC Unix
+`listened_at` timestamp, but the persisted record is only
+(recording MBID, UTC calendar date, count). The importer does not store user
+identities, precise timestamps or raw listen rows. Database views expose
+30-day and 90-day per-recording counts independently from all-time counts.
+
+Every snapshot is imported with an explicit UTC `window_end_date`. Daily
+incrementals are applied in chronological order against the active full
+snapshot. A replacement full snapshot resets the active base and makes
+incremental counts attached to the previous base disappear from the active
+views. Deleted listens may remain represented until the next complete full
+snapshot, because ListenBrainz incremental dumps do not carry deletion records.
+
+These measures are ListenBrainz public-community listen events, not worldwide
+stream counts or commercial chart rankings. Use them as one signal for recency
+and relative community interest, never as the only basis for calling a track
+globally famous.

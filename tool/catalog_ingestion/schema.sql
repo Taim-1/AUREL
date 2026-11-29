@@ -286,6 +286,10 @@ SELECT
         AS indexed_artists,
     (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity)::BIGINT
         AS listenbrainz_popularity_backed_recordings,
+    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_30d)::BIGINT
+        AS listenbrainz_recent_30d_recordings,
+    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_90d)::BIGINT
+        AS listenbrainz_recent_90d_recordings,
     (SELECT COUNT(DISTINCT canonical_recording_mbid)
        FROM aurel_mb_canonical_recording_redirects AS redirect
        JOIN aurel_mb_canonical_catalog_state AS state
@@ -298,3 +302,79 @@ SELECT
         AS unique_currently_playable_recordings,
     (SELECT COUNT(*) FROM aurel_catalog_downloadable_recordings)::BIGINT
         AS unique_currently_downloadable_recordings;
+
+
+-- Rolling ListenBrainz community-popularity windows. These tables contain
+-- only daily per-recording aggregates, never user or raw listen payloads.
+CREATE TABLE IF NOT EXISTS aurel_listenbrainz_full_daily_popularity (
+    snapshot_id TEXT NOT NULL,
+    recording_mbid TEXT NOT NULL,
+    listen_date DATE NOT NULL,
+    listen_count BIGINT NOT NULL CHECK (listen_count >= 0),
+    PRIMARY KEY (snapshot_id, recording_mbid, listen_date)
+);
+
+CREATE TABLE IF NOT EXISTS aurel_listenbrainz_incremental_daily_popularity (
+    incremental_snapshot_id TEXT NOT NULL,
+    base_snapshot_id TEXT NOT NULL,
+    recording_mbid TEXT NOT NULL,
+    listen_date DATE NOT NULL,
+    listen_count BIGINT NOT NULL CHECK (listen_count >= 0),
+    PRIMARY KEY (incremental_snapshot_id, recording_mbid, listen_date)
+);
+
+-- Existing databases created by earlier importer revisions need these
+-- additional checkpoint/window columns. Old checkpoints have a NULL anchor
+-- and must be re-imported with an explicit window_end_date before incrementals.
+ALTER TABLE aurel_listenbrainz_import_checkpoints
+    ADD COLUMN IF NOT EXISTS window_end_date DATE;
+
+ALTER TABLE aurel_listenbrainz_catalog_state
+    ADD COLUMN IF NOT EXISTS active_full_window_end_date DATE;
+
+ALTER TABLE aurel_listenbrainz_catalog_state
+    ADD COLUMN IF NOT EXISTS latest_incremental_window_end_date DATE;
+
+CREATE INDEX IF NOT EXISTS aurel_listenbrainz_full_daily_window_idx
+    ON aurel_listenbrainz_full_daily_popularity (snapshot_id, listen_date);
+CREATE INDEX IF NOT EXISTS aurel_listenbrainz_incremental_daily_window_idx
+    ON aurel_listenbrainz_incremental_daily_popularity
+       (base_snapshot_id, listen_date);
+
+CREATE OR REPLACE VIEW aurel_listenbrainz_current_daily_recording_popularity AS
+SELECT
+    combined.recording_mbid,
+    combined.listen_date,
+    SUM(combined.listen_count)::BIGINT AS listen_count
+FROM (
+    SELECT base_counts.recording_mbid, base_counts.listen_date, base_counts.listen_count
+    FROM aurel_listenbrainz_full_daily_popularity AS base_counts
+    JOIN aurel_listenbrainz_catalog_state AS state
+      ON state.state_key = 'public-listens'
+     AND state.active_full_snapshot_id = base_counts.snapshot_id
+    UNION ALL
+    SELECT delta_counts.recording_mbid, delta_counts.listen_date, delta_counts.listen_count
+    FROM aurel_listenbrainz_incremental_daily_popularity AS delta_counts
+    JOIN aurel_listenbrainz_catalog_state AS state
+      ON state.state_key = 'public-listens'
+     AND state.active_full_snapshot_id = delta_counts.base_snapshot_id
+) AS combined
+GROUP BY combined.recording_mbid, combined.listen_date;
+
+CREATE OR REPLACE VIEW aurel_listenbrainz_current_recording_popularity_30d AS
+SELECT
+    recording_mbid,
+    SUM(listen_count)::BIGINT AS listen_events_30d
+FROM aurel_listenbrainz_current_daily_recording_popularity
+WHERE listen_date >= ((now() AT TIME ZONE 'UTC')::date - 29)
+  AND listen_date <= (now() AT TIME ZONE 'UTC')::date
+GROUP BY recording_mbid;
+
+CREATE OR REPLACE VIEW aurel_listenbrainz_current_recording_popularity_90d AS
+SELECT
+    recording_mbid,
+    SUM(listen_count)::BIGINT AS listen_events_90d
+FROM aurel_listenbrainz_current_daily_recording_popularity
+WHERE listen_date >= ((now() AT TIME ZONE 'UTC')::date - 89)
+  AND listen_date <= (now() AT TIME ZONE 'UTC')::date
+GROUP BY recording_mbid;

@@ -6,27 +6,41 @@ import os
 import tarfile
 from collections import Counter
 from dataclasses import asdict, dataclass
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
 from tool.catalog_ingestion.musicbrainz_jsonl_importer import clean_mbid, DumpFormatError
 
 
+RECENT_POPULARITY_WINDOW_DAYS = 90
+
+
 @dataclass(slots=True)
 class PopularityImportStats:
     snapshot_id: str
     dump_kind: str
+    window_end_date: str
     lines_processed: int = 0
     matched_listens: int = 0
     unlinked_listens: int = 0
+    recent_window_listens: int = 0
+    invalid_timestamps: int = 0
     skipped_completed: bool = False
+    activated_full_snapshot: bool = False
 
 
 class PopularityStore(Protocol):
-    def get_checkpoint(self, snapshot_id: str, dump_kind: str) -> tuple[int, bool]:
+    def get_checkpoint(
+        self,
+        snapshot_id: str,
+        dump_kind: str,
+    ) -> tuple[int, bool, date | None]:
         ...
 
-    def get_active_full_snapshot(self) -> str | None:
+    def get_active_full_state(
+        self,
+    ) -> tuple[str | None, date | None, date | None]:
         ...
 
     def save_batch(
@@ -34,11 +48,22 @@ class PopularityStore(Protocol):
         snapshot_id: str,
         dump_kind: str,
         base_snapshot_id: str | None,
+        window_end_date: date,
         last_line_number: int,
         completed: bool,
         counts: dict[str, int],
-    ) -> None:
+        daily_counts: dict[tuple[str, date], int],
+    ) -> bool:
         ...
+
+
+def parse_window_end_date(value: str | date) -> date:
+    if isinstance(value, date) and not isinstance(value, datetime):
+        return value
+    try:
+        return date.fromisoformat(str(value))
+    except ValueError as error:
+        raise ValueError("window_end_date must be an ISO UTC date (YYYY-MM-DD).") from error
 
 
 def recording_mbid_from_listen(listen: dict[str, Any]) -> str | None:
@@ -61,6 +86,27 @@ def recording_mbid_from_listen(listen: dict[str, Any]) -> str | None:
         if mbid:
             return mbid
     return None
+
+
+def listen_date_from_listen(listen: dict[str, Any]) -> date | None:
+    """Convert ListenBrainz's UTC Unix listened_at value into a UTC calendar day."""
+    raw_timestamp = listen.get("listened_at")
+    if isinstance(raw_timestamp, bool):
+        return None
+    try:
+        timestamp = int(raw_timestamp)
+        if timestamp <= 0:
+            return None
+        return datetime.fromtimestamp(timestamp, tz=timezone.utc).date()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def is_within_recent_window(event_date: date, window_end_date: date) -> bool:
+    window_start = window_end_date - timedelta(
+        days=RECENT_POPULARITY_WINDOW_DAYS - 1
+    )
+    return window_start <= event_date <= window_end_date
 
 
 def iter_listens_from_tar_stream(
@@ -121,7 +167,10 @@ def iter_listens_from_zst(archive_path: Path, skip_until_line: int = 0):
 
     with archive_path.open("rb") as compressed:
         decompressor = zstandard.ZstdDecompressor()
-        with decompressor.stream_reader(compressed) as tar_stream:
+        with decompressor.stream_reader(
+            compressed,
+            read_across_frames=True,
+        ) as tar_stream:
             yield from iter_listens_from_tar_stream(
                 tar_stream,
                 skip_until_line=skip_until_line,
@@ -135,13 +184,19 @@ def import_popularity_dump(
     dump_kind: str,
     base_snapshot_id: str | None = None,
     batch_size: int = 100_000,
+    window_end_date: str | date | None = None,
 ) -> PopularityImportStats:
     if dump_kind not in {"full", "incremental"}:
         raise ValueError("dump_kind must be 'full' or 'incremental'.")
     if batch_size <= 0:
         raise ValueError("batch_size must be greater than zero.")
+    if window_end_date is None:
+        raise ValueError("window_end_date is required for reproducible recent popularity.")
+    anchor_date = parse_window_end_date(window_end_date)
 
-    active_base = store.get_active_full_snapshot()
+    active_base, active_full_date, latest_incremental_date = (
+        store.get_active_full_state()
+    )
     if dump_kind == "incremental":
         if not base_snapshot_id:
             raise ValueError("An incremental dump requires --base-snapshot-id.")
@@ -150,33 +205,65 @@ def import_popularity_dump(
                 "The requested incremental base does not match the active full "
                 f"snapshot. Active={active_base!r}, requested={base_snapshot_id!r}."
             )
+        if active_full_date is None:
+            raise ValueError(
+                "The active full snapshot has no recent-window anchor. "
+                "Import a fresh full snapshot with --window-end-date first."
+            )
+        if anchor_date < active_full_date:
+            raise ValueError(
+                "An incremental window cannot predate its active full snapshot."
+            )
+        if latest_incremental_date and anchor_date < latest_incremental_date:
+            raise ValueError(
+                "This incremental dump is older than the latest imported "
+                "incremental window. Import dumps in chronological order."
+            )
     else:
         base_snapshot_id = None
 
-    last_line, completed = store.get_checkpoint(snapshot_id, dump_kind)
+    last_line, completed, checkpoint_date = store.get_checkpoint(
+        snapshot_id,
+        dump_kind,
+    )
+    if checkpoint_date is not None and checkpoint_date != anchor_date:
+        raise ValueError(
+            "The supplied window_end_date differs from the date recorded in "
+            "the existing checkpoint. Resume with the original date."
+        )
+
     stats = PopularityImportStats(
         snapshot_id=snapshot_id,
         dump_kind=dump_kind,
+        window_end_date=anchor_date.isoformat(),
     )
     if completed:
         stats.skipped_completed = True
+        if dump_kind == "full":
+            active_snapshot, _, _ = store.get_active_full_state()
+            stats.activated_full_snapshot = active_snapshot == snapshot_id
         return stats
 
     counts: Counter[str] = Counter()
+    daily_counts: Counter[tuple[str, date]] = Counter()
     batch_lines = 0
     checkpoint_line = last_line
+    latest_active_snapshot = active_base
 
     def flush(is_completed: bool) -> None:
-        nonlocal counts, batch_lines
-        store.save_batch(
+        nonlocal counts, daily_counts, batch_lines, latest_active_snapshot
+        latest_active_snapshot = store.save_batch(
             snapshot_id=snapshot_id,
             dump_kind=dump_kind,
             base_snapshot_id=base_snapshot_id,
+            window_end_date=anchor_date,
             last_line_number=checkpoint_line,
             completed=is_completed,
             counts=dict(counts),
+            daily_counts=dict(daily_counts),
         )
         counts = Counter()
+        daily_counts = Counter()
         batch_lines = 0
 
     for line_number, listen in iter_listens_from_zst(
@@ -188,25 +275,35 @@ def import_popularity_dump(
         stats.lines_processed += 1
 
         recording_mbid = recording_mbid_from_listen(listen)
-        if recording_mbid:
+        if not recording_mbid:
+            # Discard unlinked events. No username, timestamp, artist text,
+            # track title or raw listen event is persisted.
+            stats.unlinked_listens += 1
+        else:
             counts[recording_mbid] += 1
             stats.matched_listens += 1
-        else:
-            # Deliberately discard the raw event. No username, timestamp,
-            # artist text or track title is persisted by this importer.
-            stats.unlinked_listens += 1
+
+            event_date = listen_date_from_listen(listen)
+            if event_date is None:
+                stats.invalid_timestamps += 1
+            elif is_within_recent_window(event_date, anchor_date):
+                daily_counts[(recording_mbid, event_date)] += 1
+                stats.recent_window_listens += 1
 
         if batch_lines >= batch_size:
             flush(is_completed=False)
 
-    # The checkpoint and the final full-snapshot activation are committed
-    # atomically with the final aggregate batch.
+    # All-time counts and daily aggregates share one transaction with the
+    # checkpoint. A full snapshot becomes active only after its final batch.
     flush(is_completed=True)
+    stats.activated_full_snapshot = (
+        dump_kind == "full" and latest_active_snapshot == snapshot_id
+    )
     return stats
 
 
 class PostgresListenBrainzStore:
-    """Stores only per-recording aggregates and import checkpoints."""
+    """Stores per-recording totals/daily aggregates and import checkpoints only."""
 
     def __init__(self, connection: Any):
         self.connection = connection
@@ -228,135 +325,282 @@ class PostgresListenBrainzStore:
         with self.connection.transaction():
             self.connection.execute(schema)
 
-    def get_checkpoint(self, snapshot_id: str, dump_kind: str) -> tuple[int, bool]:
+    def get_checkpoint(
+        self,
+        snapshot_id: str,
+        dump_kind: str,
+    ) -> tuple[int, bool, date | None]:
         row = self.connection.execute(
             """
-            SELECT last_line_number, completed
+            SELECT last_line_number, completed, window_end_date
             FROM aurel_listenbrainz_import_checkpoints
             WHERE snapshot_id = %s AND dump_kind = %s
             """,
             (snapshot_id, dump_kind),
         ).fetchone()
         if row is None:
-            return 0, False
-        return int(row[0]), bool(row[1])
+            return 0, False, None
+        checkpoint_date = row[2]
+        if isinstance(checkpoint_date, datetime):
+            checkpoint_date = checkpoint_date.date()
+        return int(row[0]), bool(row[1]), checkpoint_date
 
-    def get_active_full_snapshot(self) -> str | None:
+    def get_active_full_state(
+        self,
+    ) -> tuple[str | None, date | None, date | None]:
         row = self.connection.execute(
             """
-            SELECT active_full_snapshot_id
+            SELECT
+                active_full_snapshot_id,
+                active_full_window_end_date,
+                latest_incremental_window_end_date
             FROM aurel_listenbrainz_catalog_state
             WHERE state_key = 'public-listens'
             """
         ).fetchone()
-        return str(row[0]) if row and row[0] else None
+        if row is None:
+            return None, None, None
+
+        full_date = row[1].date() if isinstance(row[1], datetime) else row[1]
+        incremental_date = (
+            row[2].date() if isinstance(row[2], datetime) else row[2]
+        )
+        return str(row[0]) if row[0] else None, full_date, incremental_date
 
     def save_batch(
         self,
         snapshot_id: str,
         dump_kind: str,
         base_snapshot_id: str | None,
+        window_end_date: date,
         last_line_number: int,
         completed: bool,
         counts: dict[str, int],
-    ) -> None:
+        daily_counts: dict[tuple[str, date], int],
+    ) -> bool:
         if dump_kind == "full":
-            table = "aurel_listenbrainz_full_popularity"
-            conflict_columns = "snapshot_id, recording_mbid"
-            insert_columns = "snapshot_id, recording_mbid, listen_count"
-            rows = [
-                (snapshot_id, mbid, count)
-                for mbid, count in counts.items()
-            ]
-        elif dump_kind == "incremental":
-            table = "aurel_listenbrainz_incremental_popularity"
-            conflict_columns = "incremental_snapshot_id, recording_mbid"
-            insert_columns = (
-                "incremental_snapshot_id, base_snapshot_id, recording_mbid, listen_count"
-            )
-            rows = [
-                (snapshot_id, base_snapshot_id, mbid, count)
-                for mbid, count in counts.items()
-            ]
-        else:
-            raise ValueError(f"Unsupported ListenBrainz dump kind: {dump_kind}")
+            with self.connection.transaction():
+                with self.connection.cursor() as cursor:
+                    self._write_batch(
+                        cursor,
+                        snapshot_id=snapshot_id,
+                        dump_kind=dump_kind,
+                        base_snapshot_id=None,
+                        window_end_date=window_end_date,
+                        last_line_number=last_line_number,
+                        completed=completed,
+                        counts=counts,
+                        daily_counts=daily_counts,
+                    )
+                    if completed:
+                        cursor.execute(
+                            """
+                            INSERT INTO aurel_listenbrainz_catalog_state
+                                (state_key, active_full_snapshot_id,
+                                 active_full_window_end_date,
+                                 latest_incremental_window_end_date, updated_at)
+                            VALUES ('public-listens', %s, %s, NULL, now())
+                            ON CONFLICT (state_key) DO UPDATE SET
+                                active_full_snapshot_id = EXCLUDED.active_full_snapshot_id,
+                                active_full_window_end_date = EXCLUDED.active_full_window_end_date,
+                                latest_incremental_window_end_date = NULL,
+                                updated_at = now()
+                            WHERE EXCLUDED.active_full_window_end_date >
+                                  aurel_listenbrainz_catalog_state.active_full_window_end_date
+                            RETURNING active_full_snapshot_id
+                            """,
+                            (snapshot_id, window_end_date),
+                        )
+                        activated_row = cursor.fetchone()
+                        if activated_row is not None:
+                            return True
+                        cursor.execute(
+                            """
+                            SELECT active_full_snapshot_id
+                            FROM aurel_listenbrainz_catalog_state
+                            WHERE state_key = 'public-listens'
+                            """
+                        )
+                        active_row = cursor.fetchone()
+                        return bool(active_row and str(active_row[0]) == snapshot_id)
+            return False
 
         with self.connection.transaction():
             with self.connection.cursor() as cursor:
-                if dump_kind == "incremental":
-                    cursor.execute(
-                        """
-                        SELECT active_full_snapshot_id
-                        FROM aurel_listenbrainz_catalog_state
-                        WHERE state_key = 'public-listens'
-                        FOR SHARE
-                        """
-                    )
-                    active_row = cursor.fetchone()
-                    active_snapshot = (
-                        str(active_row[0]) if active_row and active_row[0] else None
-                    )
-                    if active_snapshot != base_snapshot_id:
-                        raise RuntimeError(
-                            "ListenBrainz base snapshot changed during import; "
-                            "discard this batch and start against the new full snapshot."
-                        )
-
-                if rows:
-                    if dump_kind == "full":
-                        cursor.executemany(
-                            f"""
-                            INSERT INTO {table} ({insert_columns})
-                            VALUES (%s, %s, %s)
-                            ON CONFLICT ({conflict_columns}) DO UPDATE SET
-                                listen_count = {table}.listen_count + EXCLUDED.listen_count
-                            """,
-                            rows,
-                        )
-                    else:
-                        cursor.executemany(
-                            f"""
-                            INSERT INTO {table} ({insert_columns})
-                            VALUES (%s, %s, %s, %s)
-                            ON CONFLICT ({conflict_columns}) DO UPDATE SET
-                                listen_count = {table}.listen_count + EXCLUDED.listen_count
-                            """,
-                            rows,
-                        )
-
                 cursor.execute(
                     """
-                    INSERT INTO aurel_listenbrainz_import_checkpoints
-                        (snapshot_id, dump_kind, base_snapshot_id,
-                         last_line_number, completed, updated_at)
-                    VALUES (%s, %s, %s, %s, %s, now())
-                    ON CONFLICT (snapshot_id, dump_kind) DO UPDATE SET
-                        base_snapshot_id = EXCLUDED.base_snapshot_id,
-                        last_line_number = EXCLUDED.last_line_number,
-                        completed = EXCLUDED.completed,
-                        updated_at = now()
-                    """,
-                    (
-                        snapshot_id,
-                        dump_kind,
-                        base_snapshot_id,
-                        last_line_number,
-                        completed,
-                    ),
+                    SELECT active_full_snapshot_id, active_full_window_end_date,
+                           latest_incremental_window_end_date
+                    FROM aurel_listenbrainz_catalog_state
+                    WHERE state_key = 'public-listens'
+                    FOR UPDATE
+                    """
                 )
+                active_row = cursor.fetchone()
+                active_snapshot = (
+                    str(active_row[0]) if active_row and active_row[0] else None
+                )
+                active_date = active_row[1] if active_row else None
+                latest_date = active_row[2] if active_row else None
+                if isinstance(active_date, datetime):
+                    active_date = active_date.date()
+                if isinstance(latest_date, datetime):
+                    latest_date = latest_date.date()
 
-                if dump_kind == "full" and completed:
-                    cursor.execute(
-                        """
-                        INSERT INTO aurel_listenbrainz_catalog_state
-                            (state_key, active_full_snapshot_id, updated_at)
-                        VALUES ('public-listens', %s, now())
-                        ON CONFLICT (state_key) DO UPDATE SET
-                            active_full_snapshot_id = EXCLUDED.active_full_snapshot_id,
-                            updated_at = now()
-                        """,
-                        (snapshot_id,),
+                if active_snapshot != base_snapshot_id:
+                    raise RuntimeError(
+                        "ListenBrainz base snapshot changed during import; "
+                        "discard this batch and start against the new full snapshot."
                     )
+                if active_date is None:
+                    raise RuntimeError(
+                        "Active full snapshot has no recent-window anchor. "
+                        "Re-import a full snapshot before applying incrementals."
+                    )
+                if window_end_date < active_date:
+                    raise RuntimeError(
+                        "Incremental popularity window predates its full snapshot."
+                    )
+                if latest_date and window_end_date < latest_date:
+                    raise RuntimeError(
+                        "Out-of-order ListenBrainz incremental batch rejected."
+                    )
+
+                self._write_batch(
+                    cursor,
+                    snapshot_id=snapshot_id,
+                    dump_kind=dump_kind,
+                    base_snapshot_id=base_snapshot_id,
+                    window_end_date=window_end_date,
+                    last_line_number=last_line_number,
+                    completed=completed,
+                    counts=counts,
+                    daily_counts=daily_counts,
+                )
+                cursor.execute(
+                    """
+                    UPDATE aurel_listenbrainz_catalog_state
+                    SET latest_incremental_window_end_date =
+                        GREATEST(
+                            COALESCE(latest_incremental_window_end_date, %s),
+                            %s
+                        ),
+                        updated_at = now()
+                    WHERE state_key = 'public-listens'
+                    """,
+                    (window_end_date, window_end_date),
+                )
+        return False
+
+    def _write_batch(
+        self,
+        cursor,
+        snapshot_id: str,
+        dump_kind: str,
+        base_snapshot_id: str | None,
+        window_end_date: date,
+        last_line_number: int,
+        completed: bool,
+        counts: dict[str, int],
+        daily_counts: dict[tuple[str, date], int],
+    ) -> None:
+        if dump_kind == "full":
+            if counts:
+                cursor.executemany(
+                    """
+                    INSERT INTO aurel_listenbrainz_full_popularity
+                        (snapshot_id, recording_mbid, listen_count)
+                    VALUES (%s, %s, %s)
+                    ON CONFLICT (snapshot_id, recording_mbid) DO UPDATE SET
+                        listen_count =
+                            aurel_listenbrainz_full_popularity.listen_count
+                            + EXCLUDED.listen_count
+                    """,
+                    [
+                        (snapshot_id, mbid, count)
+                        for mbid, count in counts.items()
+                    ],
+                )
+            if daily_counts:
+                cursor.executemany(
+                    """
+                    INSERT INTO aurel_listenbrainz_full_daily_popularity
+                        (snapshot_id, recording_mbid, listen_date, listen_count)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (snapshot_id, recording_mbid, listen_date)
+                    DO UPDATE SET
+                        listen_count =
+                            aurel_listenbrainz_full_daily_popularity.listen_count
+                            + EXCLUDED.listen_count
+                    """,
+                    [
+                        (snapshot_id, mbid, event_date, count)
+                        for (mbid, event_date), count in daily_counts.items()
+                    ],
+                )
+        elif dump_kind == "incremental":
+            if counts:
+                cursor.executemany(
+                    """
+                    INSERT INTO aurel_listenbrainz_incremental_popularity
+                        (incremental_snapshot_id, base_snapshot_id,
+                         recording_mbid, listen_count)
+                    VALUES (%s, %s, %s, %s)
+                    ON CONFLICT (incremental_snapshot_id, recording_mbid)
+                    DO UPDATE SET
+                        listen_count =
+                            aurel_listenbrainz_incremental_popularity.listen_count
+                            + EXCLUDED.listen_count
+                    """,
+                    [
+                        (snapshot_id, base_snapshot_id, mbid, count)
+                        for mbid, count in counts.items()
+                    ],
+                )
+            if daily_counts:
+                cursor.executemany(
+                    """
+                    INSERT INTO aurel_listenbrainz_incremental_daily_popularity
+                        (incremental_snapshot_id, base_snapshot_id,
+                         recording_mbid, listen_date, listen_count)
+                    VALUES (%s, %s, %s, %s, %s)
+                    ON CONFLICT
+                        (incremental_snapshot_id, recording_mbid, listen_date)
+                    DO UPDATE SET
+                        listen_count =
+                            aurel_listenbrainz_incremental_daily_popularity.listen_count
+                            + EXCLUDED.listen_count
+                    """,
+                    [
+                        (snapshot_id, base_snapshot_id, mbid, event_date, count)
+                        for (mbid, event_date), count in daily_counts.items()
+                    ],
+                )
+        else:
+            raise ValueError(f"Unsupported ListenBrainz dump kind: {dump_kind}")
+
+        cursor.execute(
+            """
+            INSERT INTO aurel_listenbrainz_import_checkpoints
+                (snapshot_id, dump_kind, base_snapshot_id, window_end_date,
+                 last_line_number, completed, updated_at)
+            VALUES (%s, %s, %s, %s, %s, %s, now())
+            ON CONFLICT (snapshot_id, dump_kind) DO UPDATE SET
+                base_snapshot_id = EXCLUDED.base_snapshot_id,
+                window_end_date = EXCLUDED.window_end_date,
+                last_line_number = EXCLUDED.last_line_number,
+                completed = EXCLUDED.completed,
+                updated_at = now()
+            """,
+            (
+                snapshot_id,
+                dump_kind,
+                base_snapshot_id,
+                window_end_date,
+                last_line_number,
+                completed,
+            ),
+        )
 
     def close(self) -> None:
         self.connection.close()
@@ -373,9 +617,18 @@ def main() -> int:
     parser.add_argument("--snapshot-id", required=True)
     parser.add_argument("--kind", choices=("full", "incremental"), required=True)
     parser.add_argument("--base-snapshot-id")
+    parser.add_argument(
+        "--window-end-date",
+        required=True,
+        help="UTC date represented by the end of this full or incremental dump (YYYY-MM-DD).",
+    )
     parser.add_argument("--batch-size", type=int, default=100_000)
     arguments = parser.parse_args()
 
+    try:
+        anchor_date = parse_window_end_date(arguments.window_end_date)
+    except ValueError as error:
+        parser.error(str(error))
     database_url = os.environ.get("AUREL_CATALOG_DATABASE_URL", "").strip()
     if not database_url:
         parser.error("Set AUREL_CATALOG_DATABASE_URL to a PostgreSQL connection URL.")
@@ -392,6 +645,7 @@ def main() -> int:
             dump_kind=arguments.kind,
             base_snapshot_id=arguments.base_snapshot_id,
             batch_size=arguments.batch_size,
+            window_end_date=anchor_date,
         )
         print(json.dumps(asdict(stats), ensure_ascii=False, indent=2))
     finally:
@@ -401,4 +655,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-
