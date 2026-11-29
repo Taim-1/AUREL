@@ -961,6 +961,7 @@ class PlaylistDetailScreen extends StatelessWidget {
         backgroundColor: AurelColors.surfaceRaised,
         title: const Text('Rename playlist'),
         content: TextField(
+          // ignore: prefer_const_constructors
           controller: nameController,
           autofocus: true,
           maxLength: 32,
@@ -1129,11 +1130,9 @@ class PlaylistDetailScreen extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 25),
                     child: Center(
-                      child: Text(
-                        controller.offlineMode
-                            ? 'No tracks from this playlist have been downloaded inside AUREL yet.'
-                            : 'No tracks yet. Add music from Search or Discover.',
-                        style: const TextStyle(color: AurelColors.muted),
+                      child: const Text(
+                        'No tracks yet. Add music from Search or Discover.',
+                        style: TextStyle(color: AurelColors.muted),
                       ),
                     ),
                   )

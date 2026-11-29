@@ -232,7 +232,7 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                '${controller.favoriteTracks.length} liked • ${controller.downloadedTracks.length} offline',
+                '${controller.favoriteTracks.length} liked • ${controller.recentlyPlayed.length} played',
                 style: const TextStyle(
                   color: AurelColors.muted,
                   fontSize: 10,
