@@ -65,8 +65,12 @@ The source record must be traceable so that a duplicate merge can be reversed if
 
 - The repository previously audited contained **zero bundled audio files** and no populated production catalogue database.
 - The project has ingestion code and source adapters; having an importer or API adapter does not mean its catalogue has been ingested.
-- MusicBrainz reported 41,174,737 Recording entities on 2026-11-29. This is a useful metadata baseline, not 41 million playable files and not AUREL's imported count.
+- MusicBrainz reported 41,174,737 Recording entities, 59,310,516 Track entities and 6,476,626 Recording entities with ISRCs on 2026-11-29. Track entities are release-track appearances, not unique recordings. These are metadata entities, not playable files and not AUREL's imported count.
 - MusicBrainz release-track appearances (59,310,516 at the same snapshot) must not be counted as unique recordings.
+- AUREL's repository has zero imported production recordings; the global unique total across providers remains unknown because no complete distributed index is deployed.
+- Jamendo's official API documentation advertises more than 500,000 tracks, but these provider entries are not globally deduplicated against other sources. Its non-commercial API tier advertises up to 35,000 monthly API requests.
+- Openverse limits search to the top 10,000 relevant/recent results per query; this is not an exhaustive export or unique-song count.
+- No source-wide verified unique count is established for Audius in the official API reference reviewed.
 - AUREL currently has no evidence for 100 million verified unique recordings. The target remains unmet.
 
 ## Acceptance test for the 100-million claim

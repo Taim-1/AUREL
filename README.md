@@ -63,7 +63,10 @@ These quotas can change and are not unlimited capacity. They cannot hold a searc
 
 ## Catalogue count truth
 
-MusicBrainz reported 41,174,737 Recording entities on 2026-11-29; its 59,310,516 release-track appearances are not unique recordings. This is a source baseline, not AUREL's imported count. A previous repository audit found no bundled audio files and no populated production catalogue database. The 100-million target remains unmet; report only measured, deduplicated counts.
+See [the source capacity audit](docs/architecture/CATALOGUE_CAPACITY_AUDIT.md) for provider-published volumes, request limits, and the distinction between live discovery and AUREL's imported index.
+
+
+MusicBrainz reported 41,174,737 Recording entities, 59,310,516 Track entities and 6,476,626 Recording entities with ISRCs on 2026-11-29. Track entities are release appearances, not unique recordings. These are source metadata counts, not AUREL's imported count. The repository contains no bundled audio files and no populated production database. AUREL's imported unique count is 0; the verified global provider-wide unique count is unknown. The 100-million target remains unmet.
 
 ## Playback and identity rules
 
