@@ -253,11 +253,11 @@ def import_popularity_dump(
     daily_counts: Counter[tuple[str, date]] = Counter()
     batch_lines = 0
     checkpoint_line = last_line
-    latest_active_snapshot = active_base
+    snapshot_is_active = False
 
     def flush(is_completed: bool) -> None:
-        nonlocal counts, daily_counts, batch_lines, latest_active_snapshot
-        latest_active_snapshot = store.save_batch(
+        nonlocal counts, daily_counts, batch_lines, snapshot_is_active
+        snapshot_is_active = store.save_batch(
             snapshot_id=snapshot_id,
             dump_kind=dump_kind,
             base_snapshot_id=base_snapshot_id,
@@ -301,9 +301,7 @@ def import_popularity_dump(
     # All-time counts and daily aggregates share one transaction with the
     # checkpoint. A full snapshot becomes active only after its final batch.
     flush(is_completed=True)
-    stats.activated_full_snapshot = (
-        dump_kind == "full" and latest_active_snapshot == snapshot_id
-    )
+    stats.activated_full_snapshot = dump_kind == "full" and snapshot_is_active
     return stats
 
 
