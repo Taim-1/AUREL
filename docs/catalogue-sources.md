@@ -4,6 +4,26 @@ This document describes the default provider configuration. A free API does not 
 
 ## Large-scale catalog sources reviewed (2026-11-29)
 
+### ccMixter Query API — candidate for licensed independent recordings
+
+Status: **API and licensing model reviewed; not yet integrated or approved for playback in AUREL.**
+
+The official ccMixter Query API is publicly callable by remote URL and explicitly describes third-party websites and mobile apps as intended use cases. It supports JSON output, upload search, numeric limit plus offset pagination, sorting by upload rank, and license filters. Its documented license codes include Attribution (by), NonCommercial (nc), ShareAlike (sa), NoDerivatives (nod) and Public Domain (pd). The API documentation also exposes links_by and links_by_lic views that include attribution/license information.
+
+- API documentation: https://ccmixter.org/query-api
+- Public API permission statement and rights-holder explanation: https://ccmixter.org/about
+- Terms: https://ccmixter.org/terms
+
+Integration gates:
+1. Use the official Query API only; do not scrape HTML, use third-party downloaders, or work around anti-leech responses.
+2. First run a small schema probe against f=json and documented dataview=links_by_lic; verify stable fields for upload ID, title, artist, source page, exact license URL, attribution and permitted media URL. The public docs describe dataview names and formats but do not fully specify a stable JSON schema for every field.
+3. For the default AUREL catalogue, allow only individually verified CC BY or CC0/Public Domain recordings. CC BY-SA may be evaluated only after the app's redistribution/attribution obligations are designed. Exclude NC from any commercial-capable build, and exclude ND if AUREL transforms/remixes the audio. Never infer license from the site homepage or artist profile.
+4. Persist the original upload ID, source page, license URL/version, attribution text, and retrieval time. Show attribution where required.
+5. The API's limit is capped by the server's configured query limit (typically 100–200); use offset pagination politely and respect server limits. This is not a bulk dump and should not be advertised as millions of tracks.
+6. Treat each upload as a separate source asset until matched to a MusicBrainz Recording MBID or manually reviewed. Title/artist similarity alone must not grant playback rights to a different recording.
+
+Why it is useful: a small but focused source of independent Creative Commons music with a documented API and attribution metadata. It expands the legally playable independent catalogue; it does not materially solve the 100-million mainstream commercial catalogue target.
+
 ### MusicBrainz core database — primary metadata expansion candidate
 ### MusicBrainz JSON entity dumps — preferred ingestion format
 
