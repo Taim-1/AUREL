@@ -742,6 +742,20 @@ class Track {
     );
   }
 
+  /// Parses a saved personal-library entry, migrating old AUREL-managed
+  /// offline records to metadata-only entries. Explicit legacy downloads are
+  /// never reinterpreted as online streams after their local files are removed.
+  factory Track.fromLibraryJson(Map<String, dynamic> json) {
+    final normalized = Map<String, dynamic>.from(json);
+    if (normalized['isDownloaded'] == true) {
+      normalized['streamUrl'] = '';
+      normalized['downloadUrl'] = '';
+      normalized['downloadAllowed'] = false;
+      normalized['isPlayable'] = false;
+    }
+    return Track.fromJson(normalized);
+  }
+
   factory Track.fromDownloadedJson(Map<String, dynamic> json) {
     if (json['isDownloaded'] != true) {
       throw const FormatException(

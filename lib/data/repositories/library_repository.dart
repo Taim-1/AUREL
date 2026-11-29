@@ -109,7 +109,7 @@ class LibraryRepository {
         tracks.add(
           includeAurelDownloads
               ? Track.fromDownloadedJson(json)
-              : Track.fromJson(json),
+              : Track.fromLibraryJson(json),
         );
       } on FormatException {
         // Ignore a corrupted saved item without losing the rest of the library.

@@ -13,6 +13,33 @@ Track track(String id, String title) => Track(
 
 void main() {
   group('MusicPlaylist immutable ordering', () {
+    test('migrates old offline tracks without restoring their audio URLs', () {
+      final restored = MusicPlaylist.fromJson({
+        'id': 'legacy-playlist',
+        'name': 'Legacy',
+        'tracks': [
+          {
+            'id': 'old-download',
+            'title': 'Legacy audio',
+            'artist': 'AUREL Artist',
+            'providerId': 'jamendo',
+            'streamUrl': 'https://api.jamendo.com/v3.0/tracks/legacy.mp3',
+            'downloadUrl': 'https://api.jamendo.com/v3.0/tracks/legacy-download.mp3',
+            'downloadAllowed': true,
+            'isDownloaded': true,
+            'localPath': '/private/AUREL Downloads/legacy.mp3',
+          },
+        ],
+      });
+
+      expect(restored.tracks, hasLength(1));
+      expect(restored.tracks.single.isDownloaded, isFalse);
+      expect(restored.tracks.single.localPath, isNull);
+      expect(restored.tracks.single.streamUrl, isEmpty);
+      expect(restored.tracks.single.canPlay, isFalse);
+    });
+
+
     final playlist = MusicPlaylist(
       id: 'playlist-1',
       name: 'Evening',

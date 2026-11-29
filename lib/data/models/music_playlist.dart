@@ -19,7 +19,7 @@ class MusicPlaylist {
       for (final rawTrack in rawTracks.whereType<Map>()) {
         try {
           tracks.add(
-            Track.fromJson(Map<String, dynamic>.from(rawTrack)),
+            Track.fromLibraryJson(Map<String, dynamic>.from(rawTrack)),
           );
         } on FormatException {
           // Ignore entries from the retired device music library.

@@ -2,6 +2,52 @@ import 'package:aurel/data/models/track.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+
+  group('Track.fromLibraryJson legacy streaming migration', () {
+    test('never restores removed AUREL downloads as playable streams', () {
+      const legacy = {
+        'id': 'old-download',
+        'title': 'Legacy audio',
+        'artist': 'AUREL Artist',
+        'providerId': 'jamendo',
+        'streamUrl': 'https://api.jamendo.com/v3.0/tracks/legacy.mp3',
+        'downloadUrl': 'https://api.jamendo.com/v3.0/tracks/legacy-download.mp3',
+        'downloadAllowed': true,
+        'isDownloaded': true,
+        'localPath':
+            '/data/user/0/com.aurel.aurel/files/AUREL Downloads/legacy.mp3',
+      };
+
+      final restored = Track.fromLibraryJson(legacy);
+
+      expect(restored.isDownloaded, isFalse);
+      expect(restored.localPath, isNull);
+      expect(restored.streamUrl, isEmpty);
+      expect(restored.downloadUrl, isEmpty);
+      expect(restored.downloadAllowed, isFalse);
+      expect(restored.canPlay, isFalse);
+    });
+
+    test('keeps a normal online favorite streamable while removing stale paths', () {
+      final restored = Track.fromLibraryJson({
+        'id': 'online-favorite',
+        'title': 'Online favorite',
+        'artist': 'AUREL Artist',
+        'providerId': 'audius',
+        'streamUrl': 'https://api.audius.co/v1/tracks/42/stream',
+        'isDownloaded': false,
+        'localPath':
+            '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
+      });
+
+      expect(restored.isDownloaded, isFalse);
+      expect(restored.localPath, isNull);
+      expect(restored.streamUrl, 'https://api.audius.co/v1/tracks/42/stream');
+      expect(restored.canPlay, isTrue);
+    });
+  });
+
+
   group('Track.fromJamendo', () {
     test(
       'maps Jamendo metadata and stream while keeping the API stream-only',

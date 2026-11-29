@@ -83,13 +83,7 @@ class CloudTrackCodec {
     // Track.fromJson deliberately discards legacy offline flags and local
     // paths. Detect the legacy download marker before parsing so an old
     // downloaded file cannot be mistaken for a fresh online stream source.
-    final legacyOfflineRecord = source['isDownloaded'] == true;
-    final sanitizedSource = <String, dynamic>{
-      ...source,
-      if (legacyOfflineRecord) 'streamUrl': '',
-      if (legacyOfflineRecord) 'isPlayable': false,
-    };
-    final restored = Track.fromJson(sanitizedSource);
+    final restored = Track.fromLibraryJson(source);
     return Track.fromJson(toCloudJson(restored));
   }
 
