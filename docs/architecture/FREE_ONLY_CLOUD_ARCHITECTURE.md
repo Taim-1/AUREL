@@ -85,7 +85,8 @@ The product can still offer a useful and growing multi-source catalogue under th
 
 - Implemented in Flutter: provider adapters, multi-source collection, conservative recording deduplication, popularity evidence, remote-catalogue client, per-source failure isolation and paginated results.
 - Implemented as portable tools: MusicBrainz/ListenBrainz importers, PostgreSQL schema and read-only FastAPI metadata API; CI builds/tests these components.
-- Not implemented/deployed: Cloudflare Worker gateway, D1 operational cache, production cloud database, complete 100-million index and global unique-count proof.
+- Implemented but not deployed: stateless Cloudflare Worker control plane in cloud/worker/, with /healthz, /v1/manifest, CORS/security headers, conditional caching, Node tests and CI verification. It deliberately has no storage bindings or audio proxy.
+- Not implemented/deployed: production Cloudflare D1 operational cache, production cloud database, complete 100-million index and global unique-count proof.
 - Not enabled in the free-only baseline: Firebase Functions token broker and token-backed commercial catalogue integrations.
 - Not claimed: production-scale capacity, 100 million imported recordings, or 100 million playable recordings.
 

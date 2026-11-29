@@ -107,6 +107,10 @@ jobs:
             echo "::warning title=Jamendo is not configured::Add JAMENDO_CLIENT_ID to repository Actions secrets."
           fi
 
+      - name: Test AUREL Edge Worker
+        working-directory: cloud/worker
+        run: npm test
+
       - name: Set up Python for catalogue ingestion tests
         uses: actions/setup-python@v5
         with:
