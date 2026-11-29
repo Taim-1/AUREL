@@ -11,6 +11,10 @@ Track track({
   String album = '',
   String provider = 'jamendo',
   String license = '',
+  String recordingId = '',
+  List<String> recordingIsrcs = const [],
+  String recordingMbid = '',
+  int durationMs = 180000,
 }) =>
     Track(
       id: id,
@@ -20,6 +24,10 @@ Track track({
       providerId: provider,
       providerName: provider.toUpperCase(),
       licenseName: license,
+      recordingId: recordingId,
+      recordingIsrcs: recordingIsrcs,
+      recordingMbid: recordingMbid,
+      durationMs: durationMs,
       streamUrl: 'https://audio.example/$id.mp3',
     );
 
@@ -460,6 +468,83 @@ void main() {
           artist: 'Artist',
           album: 'Same Album',
           provider: 'audius',
+        ),
+      ]);
+
+      expect(groups.single.tracks, hasLength(2));
+    });
+
+    test('deduplicates album copies with different MBIDs and the same verified ISRC', () {
+      final groups = LibraryCollectionService.groupByAlbum([
+        track(
+          id: 'audius-original',
+          title: 'Golden Hour',
+          artist: 'Aurel Artist',
+          album: 'First Light',
+          provider: 'audius',
+          recordingMbid: '10000001-1111-4111-8111-111111111111',
+          recordingId: 'USABC2600001',
+        ),
+        track(
+          id: 'jamendo-copy',
+          title: 'Golden Hour',
+          artist: 'Aurel Artist',
+          album: 'First Light',
+          provider: 'jamendo',
+          recordingMbid: '10000002-2222-4222-8222-222222222222',
+          recordingIsrcs: ['US-ABC-26-00001'],
+        ),
+      ]);
+
+      expect(groups, hasLength(1));
+      expect(groups.single.tracks, hasLength(1));
+      expect(groups.single.tracks.single.providerId, 'audius');
+    });
+
+    test('deduplicates artist copies with different MBIDs and the same verified ISRC', () {
+      final groups = LibraryCollectionService.groupByArtist([
+        track(
+          id: 'audius-original',
+          title: 'Golden Hour',
+          artist: 'Aurel Artist',
+          album: 'First Light',
+          provider: 'audius',
+          recordingMbid: '20000001-1111-4111-8111-111111111111',
+          recordingId: 'USABC2600002',
+        ),
+        track(
+          id: 'jamendo-copy',
+          title: 'Golden Hour',
+          artist: 'Aurel Artist',
+          album: 'First Light',
+          provider: 'jamendo',
+          recordingMbid: '20000002-2222-4222-8222-222222222222',
+          recordingIsrcs: ['USABC2600002'],
+        ),
+      ]);
+
+      expect(groups, hasLength(1));
+      expect(groups.single.tracks, hasLength(1));
+    });
+
+    test('keeps distinct recording versions when verified identifiers conflict', () {
+      final groups = LibraryCollectionService.groupByAlbum([
+        track(
+          id: 'original',
+          title: 'Golden Hour',
+          artist: 'Aurel Artist',
+          album: 'First Light',
+          recordingMbid: '30000001-1111-4111-8111-111111111111',
+          recordingId: 'USABC2600003',
+        ),
+        track(
+          id: 'different-master',
+          title: 'Golden Hour',
+          artist: 'Aurel Artist',
+          album: 'First Light',
+          provider: 'audius',
+          recordingMbid: '30000001-1111-4111-8111-111111111111',
+          recordingId: 'USABC2600004',
         ),
       ]);
 

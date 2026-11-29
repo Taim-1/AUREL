@@ -143,15 +143,20 @@ class LibraryCollectionService {
         key,
         () => _MutableLibraryTrackGroup(visibleLabel),
       );
-      final trackKey = LibraryCollectionService.trackKey(track);
-      group.tracks.putIfAbsent(trackKey, () => track);
+      // Use the same conservative cross-provider matcher as Search,
+      // Favorites and Playlists. A single MBID key is insufficient when
+      // providers expose different MBIDs but a verified ISRC is shared.
+      final alreadyGrouped = group.tracks.any(
+        (existing) => CatalogIdentity.matches(existing, track),
+      );
+      if (!alreadyGrouped) group.tracks.add(track);
     }
 
     final result = groups.values
         .map(
           (group) => LibraryTrackGroup(
             name: group.name,
-            tracks: List<Track>.unmodifiable(group.tracks.values),
+            tracks: List<Track>.unmodifiable(group.tracks),
           ),
         )
         .toList()
@@ -216,5 +221,5 @@ class _MutableLibraryTrackGroup {
   _MutableLibraryTrackGroup(this.name);
 
   final String name;
-  final Map<String, Track> tracks = {};
+  final List<Track> tracks = [];
 }
