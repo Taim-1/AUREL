@@ -115,6 +115,15 @@ class MusicCatalogService {
     return entry.page;
   }
 
+  /// Drops only Home/Discover pages and resets its pagination session.
+  ///
+  /// Search results remain cached because refreshing discovery must not
+  /// invalidate unrelated searches.
+  void clearDiscoveryCache() {
+    _pageCache.removeWhere((key, _) => key.startsWith('discover:'));
+    _discoveryPagination.reset();
+  }
+
   /// Drops cached pages and resets the in-memory discovery cursor state.
   void clearCache() {
     _pageCache.clear();

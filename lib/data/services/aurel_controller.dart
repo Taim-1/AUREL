@@ -357,6 +357,7 @@ class AurelController extends ChangeNotifier {
   Future<void> refreshDiscover() async {
     if (offlineMode) return;
     _discoverCancelToken?.cancel('A newer discovery request started');
+    catalog.clearDiscoveryCache();
     final cancelToken = CancelToken();
     _discoverCancelToken = cancelToken;
     final generation = ++_discoverGeneration;
