@@ -231,9 +231,10 @@ class AurelController extends ChangeNotifier {
       }
 
       favoriteTracks = _appendUnique(favoriteTracks, cloud.favorites);
-      recentlyPlayed = _appendUnique(recentlyPlayed, cloud.recentlyPlayed)
-          .take(100)
-          .toList(growable: false);
+      recentlyPlayed = _appendUnique(
+        recentlyPlayed,
+        cloud.recentlyPlayed,
+      ).take(100).toList(growable: false);
       previouslyDownloadedTracks = _mergeDownloadHistory(
         previouslyDownloadedTracks,
         cloud.downloadHistory,
@@ -265,8 +266,7 @@ class AurelController extends ChangeNotifier {
         favorites: List<Track>.unmodifiable(favoriteTracks),
         playlists: List<MusicPlaylist>.unmodifiable(playlists),
         recentlyPlayed: List<Track>.unmodifiable(recentlyPlayed),
-        downloadHistory:
-            List<Track>.unmodifiable(previouslyDownloadedTracks),
+        downloadHistory: List<Track>.unmodifiable(previouslyDownloadedTracks),
       );
     });
   }
@@ -335,10 +335,7 @@ class AurelController extends ChangeNotifier {
     ];
   }
 
-  List<Track> _mergeDownloadHistory(
-    List<Track> current,
-    List<Track> incoming,
-  ) {
+  List<Track> _mergeDownloadHistory(List<Track> current, List<Track> incoming) {
     final merged = current.toList(growable: true);
     for (final track in incoming) {
       final index = merged.indexWhere(
@@ -456,11 +453,14 @@ class AurelController extends ChangeNotifier {
       final term = normalized.toLowerCase();
       searchResults = term.isEmpty
           ? localTracks
-          : localTracks.where((track) {
-              final searchable =
-                  '${track.title} ${track.artist} ${track.album}'.toLowerCase();
-              return searchable.contains(term);
-            }).toList(growable: false);
+          : localTracks
+                .where((track) {
+                  final searchable =
+                      '${track.title} ${track.artist} ${track.album}'
+                          .toLowerCase();
+                  return searchable.contains(term);
+                })
+                .toList(growable: false);
       hasMoreSearch = false;
       isSearching = false;
       _notifySafely();
@@ -547,10 +547,7 @@ class AurelController extends ChangeNotifier {
     }
   }
 
-  List<Track> _mergeCatalogResults(
-    List<Track> current,
-    List<Track> incoming,
-  ) {
+  List<Track> _mergeCatalogResults(List<Track> current, List<Track> incoming) {
     // Pagination must retain alternatives already found on earlier pages.
     final byId = <String, Track>{};
     for (final track in [...current, ...incoming]) {
@@ -561,63 +558,64 @@ class AurelController extends ChangeNotifier {
     }
 
     final groups = CatalogIdentity.group(byId.values.toList(growable: false));
-    return groups.map((group) {
-      final ranked = [...group]..sort(CatalogRanking.compare);
-      final selected = ranked.first;
-      final sources = ranked
-          .expand((track) => [
-                ...track.matchedSources,
-                track.providerName,
-              ])
-          .where((source) => source.trim().isNotEmpty)
-          .toSet()
-          .toList(growable: false);
-      final artwork = ranked
-          .firstWhere(
-            (track) => track.artworkUrl.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .artworkUrl;
-      final album = ranked
-          .firstWhere(
-            (track) => track.album.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .album;
-      final duration = ranked
-          .firstWhere(
-            (track) => track.durationMs > 0,
-            orElse: () => selected,
-          )
-          .durationMs;
-      final recordingId = ranked
-          .firstWhere(
-            (track) => track.recordingId.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .recordingId;
-      final recordingMbid = ranked
-          .firstWhere(
-            (track) => track.recordingMbid.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .recordingMbid;
-      return selected.copyWith(
-        artworkUrl: selected.artworkUrl.trim().isEmpty
-            ? artwork
-            : selected.artworkUrl,
-        album: selected.album.trim().isEmpty ? album : selected.album,
-        durationMs: selected.durationMs > 0 ? selected.durationMs : duration,
-        recordingId: selected.recordingId.trim().isEmpty
-            ? recordingId
-            : selected.recordingId,
-        recordingMbid: selected.recordingMbid.trim().isEmpty
-            ? recordingMbid
-            : selected.recordingMbid,
-        matchedSources: sources,
-        alternatives: ranked.skip(1).toList(growable: false),
-      );
-    }).toList(growable: false);
+    return groups
+        .map((group) {
+          final ranked = [...group]..sort(CatalogRanking.compare);
+          final selected = ranked.first;
+          final sources = ranked
+              .expand((track) => [...track.matchedSources, track.providerName])
+              .where((source) => source.trim().isNotEmpty)
+              .toSet()
+              .toList(growable: false);
+          final artwork = ranked
+              .firstWhere(
+                (track) => track.artworkUrl.trim().isNotEmpty,
+                orElse: () => selected,
+              )
+              .artworkUrl;
+          final album = ranked
+              .firstWhere(
+                (track) => track.album.trim().isNotEmpty,
+                orElse: () => selected,
+              )
+              .album;
+          final duration = ranked
+              .firstWhere(
+                (track) => track.durationMs > 0,
+                orElse: () => selected,
+              )
+              .durationMs;
+          final recordingId = ranked
+              .firstWhere(
+                (track) => track.recordingId.trim().isNotEmpty,
+                orElse: () => selected,
+              )
+              .recordingId;
+          final recordingMbid = ranked
+              .firstWhere(
+                (track) => track.recordingMbid.trim().isNotEmpty,
+                orElse: () => selected,
+              )
+              .recordingMbid;
+          return selected.copyWith(
+            artworkUrl: selected.artworkUrl.trim().isEmpty
+                ? artwork
+                : selected.artworkUrl,
+            album: selected.album.trim().isEmpty ? album : selected.album,
+            durationMs: selected.durationMs > 0
+                ? selected.durationMs
+                : duration,
+            recordingId: selected.recordingId.trim().isEmpty
+                ? recordingId
+                : selected.recordingId,
+            recordingMbid: selected.recordingMbid.trim().isEmpty
+                ? recordingMbid
+                : selected.recordingMbid,
+            matchedSources: sources,
+            alternatives: ranked.skip(1).toList(growable: false),
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<void> toggleFavorite(Track track) async {
@@ -694,8 +692,9 @@ class AurelController extends ChangeNotifier {
     Track track,
     Track relativeTrack,
   ) async {
-    final playlistIndex =
-        playlists.indexWhere((playlist) => playlist.id == playlistId);
+    final playlistIndex = playlists.indexWhere(
+      (playlist) => playlist.id == playlistId,
+    );
     if (playlistIndex < 0) return;
 
     final playlist = playlists[playlistIndex];
@@ -731,8 +730,10 @@ class AurelController extends ChangeNotifier {
     if (index < 0) return;
     playlists = [
       for (var i = 0; i < playlists.length; i++)
-        if (i == index) playlists[i].copyWith(name: normalized)
-        else playlists[i],
+        if (i == index)
+          playlists[i].copyWith(name: normalized)
+        else
+          playlists[i],
     ];
     await repository.savePlaylists(playlists);
     await syncCloudLibrary();
@@ -754,13 +755,13 @@ class AurelController extends ChangeNotifier {
   List<Track> get _availableLocalTracks => downloadedTracks;
 
   bool _isTrustedDownload(Track track) => downloadedTracks.any(
-        (saved) =>
-            saved.id == track.id &&
-            saved.localPath == track.localPath &&
-            saved.isDownloaded &&
-            saved.isLocal &&
-            saved.canPlay,
-      );
+    (saved) =>
+        saved.id == track.id &&
+        saved.localPath == track.localPath &&
+        saved.isDownloaded &&
+        saved.isLocal &&
+        saved.canPlay,
+  );
 
   Track _preferLocalCopy(Track track) {
     final local = LocalTrackPriority.findLocalCopy(
@@ -768,10 +769,7 @@ class AurelController extends ChangeNotifier {
       _availableLocalTracks,
     );
     if (local != null) {
-      return LocalTrackPriority.preferLocalCopy(
-        track,
-        _availableLocalTracks,
-      );
+      return LocalTrackPriority.preferLocalCopy(track, _availableLocalTracks);
     }
     if (track.isDownloaded) {
       return Track.fromJson(track.toJson());
@@ -826,7 +824,8 @@ class AurelController extends ChangeNotifier {
         'Download this track inside AUREL before playing it in Offline mode.',
       );
     }
-    final source = queue ??
+    final source =
+        queue ??
         (selectedTrack.isDownloaded ? downloadedTracks : discoverTracks);
 
     // Substitute local copies throughout the queue while preserving one
@@ -849,8 +848,8 @@ class AurelController extends ChangeNotifier {
 
     final tracks = offlineMode
         ? sourceWithSelection
-            .where((item) => item.isLocal && item.canPlay)
-            .toList(growable: false)
+              .where((item) => item.isLocal && item.canPlay)
+              .toList(growable: false)
         : sourceWithSelection;
     final prepared = await catalog.prepareQueue(
       tracks,
@@ -1009,8 +1008,9 @@ class AurelController extends ChangeNotifier {
 
   Future<void> removeDownload(Track track) async {
     final previous = downloadedTracks;
-    final updated =
-        previous.where((item) => item.id != track.id).toList(growable: false);
+    final updated = previous
+        .where((item) => item.id != track.id)
+        .toList(growable: false);
     if (updated.length == previous.length) return;
 
     await repository.saveDownloads(updated);
@@ -1097,7 +1097,8 @@ class AurelController extends ChangeNotifier {
     _lyricsRequestGeneration++;
     currentLyrics = null;
     isLoadingLyrics = false;
-    lyricsError = 'Add your Musixmatch API key in Profile to load licensed lyrics.';
+    lyricsError =
+        'Add your Musixmatch API key in Profile to load licensed lyrics.';
     _notifySafely();
   }
 

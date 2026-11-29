@@ -179,9 +179,6 @@ jobs:
       - name: Generate AUREL launcher icons
         run: dart run flutter_launcher_icons
 
-      - name: Emit canonical controller formatting
-        run: dart format --output=show lib/data/services/aurel_controller.dart
-
       - name: Check formatting of changed Dart sources
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
