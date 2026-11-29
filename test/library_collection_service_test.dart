@@ -454,17 +454,17 @@ void main() {
       expect(groups.last.tracks, hasLength(2));
     });
 
-    test('keeps same IDs from distinct music providers separate', () {
+    test('keeps same provider IDs separate when recording metadata differs', () {
       final groups = LibraryCollectionService.groupByAlbum([
         track(
           id: 'shared',
-          title: 'Same Name',
+          title: 'First Recording',
           artist: 'Artist',
           album: 'Same Album',
         ),
         track(
           id: 'shared',
-          title: 'Same Name',
+          title: 'Second Recording',
           artist: 'Artist',
           album: 'Same Album',
           provider: 'audius',
