@@ -139,6 +139,19 @@ void main() {
       expect(result.map((item) => item.id), ['standard']);
     });
 
+
+    test('excludes bracketed official remix labels from the standard artist track list', () {
+      final result = ArtistCatalog.tracksForArtist(
+        'Aurel Artist',
+        [
+          track(id: 'standard', title: 'Blue Hour'),
+          track(id: 'official-remix', title: 'Blue Hour (Official Remix)'),
+        ],
+      );
+
+      expect(result.map((item) => item.id), ['standard']);
+    });
+
     test('excludes live and remix albums from artist discographies', () {
       final result = ArtistCatalog.tracksForArtist(
         'Aurel Artist',

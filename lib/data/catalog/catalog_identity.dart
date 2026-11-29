@@ -18,15 +18,15 @@ class CatalogIdentity {
   /// the same underlying performance and are allowed to enrich the original.
   static final Map<String, RegExp> _alternateVersionPatterns = {
     'live': RegExp(
-      r'[\(\[]\s*live\b|(?:^|\s[-–—|:]\s*|\s+)live(?:\s+(?:at|from|in|version|recording|session)\b.*)?$|(?:^|\s)mtv\s+unplugged\b',
+      r'[\(\[][^)\]]*\blive\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)live(?:\s+(?:at|from|in|version|recording|session)\b.*)?$|(?:^|\s)mtv\s+unplugged\b',
       caseSensitive: false,
     ),
     'remix': RegExp(
-      r'[\(\[]\s*remixes?\b|(?:^|\s[-–—|:]\s*|\s+)remixes?(?:ed)?\s*$|(?:^|\s)the\s+remixes(?:\s|$)',
+      r'[\(\[][^)\]]*\bremixes?\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)remixes?(?:ed)?\s*$|(?:^|\s)the\s+remixes(?:\s|$)',
       caseSensitive: false,
     ),
     'acoustic': RegExp(
-      r'[\(\[]\s*acoustic\b|(?:^|\s[-–—|:]\s*|\s+)acoustic(?:\s+(?:version|sessions?))?\s*
+      r'[\(\[][^)\]]*\bacoustic\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)acoustic(?:\s+(?:version|sessions?))?\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -229,7 +229,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'demo': RegExp(
-      r'[\(\[]\s*demo\b|(?:^|\s[-–—|:]\s*|\s+)demo(?:\s+version)?\s*
+      r'[\(\[][^)\]]*\bdemo\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)demo(?:\s+version)?\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -409,7 +409,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'instrumental': RegExp(
-      r'[\(\[]\s*instrumental\b|(?:^|\s[-–—|:]\s*|\s+)instrumental(?:\s+version)?\s*
+      r'[\(\[][^)\]]*\binstrumental\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)instrumental(?:\s+version)?\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -589,7 +589,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'sped_up': RegExp(
-      r'[\(\[]\s*(?:sped\s*up|speed\s*up)\b|(?:^|\s[-–—|:]\s*|\s+)(?:sped\s*up|speed\s*up)\s*
+      r'[\(\[][^)\]]*\b(?:sped\s*up|speed\s*up)\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)(?:sped\s*up|speed\s*up)\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -769,7 +769,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'slowed': RegExp(
-      r'[\(\[]\s*slowed(?:\s+down)?\b|(?:^|\s[-–—|:]\s*|\s+)slowed(?:\s+down)?\s*
+      r'[\(\[][^)\]]*\bslowed(?:\s+down)?\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)slowed(?:\s+down)?\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -949,7 +949,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'nightcore': RegExp(
-      r'[\(\[]\s*nightcore\b|(?:^|\s[-–—|:]\s*|\s+)nightcore\s*
+      r'[\(\[][^)\]]*\bnightcore\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)nightcore\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -1129,7 +1129,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     '8d': RegExp(
-      r'[\(\[]\s*8d\b|(?:^|\s[-–—|:]\s*|\s+)8d(?:\s+audio)?\s*
+      r'[\(\[][^)\]]*\b8d\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)8d(?:\s+audio)?\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -1309,7 +1309,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'cover': RegExp(
-      r'[\(\[]\s*cover\b|(?:^|\s[-–—|:]\s*|\s+)cover(?:\s+version)?\s*
+      r'[\(\[][^)\]]*\bcover\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)cover(?:\s+version)?\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -1489,7 +1489,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'karaoke': RegExp(
-      r'[\(\[]\s*karaoke\b|(?:^|\s[-–—|:]\s*|\s+)karaoke\s*
+      r'[\(\[][^)\]]*\bkaraoke\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)karaoke\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -1669,7 +1669,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'radio_edit': RegExp(
-      r'[\(\[]\s*radio\s+edit\b|(?:^|\s[-–—|:]\s*|\s+)radio\s+edit\s*
+      r'[\(\[][^)\]]*\bradio\s+edit\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)radio\s+edit\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -1849,7 +1849,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'extended_mix': RegExp(
-      r'[\(\[]\s*extended\s+(?:mix|version)\b|(?:^|\s[-–—|:]\s*|\s+)extended\s+(?:mix|version)\s*
+      r'[\(\[][^)\]]*\bextended\s+(?:mix|version)\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)extended\s+(?:mix|version)\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -2029,7 +2029,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'alternate': RegExp(
-      r'[\(\[]\s*(?:alternate|alternative)\s+version\b|(?:^|\s[-–—|:]\s*|\s+)(?:alternate|alternative)\s+version\s*
+      r'[\(\[][^)\]]*\b(?:alternate|alternative)\s+version\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)(?:alternate|alternative)\s+version\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -2209,7 +2209,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'rework': RegExp(
-      r'[\(\[]\s*rework\b|(?:^|\s[-–—|:]\s*|\s+)rework\s*
+      r'[\(\[][^)\]]*\brework\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)rework\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -2389,7 +2389,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'bootleg': RegExp(
-      r'[\(\[]\s*bootleg\b|(?:^|\s[-–—|:]\s*|\s+)bootleg\s*
+      r'[\(\[][^)\]]*\bbootleg\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)bootleg\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -2569,7 +2569,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'mashup': RegExp(
-      r'[\(\[]\s*mash\s*up\b|(?:^|\s[-–—|:]\s*|\s+)mash\s*up\s*
+      r'[\(\[][^)\]]*\bmash\s*up\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)mash\s*up\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -2749,7 +2749,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'reverb': RegExp(
-      r'[\(\[]\s*reverb\b|(?:^|\s[-–—|:]\s*|\s+)reverb\s*
+      r'[\(\[][^)\]]*\breverb\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)reverb\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -2929,7 +2929,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'bass_boosted': RegExp(
-      r'[\(\[]\s*bass\s*boosted\b|(?:^|\s[-–—|:]\s*|\s+)bass\s*boosted\s*
+      r'[\(\[][^)\]]*\bbass\s*boosted\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)bass\s*boosted\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -3109,7 +3109,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'chipmunk': RegExp(
-      r'[\(\[]\s*chipmunk\b|(?:^|\s[-–—|:]\s*|\s+)chipmunk\s*
+      r'[\(\[][^)\]]*\bchipmunk\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)chipmunk\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -3289,7 +3289,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'pitch_shifted': RegExp(
-      r'[\(\[]\s*pitch\s*shifted\b|(?:^|\s[-–—|:]\s*|\s+)pitch\s*shifted\s*
+      r'[\(\[][^)\]]*\bpitch\s*shifted\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)pitch\s*shifted\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -3469,7 +3469,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'piano_version': RegExp(
-      r'[\(\[]\s*piano\s+version\b|(?:^|\s[-–—|:]\s*|\s+)piano\s+version\s*
+      r'[\(\[][^)\]]*\bpiano\s+version\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)piano\s+version\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -3649,7 +3649,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'orchestral_version': RegExp(
-      r'[\(\[]\s*orchestral\s+version\b|(?:^|\s[-–—|:]\s*|\s+)orchestral\s+version\s*
+      r'[\(\[][^)\]]*\borchestral\s+version\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)orchestral\s+version\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
@@ -3829,7 +3829,7 @@ class CatalogIdentity {
       caseSensitive: false,
     ),
     'guitar_version': RegExp(
-      r'[\(\[]\s*guitar\s+version\b|(?:^|\s[-–—|:]\s*|\s+)guitar\s+version\s*
+      r'[\(\[][^)\]]*\bguitar\s+version\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)guitar\s+version\s*
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {

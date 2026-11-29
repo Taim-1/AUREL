@@ -29,7 +29,7 @@ class ArtistCatalog {
   const ArtistCatalog._();
 
   static final RegExp _variantInBrackets = RegExp(
-    r'[\(\[]\s*(?:live|remix(?:ed)?|acoustic|demo|instrumental|sped\s*up|slowed|nightcore|8d|cover|karaoke|radio\s*edit|extended\s*(?:mix|version)|alternate\s*version|alternative\s*version|rework|bootleg|mash\s*up|mashup|reverb|bass\s*boosted|chipmunk|pitch\s*shifted|piano\s*version|orchestral\s*version|guitar\s*version)(?:\b[^\)\]]*)?[\)\]]',
+    r'[\(\[][^)\]]*\b(?:live|remix(?:ed)?|acoustic|demo|instrumental|sped\s*up|speed\s*up|slowed|nightcore|8d|cover|karaoke|radio\s*edit|extended\s*(?:mix|version)|alternate\s*version|alternative\s*version|rework|bootleg|mash\s*up|mashup|reverb|bass\s*boosted|chipmunk|pitch\s*shifted|piano\s*version|orchestral\s*version|guitar\s*version)\b[^\)\]]*[\)\]]',
     caseSensitive: false,
   );
 

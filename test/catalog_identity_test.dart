@@ -149,6 +149,23 @@ void main() {
       expect(CatalogIdentity.matches(first, second), isTrue);
     });
 
+
+    test('detects alternate markers anywhere inside a bracketed title', () {
+      final original = recording(
+        title: 'Blue Hour',
+        isrc: 'USABC2600001',
+      );
+      final remix = recording(
+        id: 'official-remix',
+        title: 'Blue Hour (Official Remix)',
+        isrc: 'USABC2600001',
+        provider: 'audius',
+      );
+
+      expect(CatalogIdentity.matches(original, remix), isFalse);
+      expect(CatalogIdentity.group([original, remix]), hasLength(2));
+    });
+
     test('matches exact ISRC even when catalogue metadata differs', () {
       expect(
         CatalogIdentity.matches(
