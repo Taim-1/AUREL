@@ -16,8 +16,9 @@ the user explicitly requests an offline copy and that exact source allows it.
 
 - PostgreSQL stores recording identities, release appearances, popularity
   aggregates, provider identifiers, and rights evidence.
-- The API exposes read-only, paginated metadata endpoints. It never returns
-  a made-up media URL and never relays protected audio.
+- The API exposes read-only, paginated metadata search and ListenBrainz
+  popularity endpoints. It never returns a made-up media URL and never relays
+  protected audio.
 - Search uses a PostgreSQL full-text GIN index and opaque keyset cursors.
   Results are fetched one page at a time; the mobile app does not preload
   all records.
@@ -31,7 +32,10 @@ the user explicitly requests an offline copy and that exact source allows it.
 ## Implemented in this change
 
 - tool/catalog_ingestion/catalog_api.py provides GET /healthz,
-  GET /v1/catalog/search, and GET /v1/catalog/progress.
+  GET /v1/catalog/search, GET /v1/catalog/popular, and
+  GET /v1/catalog/progress.
+- Popular pages may use all-time, 30-day, or 90-day ListenBrainz aggregates.
+  They describe the ListenBrainz public community, not worldwide streams.
 - Search cursors are bound to their original normalized query.
 - Database connections are configured read-only by default.
 - lib/data/catalog/aurel_remote_catalog_service.dart requests metadata pages

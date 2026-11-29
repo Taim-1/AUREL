@@ -106,6 +106,89 @@ class AurelRemoteCatalogService {
     }
   }
 
+
+
+  /// Fetches metadata ranked by ListenBrainz public-community activity.
+  /// The response remains metadata-only until another provider authorizes
+  /// playback of the same recording.
+  Future<List<Track>> popular({
+    String window = 'all_time',
+    int page = 0,
+    int limit = 50,
+    CancelToken? cancelToken,
+  }) async {
+    const supportedWindows = {'all_time', '30d', '90d'};
+    if (!isConfigured ||
+        !supportedWindows.contains(window) ||
+        page < 0) {
+      return const [];
+    }
+
+    final key = 'popular:' + window;
+    if (page == 0) {
+      _pageCursors.remove(key);
+      _pagesWithMore.remove(key);
+    }
+    final cursors = _pageCursors.putIfAbsent(key, () => {0: null});
+    if (!cursors.containsKey(page)) return const [];
+
+    while (_pageCursors.length > 80) {
+      _pageCursors.remove(_pageCursors.keys.first);
+    }
+
+    try {
+      final endpoint =
+          Uri.parse(_baseUrl).resolve('/v1/catalog/popular').toString();
+      final response = await _dio.get<Map<String, dynamic>>(
+        endpoint,
+        queryParameters: {
+          'window': window,
+          'limit': limit.clamp(1, 50),
+          if (cursors[page] != null) 'cursor': cursors[page],
+        },
+        cancelToken: cancelToken,
+      );
+      final body = response.data;
+      if (body == null || body['items'] is! List) {
+        throw const AurelCatalogIndexException(
+          'The AUREL popularity index returned an unreadable response.',
+        );
+      }
+
+      final items = (body['items'] as List)
+          .whereType<Map>()
+          .toList(growable: false);
+      final tracks = <Track>[];
+      for (var index = 0; index < items.length; index++) {
+        tracks.add(
+          Track.fromAurelCatalogIndex(
+            Map<String, dynamic>.from(items[index]),
+            popularityRank: page * limit.clamp(1, 50) + index + 1,
+          ),
+        );
+      }
+
+      final rawCursor = body['next_cursor'];
+      if (rawCursor is String && rawCursor.isNotEmpty) {
+        cursors[page + 1] = rawCursor;
+        _pagesWithMore.putIfAbsent(key, () => <int>{}).add(page);
+      } else {
+        cursors.remove(page + 1);
+        _pagesWithMore[key]?.remove(page);
+      }
+      return tracks;
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
+      throw const AurelCatalogIndexException(
+        'The AUREL popularity index is temporarily unavailable.',
+      );
+    }
+  }
+
+  bool hasMoreAfterPopularPage(String window, int page) =>
+      _pagesWithMore['popular:' + window]?.contains(page) ?? false;
+
+
   bool hasMoreAfterPage(String query, int page) =>
       _pagesWithMore[query.trim().toLowerCase()]?.contains(page) ?? false;
 

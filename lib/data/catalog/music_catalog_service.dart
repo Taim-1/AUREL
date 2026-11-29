@@ -366,6 +366,16 @@ class MusicCatalogService {
             cancelToken: cancelToken,
           ),
         ),
+      if (remoteCatalog?.isConfigured ?? false)
+        _SourceRequest(
+          'AUREL Remote Popularity',
+          () => remoteCatalog!.popular(
+            window: 'all_time',
+            page: page,
+            limit: pageSize,
+            cancelToken: cancelToken,
+          ),
+        ),
     ]);
     final pageResult = _buildPage(collected);
     final popularityRanked = pageResult.tracks
@@ -374,9 +384,10 @@ class MusicCatalogService {
     final result = CatalogPage(
       tracks: popularityRanked,
       hasMore: _discoveryPagination.hasMore({
-        for (final entry in collected.sources.entries)
-          entry.key: entry.value.tracks,
-      }, page: page),
+            for (final entry in collected.sources.entries)
+              entry.key: entry.value.tracks,
+          }, page: page) ||
+          (remoteCatalog?.hasMoreAfterPopularPage('all_time', page) ?? false),
       sourceCounts: pageResult.sourceCounts,
       sourceErrors: pageResult.sourceErrors,
     );
@@ -638,6 +649,7 @@ class MusicCatalogService {
       'Last.fm discovery': pageSize,
       'Last.fm artist catalogue': pageSize,
       'Last.fm charts': pageSize,
+      'AUREL Remote Popularity': pageSize,
       'ListenBrainz global charts': pageSize,
     };
     final hasMore = results.sources.entries.any(

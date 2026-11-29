@@ -251,6 +251,137 @@ def create_app(pool: ConnectionPool | None = None) -> FastAPI:
             "catalogue": "metadata-only",
         }
 
+
+    @app.get("/v1/catalog/popular")
+    def popular(
+        request: Request,
+        window: str = Query("all_time", pattern="^(all_time|30d|90d)$"),
+        limit: int = Query(50, ge=1, le=50),
+        cursor: str | None = Query(None, max_length=1024),
+    ) -> dict[str, Any]:
+        # View names and columns come only from this fixed allowlist. No
+        # caller-supplied SQL identifiers enter the query.
+        popularity_sources = {
+            "all_time": (
+                "aurel_listenbrainz_current_recording_popularity",
+                "listen_count",
+            ),
+            "30d": (
+                "aurel_listenbrainz_current_recording_popularity_30d",
+                "listen_events_30d",
+            ),
+            "90d": (
+                "aurel_listenbrainz_current_recording_popularity_90d",
+                "listen_events_90d",
+            ),
+        }
+        source_view, source_column = popularity_sources[window]
+        cursor_scope = "listenbrainz:" + window
+
+        cursor_state: SearchCursor | None = None
+        if cursor:
+            try:
+                cursor_state = _decode_cursor(cursor, cursor_scope)
+            except ValueError as error:
+                raise HTTPException(status_code=400, detail=str(error)) from error
+
+        # ListenBrainz counts represent activity in its public community.
+        # They are not worldwide streaming counts and are never added to song
+        # totals. Each recording is joined to the current MusicBrainz snapshot.
+        popular_sql = f"""
+            WITH popularity AS (
+                SELECT recording_mbid, {source_column} AS listen_count
+                FROM {source_view}
+            )
+            SELECT
+                recording.mbid,
+                recording.title,
+                recording.artist_credit,
+                recording.length_ms,
+                recording.isrcs,
+                recording.first_release_date,
+                recording.disambiguation,
+                recording.snapshot_id,
+                popularity.listen_count
+            FROM popularity
+            JOIN aurel_mb_recordings_current AS recording
+              ON recording.mbid = popularity.recording_mbid
+            WHERE
+                popularity.listen_count > 0
+                AND (
+                    %s::numeric IS NULL
+                    OR popularity.listen_count < %s::numeric
+                    OR (
+                        popularity.listen_count = %s::numeric
+                        AND recording.mbid > %s::text
+                    )
+                )
+            ORDER BY popularity.listen_count DESC, recording.mbid ASC
+            LIMIT %s
+        """
+        cursor_rank = cursor_state.rank_score if cursor_state else None
+        cursor_mbid = cursor_state.recording_mbid if cursor_state else None
+        parameters = (
+            cursor_rank,
+            cursor_rank,
+            cursor_rank,
+            cursor_mbid,
+            limit + 1,
+        )
+
+        try:
+            with get_pool(request).connection() as connection:
+                with connection.cursor(row_factory=dict_row) as db_cursor:
+                    db_cursor.execute(popular_sql, parameters)
+                    rows = db_cursor.fetchall()
+        except HTTPException:
+            raise
+        except Exception as error:
+            logger.exception("AUREL catalogue popularity query failed.")
+            raise HTTPException(
+                status_code=503,
+                detail="Catalogue popularity is temporarily unavailable.",
+            ) from error
+
+        has_more = len(rows) > limit
+        page_rows = rows[:limit]
+        items = [
+            {
+                "mbid": row["mbid"],
+                "title": row["title"],
+                "artist_credit": row["artist_credit"],
+                "length_ms": row["length_ms"],
+                "isrcs": row["isrcs"] or [],
+                "first_release_date": row["first_release_date"],
+                "disambiguation": row["disambiguation"],
+                "snapshot_id": row["snapshot_id"],
+                "popularity_listen_count": int(row["listen_count"]),
+                "popularity_window": window,
+                "popularity_source": "listenbrainz",
+                "popularity_scope": "ListenBrainz public community",
+            }
+            for row in page_rows
+        ]
+
+        next_cursor = None
+        if has_more and page_rows:
+            last = page_rows[-1]
+            next_cursor = _encode_cursor(
+                last["listen_count"],
+                last["mbid"],
+                cursor_scope,
+            )
+
+        return {
+            "items": items,
+            "next_cursor": next_cursor,
+            "returned": len(items),
+            "catalogue": "metadata-only",
+            "popularity_source": "listenbrainz",
+            "popularity_scope": "ListenBrainz public community",
+            "window": window,
+        }
+
     @app.get("/v1/catalog/progress")
     def progress(request: Request) -> dict[str, Any]:
         try:

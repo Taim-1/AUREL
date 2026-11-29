@@ -466,7 +466,10 @@ class Track {
     isPlayable: mediaUrl.isNotEmpty,
   );
 
-  factory Track.fromAurelCatalogIndex(Map<String, dynamic> json) {
+  factory Track.fromAurelCatalogIndex(
+    Map<String, dynamic> json, {
+    int popularityRank = 0,
+  }) {
     final mbid = (json['mbid'] ?? '').toString().trim();
     final rawIsrcs = json['isrcs'];
     final recordingIsrcs = rawIsrcs is List
@@ -481,6 +484,15 @@ class Track {
         ? rawLength.round()
         : int.tryParse(rawLength?.toString() ?? '') ?? 0;
     final artistCredit = (json['artist_credit'] ?? '').toString().trim();
+    final popularityCount = (json['popularity_listen_count'] as num?)
+        ?.toInt() ?? 0;
+    final popularityWindow =
+        (json['popularity_window'] ?? '').toString().trim();
+    final popularitySource =
+        (json['popularity_source'] ?? '').toString().trim();
+    final popularityScope =
+        (json['popularity_scope'] ?? '').toString().trim();
+    final hasPopularity = popularityCount > 0 && popularityRank > 0;
 
     return Track(
       id: 'aurel-index-$mbid',
@@ -493,6 +505,14 @@ class Track {
       recordingId: isrc,
       recordingIsrcs: recordingIsrcs,
       recordingMbid: mbid,
+      popularityScore: popularityCount.toDouble(),
+      popularityTier: hasPopularity ? 5 : 0,
+      popularityRank: hasPopularity ? popularityRank : 0,
+      popularitySource: hasPopularity ? popularitySource : '',
+      popularityChart: hasPopularity
+          ? 'ListenBrainz ' + popularityWindow + ' public listens'
+          : '',
+      popularityScope: hasPopularity ? popularityScope : '',
       isPlayable: false,
       isMetadataOnly: true,
     );

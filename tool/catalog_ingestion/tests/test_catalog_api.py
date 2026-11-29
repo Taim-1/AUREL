@@ -46,5 +46,21 @@ class CatalogApiCursorTests(unittest.TestCase):
             )
 
 
+    def test_popularity_windows_use_independent_cursor_scopes(self):
+        cursor = _encode_cursor(
+            "120",
+            "12345678-1234-4234-8234-123456789abc",
+            "listenbrainz:30d",
+        )
+        self.assertEqual(
+            _decode_cursor(cursor, "listenbrainz:30d").rank_score,
+            "120",
+        )
+        with self.assertRaises(ValueError):
+            _decode_cursor(cursor, "listenbrainz:90d")
+        with self.assertRaises(ValueError):
+            _decode_cursor(cursor, "listenbrainz:all_time")
+
+
 if __name__ == "__main__":
     unittest.main()

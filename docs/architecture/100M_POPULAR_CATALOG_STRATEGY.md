@@ -115,6 +115,24 @@ Within a tier, use actual chart rank, scope, and recency. Do not compare raw pla
 
 A chart-only metadata result can enrich a playable same-recording candidate through a verified MBID or ISRC match. It must not create an audio URL or become playable by itself.
 
+
+
+### Remote ListenBrainz popularity feed
+
+When ListenBrainz aggregates have been imported, the read-only catalogue API
+can expose cursor-paginated metadata pages ranked by all-time, 30-day or
+90-day public-community listen events. The feed joins each aggregate to the
+active MusicBrainz Recording snapshot and carries the complete ISRC list for
+cross-provider matching. The Flutter discovery aggregator may use this
+metadata only to enrich the same recording returned by an approved playable
+provider. A metadata-only result is never made playable by the popularity
+count.
+
+The visible provenance must remain "ListenBrainz public community". These
+counts are not Spotify streams, not a worldwide population sample and not
+additional song identities. Each recording still counts once after MBID/ISRC
+deduplication.
+
 ## Honest 100M measurement
 
 The target dashboard must show at least:
