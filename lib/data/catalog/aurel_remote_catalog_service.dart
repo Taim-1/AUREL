@@ -25,6 +25,7 @@ class AurelRemoteCatalogService {
   final String _baseUrl;
   final Dio _dio;
   final Map<String, Map<int, String?>> _pageCursors = {};
+  final Map<String, Set<int>> _pagesWithMore = {};
 
   bool get isConfigured {
     final uri = Uri.tryParse(_baseUrl);
@@ -48,7 +49,10 @@ class AurelRemoteCatalogService {
     }
 
     final key = normalized.toLowerCase();
-    if (page == 0) _pageCursors.remove(key);
+    if (page == 0) {
+      _pageCursors.remove(key);
+      _pagesWithMore.remove(key);
+    }
     final cursors = _pageCursors.putIfAbsent(key, () => {0: null});
     if (!cursors.containsKey(page)) return const [];
 
@@ -88,8 +92,10 @@ class AurelRemoteCatalogService {
       final rawCursor = body['next_cursor'];
       if (rawCursor is String && rawCursor.isNotEmpty) {
         cursors[page + 1] = rawCursor;
+        _pagesWithMore.putIfAbsent(key, () => <int>{}).add(page);
       } else {
         cursors.remove(page + 1);
+        _pagesWithMore[key]?.remove(page);
       }
       return items;
     } on DioException catch (error) {
@@ -100,7 +106,13 @@ class AurelRemoteCatalogService {
     }
   }
 
-  void clearCursors() => _pageCursors.clear();
+  bool hasMoreAfterPage(String query, int page) =>
+      _pagesWithMore[query.trim().toLowerCase()]?.contains(page) ?? false;
+
+  void clearCursors() {
+    _pageCursors.clear();
+    _pagesWithMore.clear();
+  }
 }
 
 class AurelCatalogIndexException implements Exception {

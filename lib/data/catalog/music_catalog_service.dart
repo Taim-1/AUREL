@@ -290,7 +290,14 @@ class MusicCatalogService {
         ),
       ),
     ]);
-    final result = _buildPage(collected);
+    final mergedPage = _buildPage(collected);
+    final result = CatalogPage(
+      tracks: mergedPage.tracks,
+      hasMore: mergedPage.hasMore ||
+          (remoteCatalog?.hasMoreAfterPage(normalized, page) ?? false),
+      sourceCounts: mergedPage.sourceCounts,
+      sourceErrors: mergedPage.sourceErrors,
+    );
     _writeCache(cacheKey, result);
     return result;
   }
