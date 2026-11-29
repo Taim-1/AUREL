@@ -1,0 +1,118 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:aurel/data/models/track.dart';
+import 'package:aurel/data/services/cloud_track_codec.dart';
+
+Track cloudTrack({
+  String id = 'audius-42',
+  String provider = 'audius',
+  String streamUrl =
+      'https://api.audius.co/v1/tracks/42/stream?app_name=AUREL',
+  String downloadUrl = 'https://example.com/download.mp3',
+  bool playable = true,
+  bool downloaded = false,
+  String? localPath = '/private/local/audio.mp3',
+  List<Track> alternatives = const [],
+  String title = 'Cloud track',
+}) =>
+    Track(
+      id: id,
+      title: title,
+      artist: 'AUREL Artist',
+      providerId: provider,
+      providerName: provider,
+      streamUrl: streamUrl,
+      downloadUrl: downloadUrl,
+      downloadAllowed: true,
+      isDownloaded: downloaded,
+      localPath: localPath,
+      isPlayable: playable,
+      alternatives: alternatives,
+      playbackHeaders: const {'Authorization': 'secret-token'},
+    );
+
+void main() {
+  group('CloudTrackCodec', () {
+    test('keeps safe public stream references but strips offline and local data', () {
+      final track = cloudTrack();
+      final json = CloudTrackCodec.toCloudJson(track);
+
+      expect(json['streamUrl'], track.streamUrl);
+      expect(json['downloadUrl'], isEmpty);
+      expect(json['downloadAllowed'], isFalse);
+      expect(json['isDownloaded'], isFalse);
+      expect(json['localPath'], isNull);
+      expect(json['alternatives'], isEmpty);
+      expect(json.containsKey('playbackHeaders'), isFalse);
+    });
+
+    test('never persists authorization-bound provider stream URLs', () {
+      final soundCloud = cloudTrack(
+        id: 'soundcloud-42',
+        provider: 'soundcloud',
+        streamUrl: 'https://api.soundcloud.com/tracks/42/stream',
+      );
+      final signed = cloudTrack(
+        streamUrl:
+            'https://cdn.example.com/audio.mp3?X-Amz-Signature=private&expires=123',
+      );
+
+      expect(CloudTrackCodec.toCloudJson(soundCloud)['streamUrl'], isEmpty);
+      expect(CloudTrackCodec.toCloudJson(signed)['streamUrl'], isEmpty);
+    });
+
+    test('does not persist metadata-only, insecure or downloaded playback', () {
+      final metadata = cloudTrack(playable: false);
+      final insecure = cloudTrack(streamUrl: 'http://example.com/audio.mp3');
+      final local = cloudTrack(downloaded: true);
+
+      for (final track in [metadata, insecure, local]) {
+        final json = CloudTrackCodec.toCloudJson(track);
+        expect(json['streamUrl'], isEmpty);
+        expect(json['isPlayable'], isFalse);
+        expect(json['localPath'], isNull);
+        expect(json['isDownloaded'], isFalse);
+      }
+    });
+
+    test('history is newest-first, bounded by count and Firestore document bytes', () {
+      final tracks = List<Track>.generate(
+        CloudTrackCodec.maxRecentTracks + 10,
+        (index) => cloudTrack(
+          id: 'audius-$index',
+          title: 'Track $index',
+        ),
+      );
+
+      final encoded = CloudTrackCodec.encodeRecentHistory(tracks);
+
+      expect(encoded, hasLength(CloudTrackCodec.maxRecentTracks));
+      expect(encoded.first['id'], 'audius-0');
+      expect(
+        utf8.encode(jsonEncode(encoded)).length,
+        lessThanOrEqualTo(CloudTrackCodec.maxHistoryDocumentBytes),
+      );
+    });
+
+    test('drops oldest history entries when metadata would exceed the safe size', () {
+      final tracks = List<Track>.generate(
+        100,
+        (index) => cloudTrack(
+          id: 'audius-$index',
+          title: List<String>.filled(8000, 'X').join(),
+        ),
+      );
+
+      final encoded = CloudTrackCodec.encodeRecentHistory(tracks);
+
+      expect(encoded.length, lessThan(100));
+      expect(
+        utf8.encode(jsonEncode(encoded)).length,
+        lessThanOrEqualTo(CloudTrackCodec.maxHistoryDocumentBytes),
+      );
+    });
+  });
+}

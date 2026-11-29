@@ -176,7 +176,9 @@ class AurelRemoteCatalogService {
         cursors.remove(page + 1);
         _pagesWithMore[key]?.remove(page);
       }
-      return tracks;
+      return tracks
+          .where((track) => track.recordingMbid.isNotEmpty)
+          .toList(growable: false);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       throw const AurelCatalogIndexException(

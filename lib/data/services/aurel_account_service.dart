@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'cloud_track_codec.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -448,7 +450,6 @@ class AurelAccountService {
     final results = await Future.wait<Object>([
       library.doc('favorites').collection('items').get(),
       library.doc('recentlyPlayed').get(),
-      library.doc('recentlyPlayed').collection('items').get(),
       library.doc('playlists').collection('items').get(),
       library.doc('downloads').collection('items').get(),
     ]);
@@ -478,15 +479,23 @@ class AurelAccountService {
 
     final recentDocument =
         results[1] as DocumentSnapshot<Map<String, dynamic>>;
-    final recentValues = recentDocument.data()?['tracks'];
-    final recentlyPlayed = recentValues is List
-        ? readTrackValues(recentValues)
-        : readTracks(
-            results[2] as QuerySnapshot<Map<String, dynamic>>,
-          );
+    final recentData = recentDocument.data();
+    final recentValues = recentData?['tracks'];
+    final List<Track> recentlyPlayed;
+    if (recentValues is List) {
+      recentlyPlayed = readTrackValues(recentValues);
+    } else {
+      // Read the legacy per-track history only while migrating old accounts.
+      // Schema v3 stores the bounded history in one document.
+      final legacyRecent = await library
+          .doc('recentlyPlayed')
+          .collection('items')
+          .get();
+      recentlyPlayed = readTracks(legacyRecent);
+    }
 
     final playlistDocs =
-        (results[3] as QuerySnapshot<Map<String, dynamic>>).docs
+        (results[2] as QuerySnapshot<Map<String, dynamic>>).docs
           ..sort((a, b) =>
               (a.data()['sortOrder'] as num? ?? 0)
                   .compareTo(b.data()['sortOrder'] as num? ?? 0));
@@ -532,7 +541,7 @@ class AurelAccountService {
     );
     final playlists = loadedPlaylists.whereType<MusicPlaylist>().toList();
     final downloadHistory = readTracks(
-      results[4] as QuerySnapshot<Map<String, dynamic>>,
+      results[3] as QuerySnapshot<Map<String, dynamic>>,
     );
 
     return CloudLibrarySnapshot(
@@ -583,6 +592,7 @@ class AurelAccountService {
     await _writeCloudRecentlyPlayed(
       library.doc('recentlyPlayed'),
       recentlyPlayed,
+      userId: user.uid,
     );
     // Migrate the previous per-track history collection after the compact
     // history document has been written successfully.
@@ -610,22 +620,43 @@ class AurelAccountService {
         .doc(user.uid)
         .collection('library')
         .doc('recentlyPlayed');
-    await _writeCloudRecentlyPlayed(document, tracks);
+    await _writeCloudRecentlyPlayed(
+      document,
+      tracks,
+      userId: user.uid,
+    );
   }
 
   Future<void> _writeCloudRecentlyPlayed(
     DocumentReference<Map<String, dynamic>> document,
-    List<Track> tracks,
-  ) async {
-    final remoteHistory = tracks.take(100).toList(growable: false);
-
-    // Keep individual track documents so a full 100-track history cannot
-    // exceed Firestore's 1 MiB document limit.
-    await _replaceTrackCollection(document.collection('items'), remoteHistory);
-    await document.set({
-      'tracks': FieldValue.delete(),
+    List<Track> tracks, {
+    required String userId,
+  }) async {
+    final remoteHistory = CloudTrackCodec.encodeRecentHistory(tracks);
+    final payload = {
+      'schemaVersion': 3,
+      'tracks': remoteHistory,
       'updatedAt': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    };
+
+    // The old schema used one document per recent track. Clean it once per
+    // account after the new compact document is safely written. All subsequent
+    // play events use one Firestore write and no history collection read.
+    if (!_recentHistoryCleanupComplete.contains(userId)) {
+      final current = await document.get();
+      final cleanupAt = current.data()?['legacyItemsPurgedAt'];
+      await document.set(payload, SetOptions(merge: true));
+      if (cleanupAt == null) {
+        await _deleteCollectionDocuments(document.collection('items'));
+        await document.set({
+          'legacyItemsPurgedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+      _recentHistoryCleanupComplete.add(userId);
+      return;
+    }
+
+    await document.set(payload, SetOptions(merge: true));
   }
 
   Future<void> _replaceTrackCollection(
@@ -633,10 +664,35 @@ class AurelAccountService {
     List<Track> tracks,
   ) async {
     final existing = await collection.get();
-    final ids = tracks.map(_trackDocumentId).toSet();
-    final stale = existing.docs.where((document) => !ids.contains(document.id));
+    final existingById = {
+      for (final document in existing.docs) document.id: document,
+    };
+    final desiredIds = <String>{};
+    final changed = <({DocumentReference<Map<String, dynamic>> ref,
+        Map<String, dynamic> data})>[];
 
-    for (final chunk in _chunks(stale.toList(), 400)) {
+    for (var index = 0; index < tracks.length; index++) {
+      final track = tracks[index];
+      final id = _trackDocumentId(track);
+      desiredIds.add(id);
+      final serialized = _trackForCloud(track);
+      final current = existingById[id]?.data();
+      final unchanged = current != null &&
+          current['sortOrder'] == index &&
+          current['track'] is Map &&
+          jsonEncode(current['track']) == jsonEncode(serialized);
+      if (!unchanged) {
+        changed.add((
+          ref: collection.doc(id),
+          data: {'track': serialized, 'sortOrder': index},
+        ));
+      }
+    }
+
+    final stale = existing.docs
+        .where((document) => !desiredIds.contains(document.id))
+        .toList(growable: false);
+    for (final chunk in _chunks(stale, 400)) {
       final batch = _firestore!.batch();
       for (final document in chunk) {
         batch.delete(document.reference);
@@ -644,20 +700,11 @@ class AurelAccountService {
       await batch.commit();
     }
 
-    for (var start = 0; start < tracks.length; start += 400) {
-      final end = (start + 400).clamp(0, tracks.length).toInt();
+    for (var start = 0; start < changed.length; start += 400) {
+      final end = (start + 400).clamp(0, changed.length).toInt();
       final batch = _firestore!.batch();
-      for (var index = start; index < end; index++) {
-        final track = tracks[index];
-        final reference = collection.doc(_trackDocumentId(track));
-        batch.set(
-          reference,
-          {
-            'track': _trackForCloud(track),
-            'sortOrder': index,
-          },
-          SetOptions(merge: true),
-        );
+      for (final operation in changed.sublist(start, end)) {
+        batch.set(operation.ref, operation.data, SetOptions(merge: true));
       }
       await batch.commit();
     }
@@ -726,23 +773,11 @@ class AurelAccountService {
     }
   }
 
-  Track _trackForCloudModel(Track track) => Track.fromJson({
-        ...track.toJson(),
-        'localPath': null,
-        'isDownloaded': false,
-      });
+  Track _trackForCloudModel(Track track) =>
+      Track.fromJson(CloudTrackCodec.toCloudJson(track));
 
-  Map<String, dynamic> _trackForCloud(Track track) {
-    final json = track.toJson();
-    // File paths are specific to the current installation. They cannot be
-    // restored after uninstall and must never be mistaken for cloud files.
-    json['localPath'] = null;
-    json['isDownloaded'] = false;
-    // Alternatives are refreshed by the catalogue coordinator when needed.
-    // Keeping them nested would multiply the size of every cloud library item.
-    json['alternatives'] = const <Map<String, dynamic>>[];
-    return json;
-  }
+  Map<String, dynamic> _trackForCloud(Track track) =>
+      CloudTrackCodec.toCloudJson(track);
 
   String _trackDocumentId(Track track) =>
       _documentId(CatalogIdentity.providerKeyOf(track));

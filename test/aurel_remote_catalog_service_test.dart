@@ -149,6 +149,50 @@ void main() {
   });
 
 
+
+  test('ignores popularity records without a valid MusicBrainz recording ID', () async {
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'items': [
+                  {
+                    'mbid': 'not-a-valid-mbid',
+                    'title': 'Unverified popular item',
+                    'artist_credit': 'Unknown Artist',
+                    'popularity_listen_count': 1000,
+                  },
+                  {
+                    'mbid': '52345678-1234-4234-8234-123456789abc',
+                    'title': 'Verified popular item',
+                    'artist_credit': 'AUREL Artist',
+                    'popularity_listen_count': 900,
+                  },
+                ],
+                'next_cursor': null,
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    final service = AurelRemoteCatalogService(
+      dio: dio,
+      baseUrl: 'https://catalog.example.com',
+    );
+    final results = await service.popular();
+
+    expect(results, hasLength(1));
+    expect(results.single.title, 'Verified popular item');
+    expect(results.single.recordingMbid, '52345678-1234-4234-8234-123456789abc');
+  });
+
   test('remote index results are metadata-only and never playable', () {
     final track = Track.fromAurelCatalogIndex({
       'mbid': '12345678-1234-4234-8234-123456789abc',
