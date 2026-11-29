@@ -162,3 +162,47 @@ also asking commercial users to sign up and financially support the Foundation.
 AUREL has not enabled any paid support or cloud billing. Before a public
 commercial deployment, the app's use classification and any support obligation
 must be reviewed separately.
+
+
+## Track-level playback-rights registry and honest progress counters
+
+The metadata importers above never create playback permission. An audio
+candidate must be matched to a real MusicBrainz Recording MBID and inserted
+into \`aurel_catalog_playback_candidates\` only after a provider adapter has
+checked the exact item. Provider-wide permission is held separately in
+\`aurel_catalog_provider_policies\`.
+
+Before the app can call a candidate playable, all of these conditions must
+hold:
+
+1. The provider policy is approved and permits playback in a public mobile app.
+2. The exact candidate has an allowed track-level playback basis and evidence
+   URL, and the basis was reviewed within the last 90 days.
+3. The candidate represents a full recording, not a preview or a sample.
+4. Availability was verified within the last 24 hours and any supplied
+   expiry has not passed.
+5. The recording match is tied to a stable MusicBrainz Recording MBID and
+   records how the match was made. A title/artist-only coincidence is not an
+   exact identifier match.
+
+The registry stores the stable provider track ID, not an expiring media URL or
+an access token. The app asks the official provider adapter for a fresh
+stream URL at playback time. Download permission is a separate per-track
+field and also requires the provider policy to explicitly permit downloads.
+
+For reporting, query:
+
+    SELECT * FROM aurel_catalog_target_progress;
+
+The view reports unique MusicBrainz recording metadata, release-track
+appearances, artist records, ListenBrainz popularity-backed recordings,
+canonical popularity groups, provider source copies, unique currently
+playable recordings and unique currently downloadable recordings as separate
+columns. Never sum them or treat a release appearance/provider copy as a new
+song. The playable and downloadable counts use freshness windows and approved
+provider policies rather than metadata presence alone.
+
+No provider is approved by default by this schema. A provider policy must be
+reviewed and explicitly marked approved before its candidates can count as
+playable. This prevents a free API key, a preview URL, or a Creative Commons
+metadata record from being mistaken for a right to stream a full recording.

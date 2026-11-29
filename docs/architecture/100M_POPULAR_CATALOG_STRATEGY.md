@@ -163,3 +163,26 @@ automatically classify a recording as the official studio version. The raw
 unique-recording count and canonical representative-group count remain
 separate metrics. Keep source variants accessible internally for identity and
 version review.
+
+
+## Track-level rights registry and progress dashboard
+
+The ingestion schema separates provider-wide app permission from per-recording
+permissions. A candidate is not considered playable unless its provider policy
+has been explicitly approved for public mobile-app playback, the exact track
+has a documented rights basis, it is a full recording rather than a preview
+or sample, and availability was verified in the last 24 hours. Rights
+evidence is rechecked within 90 days. Download eligibility is a separate
+decision and must also be explicitly permitted by both provider policy and
+the track-level record.
+
+AUREL stores stable provider item identifiers and rights/attribution evidence,
+not expiring media URLs or access tokens. The provider adapter requests fresh
+playback authorization at runtime. No policy is automatically approved by the
+schema.
+
+The \`aurel_catalog_target_progress\` view reports unique metadata recordings,
+release-track appearances, ListenBrainz popularity-backed recordings,
+canonical representative groups, provider copies, currently playable
+recordings and currently downloadable recordings independently. These values
+are intentionally not combined into one inflated total.

@@ -123,3 +123,17 @@ The optional SoundCloud, Spotify and Apple Music paths are controlled by MusicCa
   - MetaBrainz license and update summary: https://metabrainz.org/datasets/derived-dumps
 
 The canonical mapping is not counted as new songs. It only groups existing MusicBrainz recording identities. The associated popularity view is named aurel_listenbrainz_canonical_recording_popularity and reports public-community listen events, not worldwide stream counts.
+
+
+## Playback rights and index counters
+
+AUREL's backend schema has two separate gates: provider-level approval for
+public mobile-app playback, and per-recording proof that this exact full
+recording may be played through the app. A preview, an expiring URL, an API
+key, an item page or an open metadata license does not by itself satisfy both
+gates. Offline download requires a separate affirmative decision.
+
+The SQL view \`aurel_catalog_target_progress\` is the authoritative counter
+surface for the import database. It keeps unique recording metadata, release
+appearances, popularity-backed recordings, canonical groups, provider copies,
+currently playable recordings and currently downloadable recordings separate.

@@ -162,3 +162,141 @@ LEFT JOIN aurel_mb_canonical_recording_redirects AS redirect
   ON redirect.snapshot_id = state.active_snapshot_id
  AND redirect.recording_mbid = raw.recording_mbid
 GROUP BY COALESCE(redirect.canonical_recording_mbid, raw.recording_mbid);
+
+
+-- Playback permission is tracked separately from metadata and popularity.
+-- Do not persist a provider's expiring stream URL or an authorization token:
+-- store the stable provider track ID and request a fresh URL at playback time.
+CREATE TABLE IF NOT EXISTS aurel_catalog_provider_policies (
+    provider_id TEXT PRIMARY KEY,
+    policy_url TEXT NOT NULL CHECK (policy_url LIKE 'https://%'),
+    policy_revision TEXT NOT NULL,
+    review_status TEXT NOT NULL DEFAULT 'unreviewed'
+        CHECK (review_status IN ('unreviewed', 'approved', 'rejected')),
+    public_app_playback_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+    public_app_download_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+    commercial_use_allowed BOOLEAN NOT NULL DEFAULT FALSE,
+    reviewed_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (review_status <> 'approved' OR reviewed_at IS NOT NULL)
+);
+
+CREATE TABLE IF NOT EXISTS aurel_catalog_playback_candidates (
+    provider_id TEXT NOT NULL
+        REFERENCES aurel_catalog_provider_policies(provider_id),
+    provider_track_id TEXT NOT NULL,
+    recording_mbid TEXT NOT NULL
+        REFERENCES aurel_mb_recordings(mbid),
+    source_page_url TEXT NOT NULL CHECK (source_page_url LIKE 'https://%'),
+    rights_evidence_url TEXT NOT NULL CHECK (rights_evidence_url LIKE 'https://%'),
+    license_name TEXT NOT NULL DEFAULT '',
+    license_url TEXT
+        CHECK (license_url IS NULL OR license_url LIKE 'https://%'),
+    attribution_text TEXT NOT NULL DEFAULT '',
+    external_isrc TEXT NOT NULL DEFAULT '',
+    match_method TEXT NOT NULL
+        CHECK (match_method IN (
+            'recording_mbid',
+            'isrc',
+            'exact_title_artist_duration',
+            'manual_review'
+        )),
+    match_confidence NUMERIC(4,3) NOT NULL
+        CHECK (match_confidence >= 0 AND match_confidence <= 1),
+    media_kind TEXT NOT NULL
+        CHECK (media_kind IN ('full_recording', 'preview', 'sample', 'none')),
+    playback_rights TEXT NOT NULL DEFAULT 'unknown'
+        CHECK (playback_rights IN ('allowed', 'denied', 'unknown', 'review_required')),
+    download_rights TEXT NOT NULL DEFAULT 'unknown'
+        CHECK (download_rights IN ('allowed', 'denied', 'unknown', 'review_required')),
+    availability_status TEXT NOT NULL DEFAULT 'unknown'
+        CHECK (availability_status IN ('available', 'unavailable', 'unknown')),
+    provider_terms_revision TEXT NOT NULL,
+    rights_checked_at TIMESTAMPTZ,
+    availability_checked_at TIMESTAMPTZ,
+    availability_expires_at TIMESTAMPTZ,
+    last_http_status SMALLINT
+        CHECK (last_http_status IS NULL OR last_http_status BETWEEN 100 AND 599),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (provider_id, provider_track_id),
+    CHECK (
+        playback_rights <> 'allowed'
+        OR (rights_checked_at IS NOT NULL AND rights_evidence_url <> '')
+    ),
+    CHECK (
+        download_rights <> 'allowed'
+        OR (rights_checked_at IS NOT NULL AND rights_evidence_url <> '')
+    )
+);
+
+CREATE INDEX IF NOT EXISTS aurel_catalog_playback_recording_idx
+    ON aurel_catalog_playback_candidates (recording_mbid);
+CREATE INDEX IF NOT EXISTS aurel_catalog_playback_provider_rights_idx
+    ON aurel_catalog_playback_candidates
+       (provider_id, playback_rights, availability_status, media_kind);
+
+-- Count a recording as playable only when the provider is approved for the
+-- public app, this exact candidate has full-recording rights, and availability
+-- has been checked recently. A preview or stale URL is never enough.
+CREATE OR REPLACE VIEW aurel_catalog_playable_recordings AS
+SELECT DISTINCT candidate.recording_mbid
+FROM aurel_catalog_playback_candidates AS candidate
+JOIN aurel_catalog_provider_policies AS policy
+  ON policy.provider_id = candidate.provider_id
+WHERE policy.review_status = 'approved'
+  AND policy.public_app_playback_allowed
+  AND candidate.playback_rights = 'allowed'
+  AND candidate.media_kind = 'full_recording'
+  AND candidate.availability_status = 'available'
+  AND candidate.rights_checked_at >= now() - INTERVAL '90 days'
+  AND candidate.availability_checked_at >= now() - INTERVAL '24 hours'
+  AND (
+      candidate.availability_expires_at IS NULL
+      OR candidate.availability_expires_at > now()
+  );
+
+CREATE OR REPLACE VIEW aurel_catalog_downloadable_recordings AS
+SELECT DISTINCT candidate.recording_mbid
+FROM aurel_catalog_playback_candidates AS candidate
+JOIN aurel_catalog_provider_policies AS policy
+  ON policy.provider_id = candidate.provider_id
+WHERE policy.review_status = 'approved'
+  AND policy.public_app_playback_allowed
+  AND policy.public_app_download_allowed
+  AND candidate.playback_rights = 'allowed'
+  AND candidate.download_rights = 'allowed'
+  AND candidate.media_kind = 'full_recording'
+  AND candidate.availability_status = 'available'
+  AND candidate.rights_checked_at >= now() - INTERVAL '90 days'
+  AND candidate.availability_checked_at >= now() - INTERVAL '24 hours'
+  AND (
+      candidate.availability_expires_at IS NULL
+      OR candidate.availability_expires_at > now()
+  );
+
+-- Dashboard numbers are deliberately independent. Release appearances,
+-- provider copies and canonical popularity groups are not unique songs.
+CREATE OR REPLACE VIEW aurel_catalog_target_progress AS
+SELECT
+    (SELECT COUNT(*) FROM aurel_mb_recordings)::BIGINT
+        AS unique_metadata_recordings,
+    (SELECT COUNT(*) FROM aurel_mb_release_track_appearances)::BIGINT
+        AS release_track_appearances,
+    (SELECT COUNT(DISTINCT artist_mbid)
+       FROM aurel_mb_artists AS artist
+       CROSS JOIN LATERAL (SELECT artist.mbid AS artist_mbid) AS ids)::BIGINT
+        AS indexed_artists,
+    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity)::BIGINT
+        AS listenbrainz_popularity_backed_recordings,
+    (SELECT COUNT(DISTINCT canonical_recording_mbid)
+       FROM aurel_mb_canonical_recording_redirects AS redirect
+       JOIN aurel_mb_canonical_catalog_state AS state
+         ON state.state_key = 'recording-canonical'
+        AND state.active_snapshot_id = redirect.snapshot_id)::BIGINT
+        AS canonical_popularity_groups,
+    (SELECT COUNT(*) FROM aurel_catalog_playback_candidates)::BIGINT
+        AS provider_track_copies,
+    (SELECT COUNT(*) FROM aurel_catalog_playable_recordings)::BIGINT
+        AS unique_currently_playable_recordings,
+    (SELECT COUNT(*) FROM aurel_catalog_downloadable_recordings)::BIGINT
+        AS unique_currently_downloadable_recordings;
