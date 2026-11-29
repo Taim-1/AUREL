@@ -377,19 +377,19 @@ class _FeaturedMusicCard extends StatelessWidget {
                 child: Row(
                   children: [
                     const Expanded(
-                      child: const Column(
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
                             'FEATURED FOR YOU',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: AurelColors.champagneLight,
                               fontSize: 9,
                               letterSpacing: 1.8,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const Spacer(),
+                          Spacer(),
                           Text(
                             'Good Vibes\nOnly',
                             style: const TextStyle(
@@ -400,7 +400,7 @@ class _FeaturedMusicCard extends StatelessWidget {
                               letterSpacing: -0.6,
                             ),
                           ),
-                          const SizedBox(height: 7),
+                          SizedBox(height: 7),
                           Text(
                             'The perfect playlist\nfor your mood',
                             style: const TextStyle(
