@@ -133,6 +133,18 @@ counts are not Spotify streams, not a worldwide population sample and not
 additional song identities. Each recording still counts once after MBID/ISRC
 deduplication.
 
+
+
+### Pre-ranked popularity indexes for cloud discovery
+
+The catalogue API reads indexed materialized views for all-time, 30-day and
+90-day ListenBrainz public-community activity. The unique MBID indexes support
+recording lookup, while composite rank indexes support stable top-list paging.
+After a full or incremental ListenBrainz import, AUREL refreshes these views
+concurrently; a daily refresh keeps rolling popularity windows current.
+The source aggregate views remain authoritative. Materialized views are
+query-serving snapshots, not additional recordings and not additional listens.
+
 ## Honest 100M measurement
 
 The target dashboard must show at least:

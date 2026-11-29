@@ -311,5 +311,60 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
         self.assertEqual(daily_cursor.fetchone()[0], 100)
 
 
+        # The API reads pre-ranked materialized views rather than re-running
+        # large aggregations for each mobile discovery request.
+        from tool.catalog_ingestion.refresh_popularity_rankings import (
+            VIEW_NAMES,
+            refresh_popularity_views,
+        )
+
+        refreshed = refresh_popularity_views(connection)
+        self.assertEqual(tuple(refreshed), VIEW_NAMES)
+
+        ranked_all_time = connection.execute(
+            """
+            SELECT recording_mbid, listen_count
+            FROM aurel_listenbrainz_ranked_recording_popularity
+            ORDER BY listen_count DESC, recording_mbid ASC
+            """
+        ).fetchall()
+        self.assertEqual(ranked_all_time, [(RECORDING_A, 120)])
+
+        ranked_30d = connection.execute(
+            """
+            SELECT recording_mbid, listen_events_30d
+            FROM aurel_listenbrainz_ranked_recording_popularity_30d
+            """
+        ).fetchall()
+        self.assertEqual(ranked_30d, [(RECORDING_A, 100)])
+
+        ranked_90d = connection.execute(
+            """
+            SELECT recording_mbid, listen_events_90d
+            FROM aurel_listenbrainz_ranked_recording_popularity_90d
+            """
+        ).fetchall()
+        self.assertEqual(ranked_90d, [(RECORDING_A, 100)])
+
+        popularity_indexes = {
+            row[0]
+            for row in connection.execute(
+                """
+                SELECT indexname
+                FROM pg_indexes
+                WHERE schemaname = current_schema()
+                  AND tablename = ANY(%s)
+                """,
+                [*VIEW_NAMES],
+            ).fetchall()
+        }
+        expected_unique_indexes = {name + "_uidx" for name in VIEW_NAMES}
+        expected_order_indexes = {
+            name + "_order_idx" for name in VIEW_NAMES
+        }
+        self.assertTrue(expected_unique_indexes.issubset(popularity_indexes))
+        self.assertTrue(expected_order_indexes.issubset(popularity_indexes))
+
+
 if __name__ == "__main__":
     unittest.main()

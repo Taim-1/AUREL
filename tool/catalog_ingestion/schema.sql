@@ -487,6 +487,55 @@ WHERE listen_date >= ((now() AT TIME ZONE 'UTC')::date - 89)
 GROUP BY recording_mbid;
 
 
+
+
+-- Pre-ranked snapshots make public popularity requests inexpensive at scale.
+-- The source views remain canonical; these materialized views are refreshed
+-- after a ListenBrainz import. They are populated on creation so the API can
+-- safely return an empty list before the first data import.
+CREATE MATERIALIZED VIEW IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity AS
+SELECT recording_mbid, listen_count
+FROM aurel_listenbrainz_current_recording_popularity
+ORDER BY listen_count DESC, recording_mbid ASC;
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity_uidx
+    ON aurel_listenbrainz_ranked_recording_popularity (recording_mbid);
+CREATE INDEX IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity_order_idx
+    ON aurel_listenbrainz_ranked_recording_popularity
+       (listen_count DESC, recording_mbid ASC);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity_30d AS
+SELECT recording_mbid, listen_events_30d
+FROM aurel_listenbrainz_current_recording_popularity_30d
+ORDER BY listen_events_30d DESC, recording_mbid ASC;
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity_30d_uidx
+    ON aurel_listenbrainz_ranked_recording_popularity_30d (recording_mbid);
+CREATE INDEX IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity_30d_order_idx
+    ON aurel_listenbrainz_ranked_recording_popularity_30d
+       (listen_events_30d DESC, recording_mbid ASC);
+
+CREATE MATERIALIZED VIEW IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity_90d AS
+SELECT recording_mbid, listen_events_90d
+FROM aurel_listenbrainz_current_recording_popularity_90d
+ORDER BY listen_events_90d DESC, recording_mbid ASC;
+
+CREATE UNIQUE INDEX IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity_90d_uidx
+    ON aurel_listenbrainz_ranked_recording_popularity_90d (recording_mbid);
+CREATE INDEX IF NOT EXISTS
+    aurel_listenbrainz_ranked_recording_popularity_90d_order_idx
+    ON aurel_listenbrainz_ranked_recording_popularity_90d
+       (listen_events_90d DESC, recording_mbid ASC);
+
+
 -- Re-create the progress view only after the 30-day and 90-day views exist.
 CREATE OR REPLACE VIEW aurel_catalog_target_progress AS
 SELECT

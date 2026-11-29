@@ -263,15 +263,15 @@ def create_app(pool: ConnectionPool | None = None) -> FastAPI:
         # caller-supplied SQL identifiers enter the query.
         popularity_sources = {
             "all_time": (
-                "aurel_listenbrainz_current_recording_popularity",
+                "aurel_listenbrainz_ranked_recording_popularity",
                 "listen_count",
             ),
             "30d": (
-                "aurel_listenbrainz_current_recording_popularity_30d",
+                "aurel_listenbrainz_ranked_recording_popularity_30d",
                 "listen_events_30d",
             ),
             "90d": (
-                "aurel_listenbrainz_current_recording_popularity_90d",
+                "aurel_listenbrainz_ranked_recording_popularity_90d",
                 "listen_events_90d",
             ),
         }

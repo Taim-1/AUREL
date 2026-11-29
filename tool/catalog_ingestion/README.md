@@ -152,6 +152,34 @@ than fuzzy-matched by title and artist.
 
 
 
+
+## Refreshing indexed popularity rankings
+
+The read-only API uses three pre-ranked PostgreSQL materialized views rather
+than re-aggregating and sorting the complete ListenBrainz datasets for every
+mobile request:
+
+- all-time public-community listen events;
+- rolling 30-day public-community listen events;
+- rolling 90-day public-community listen events.
+
+Apply the updated schema.sql once to create the materialized views and their
+unique/ranking indexes. After importing a new MusicBrainz or ListenBrainz
+snapshot, refresh the indexed rankings:
+
+    python -m tool.catalog_ingestion.refresh_popularity_rankings
+
+The command reads AUREL_CATALOG_DATABASE_URL from the environment, uses
+REFRESH MATERIALIZED VIEW CONCURRENTLY, and does not print credentials.
+It must run with a database role that can refresh the views. Run it after
+every completed ListenBrainz full/incremental import and at least once daily
+so the 30-day and 90-day windows keep moving forward.
+
+The first schema installation creates populated empty views. Once source
+aggregates are imported, run the refresh command before expecting non-empty
+popularity results from /v1/catalog/popular. This keeps the API fast while
+the active ingest and base views remain the authoritative source data.
+
 ## MusicBrainz canonical recording map (optional)
 
 MetaBrainz also publishes a CC0 canonical dataset twice monthly. Its
