@@ -32,7 +32,7 @@ class DownloadService {
   Future<void> clearManagedDownloads() async {
     final root = await _documentsDirectoryProvider();
     final directory = Directory(
-      '\${root.path}\${Platform.pathSeparator}AUREL Downloads',
+      '${root.path}${Platform.pathSeparator}AUREL Downloads',
     );
     if (await directory.exists()) {
       await directory.delete(recursive: true);

@@ -93,7 +93,7 @@ class ListeningHistoryScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                '\${tracks.length} tracks',
+                '${tracks.length} tracks',
                 style: const TextStyle(
                   color: AurelColors.muted,
                   fontSize: 11,

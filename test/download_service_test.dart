@@ -13,7 +13,7 @@ void main() {
         'aurel-stream-only-',
       );
       addTearDown(() => sandbox.delete(recursive: true));
-      final documents = Directory('\${sandbox.path}/documents');
+      final documents = Directory('${sandbox.path}/documents');
       await documents.create(recursive: true);
       final service = DownloadService(
         documentsDirectoryProvider: () async => documents,
@@ -32,7 +32,7 @@ void main() {
         throwsA(isA<DownloadException>()),
       );
       expect(
-        await Directory('\${documents.path}/AUREL Downloads').exists(),
+        await Directory('${documents.path}/AUREL Downloads').exists(),
         isFalse,
       );
     });
@@ -42,13 +42,13 @@ void main() {
         'aurel-legacy-cleanup-',
       );
       addTearDown(() => sandbox.delete(recursive: true));
-      final documents = Directory('\${sandbox.path}/documents');
-      final managed = Directory('\${documents.path}/AUREL Downloads');
-      final userMusic = Directory('\${sandbox.path}/Music');
+      final documents = Directory('${sandbox.path}/documents');
+      final managed = Directory('${documents.path}/AUREL Downloads');
+      final userMusic = Directory('${sandbox.path}/Music');
       await managed.create(recursive: true);
       await userMusic.create(recursive: true);
-      await File('\${managed.path}/legacy.mp3').writeAsString('legacy');
-      final userFile = File('\${userMusic.path}/user-owned.mp3');
+      await File('${managed.path}/legacy.mp3').writeAsString('legacy');
+      final userFile = File('${userMusic.path}/user-owned.mp3');
       await userFile.writeAsString('user file');
 
       final service = DownloadService(
