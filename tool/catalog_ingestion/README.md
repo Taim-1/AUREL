@@ -175,9 +175,11 @@ checked the exact item. Provider-wide permission is held separately in
 Before the app can call a candidate playable, all of these conditions must
 hold:
 
-1. The provider policy is approved and permits playback in a public mobile app.
-2. The exact candidate has an allowed track-level playback basis and evidence
-   URL, and the basis was reviewed within the last 90 days.
+1. The provider policy is approved and permits playback in a public mobile app;
+   the provider policy itself was reviewed within the last 90 days.
+2. The candidate's stored provider-terms revision matches the currently
+   approved provider policy, and the exact candidate has an allowed track-level
+   playback basis and evidence URL reviewed within the last 90 days.
 3. The candidate represents a full recording, not a preview or a sample.
 4. Availability was verified within the last 24 hours and any supplied
    expiry has not passed.

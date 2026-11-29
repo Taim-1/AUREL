@@ -282,9 +282,7 @@ SELECT
         AS unique_metadata_recordings,
     (SELECT COUNT(*) FROM aurel_mb_release_track_appearances)::BIGINT
         AS release_track_appearances,
-    (SELECT COUNT(DISTINCT artist_mbid)
-       FROM aurel_mb_artists AS artist
-       CROSS JOIN LATERAL (SELECT artist.mbid AS artist_mbid) AS ids)::BIGINT
+    (SELECT COUNT(*) FROM aurel_mb_artists)::BIGINT
         AS indexed_artists,
     (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity)::BIGINT
         AS listenbrainz_popularity_backed_recordings,
