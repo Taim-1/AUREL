@@ -115,6 +115,9 @@ jobs:
       - name: Install catalogue ingestion dependencies
         run: python -m pip install --disable-pip-version-check -r tool/catalog_ingestion/requirements.txt
 
+      - name: Build remote catalogue API container
+        run: docker build --file deploy/catalog-api.Dockerfile --tag aurel-catalog-api:ci .
+
       - name: Test catalogue ingestion tools
         run: python -m unittest discover -s tool/catalog_ingestion/tests -v
 
@@ -208,8 +211,8 @@ jobs:
       - name: Format changed Dart sources
         id: format_dart
         env:
-          BASE_SHA: \${{ github.event.pull_request.base.sha || github.event.before }}
-          EVENT_NAME: \${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -227,11 +230,11 @@ jobs:
                 esac
               done
           )
-          if (( \${#dart_files[@]} > 0 )); then
-            dart format "\${dart_files[@]}"
+          if (( ${#dart_files[@]} > 0 )); then
+            dart format "${dart_files[@]}"
             {
               echo "files<<EOF"
-              printf '%s\n' "\${dart_files[@]}"
+              printf '%s\n' "${dart_files[@]}"
               echo "EOF"
             } >> "$GITHUB_OUTPUT"
           else
@@ -243,7 +246,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: aurel-formatted-dart
-          path: \${{ steps.format_dart.outputs.files }}
+          path: ${{ steps.format_dart.outputs.files }}
           if-no-files-found: ignore
 
       - name: Analyze
