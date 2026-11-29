@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'cloud_track_codec.dart';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -9,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'cloud_track_codec.dart';
 import '../catalog/catalog_identity.dart';
 import '../models/music_playlist.dart';
 import '../models/track.dart';
@@ -45,6 +44,7 @@ class AurelAccountService {
       String.fromEnvironment('AUREL_GOOGLE_SERVER_CLIENT_ID');
 
   final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
+  final Set<String> _recentHistoryCleanupComplete = <String>{};
 
   FirebaseAuth? _auth;
   FirebaseFirestore? _firestore;
