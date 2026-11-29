@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../models/track.dart';
+import 'aurel_remote_catalog_service.dart';
 import 'catalog_identity.dart';
 import 'discovery_pagination.dart';
 import 'catalog_ranking.dart';
@@ -46,6 +47,7 @@ class MusicCatalogService {
     this.enableSoundCloud = false,
     this.enableSpotifyMetadata = false,
     this.enableAppleMusicMetadata = false,
+    this.remoteCatalog,
   });
 
   final JamendoService jamendo;
@@ -59,6 +61,7 @@ class MusicCatalogService {
   final MusicBrainzService musicBrainz;
   final LastFmCatalogService lastFm;
   final ListenBrainzCatalogService listenBrainz;
+  final AurelRemoteCatalogService? remoteCatalog;
 
   /// Token-based providers stay off in the no-cost baseline. Enable them only
   /// after their official access and any backend requirements are approved.
@@ -256,6 +259,16 @@ class MusicCatalogService {
             normalized,
             limit: pageSize,
             page: page + 1,
+            cancelToken: cancelToken,
+          ),
+        ),
+      if (remoteCatalog?.isConfigured ?? false)
+        _SourceRequest(
+          'AUREL Cloud Index',
+          () => remoteCatalog!.search(
+            normalized,
+            page: page,
+            limit: pageSize,
             cancelToken: cancelToken,
           ),
         ),
@@ -614,6 +627,7 @@ class MusicCatalogService {
       'Internet Archive': 20,
       'Open audio': 20,
       'Recording metadata': 25,
+      'AUREL Cloud Index': pageSize,
       'Last.fm discovery': pageSize,
       'Last.fm artist catalogue': pageSize,
       'Last.fm charts': pageSize,

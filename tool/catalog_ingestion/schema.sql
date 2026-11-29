@@ -514,3 +514,17 @@ SELECT
         AS listenbrainz_recent_30d_recordings,
     (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_90d)::BIGINT
         AS listenbrainz_recent_90d_recordings;
+
+
+-- The mobile app searches the active remote snapshot page by page. Keep the
+-- full-text expression identical to the API query so PostgreSQL can use GIN.
+CREATE INDEX IF NOT EXISTS aurel_mb_recording_snapshot_search_gin_idx
+    ON aurel_mb_recording_snapshot_rows
+    USING GIN (
+      to_tsvector(
+        'simple',
+        coalesce(title, '') || ' ' || coalesce(artist_credit, '')
+      )
+    );
+CREATE INDEX IF NOT EXISTS aurel_mb_recording_snapshot_isrcs_gin_idx
+    ON aurel_mb_recording_snapshot_rows USING GIN (isrcs);

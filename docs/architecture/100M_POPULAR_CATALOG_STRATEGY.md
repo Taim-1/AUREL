@@ -139,6 +139,41 @@ Count a recording once, regardless of how many providers return it. Count distin
 5. **Expand long-tail metadata separately:** use licensed metadata sources for search coverage without allowing obscure records to flood Home.
 6. **Scale ingestion only after measuring rights and cost:** estimate storage, database reads/writes, egress, provider quotas and refresh workloads before choosing infrastructure.
 
+
+## Cloud-first catalogue: 100M records without filling the phone
+
+The 100M goal is a remote recording index, not 100M audio files on every
+device. AUREL must query the server only for the page the user needs, using
+stable recording MBIDs, server-side indexes and cursor pagination. It must
+never copy the entire catalogue to Android storage.
+
+The remote index contains metadata and identity links. At search time, AUREL
+requests a small page, merges identities with its authorized live providers,
+and displays metadata-only records without a Play action when no exact
+authorized stream exists. The audio is requested from the selected provider
+only after the user presses Play. Short player buffering is normal; it is not
+a permanent offline download.
+
+Browsing, searching, liking and adding tracks to playlists must not save audio
+files. The existing offline-download path remains a separate explicit
+user action, allowed only for a track whose provider permits it. It is never
+used to populate the full catalogue. Metadata and artwork caches must stay
+bounded and must not be used as audio caches.
+
+The remote API and mobile adapter are implemented as foundations in
+tool/catalog_ingestion/catalog_api.py and
+lib/data/catalog/aurel_remote_catalog_service.dart. The app uses that
+adapter only when AUREL_CATALOG_API_BASE_URL is configured. A populated
+PostgreSQL database and a deployed HTTPS API are still required; no live
+100-million catalogue is claimed by this integration.
+
+A metadata index alone does not create the Spotify-sized playable catalogue.
+Full-recording playback still requires provider approval and per-recording
+rights, availability checks, and a resolver that returns a fresh authorized
+stream at playback time. Spotify's developer platform itself restricts
+streaming to Premium users and disallows commercial streaming integrations;
+it is not a source that can simply be copied into AUREL.
+
 ## Current reality and release gate
 
 There is no established free public API in the current AUREL integration set that grants rights to stream 100 million famous commercial recordings in a third-party app without ads, subscriptions, or licensing agreements. A 100-million metadata index and a 100-million legally playable library are different projects. Do not claim the latter unless provider contracts and track-level playback checks actually support it.

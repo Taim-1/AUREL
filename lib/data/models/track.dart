@@ -461,6 +461,33 @@ class Track {
     isPlayable: mediaUrl.isNotEmpty,
   );
 
+  factory Track.fromAurelCatalogIndex(Map<String, dynamic> json) {
+    final mbid = (json['mbid'] ?? '').toString().trim();
+    final rawIsrcs = json['isrcs'];
+    final isrc = rawIsrcs is List && rawIsrcs.isNotEmpty
+        ? rawIsrcs.first.toString().trim()
+        : '';
+    final rawLength = json['length_ms'];
+    final durationMs = rawLength is num
+        ? rawLength.round()
+        : int.tryParse(rawLength?.toString() ?? '') ?? 0;
+    final artistCredit = (json['artist_credit'] ?? '').toString().trim();
+
+    return Track(
+      id: 'aurel-index-$mbid',
+      title: (json['title'] ?? 'Unknown recording').toString(),
+      artist: artistCredit.isEmpty ? 'Unknown artist' : artistCredit,
+      durationMs: durationMs,
+      providerId: 'aurel_catalog_index',
+      providerName: 'AUREL Catalogue Index',
+      sourceUrl: mbid.isEmpty ? '' : 'https://musicbrainz.org/recording/$mbid',
+      recordingId: isrc,
+      recordingMbid: mbid,
+      isPlayable: false,
+      isMetadataOnly: true,
+    );
+  }
+
   factory Track.fromMusicBrainz(Map<String, dynamic> json) {
     final rawCredit = json['artist-credit'];
     final artistCredit = StringBuffer();

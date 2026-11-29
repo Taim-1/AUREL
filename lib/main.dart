@@ -13,6 +13,7 @@ import 'data/services/aurel_controller.dart';
 import 'data/catalog/providers/audius_service.dart';
 import 'data/catalog/providers/apple_music_catalog_service.dart';
 import 'data/services/catalog_token_service.dart';
+import 'data/catalog/aurel_remote_catalog_service.dart';
 import 'data/catalog/music_catalog_service.dart';
 import 'data/catalog/providers/openverse_service.dart';
 import 'data/catalog/providers/soundcloud_service.dart';
@@ -69,6 +70,7 @@ Future<void> main() async {
     musicBrainz: MusicBrainzService(),
     lastFm: LastFmCatalogService(),
     listenBrainz: ListenBrainzCatalogService(),
+    remoteCatalog: AurelRemoteCatalogService(),
   );
   final controller = AurelController(
     repository: repository,
