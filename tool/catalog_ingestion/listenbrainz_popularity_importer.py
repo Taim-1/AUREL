@@ -319,7 +319,7 @@ class PostgresListenBrainzStore:
             raise RuntimeError(
                 "Install tool/catalog_ingestion/requirements.txt to use PostgreSQL."
             ) from error
-        return cls(psycopg.connect(database_url))
+        return cls(psycopg.connect(database_url, autocommit=True))
 
     def ensure_schema(self) -> None:
         schema = Path(__file__).with_name("schema.sql").read_text(
@@ -651,7 +651,14 @@ def main() -> int:
             batch_size=arguments.batch_size,
             window_end_date=anchor_date,
         )
-        print(json.dumps(asdict(stats), ensure_ascii=False, indent=2))
+        from tool.catalog_ingestion.refresh_popularity_rankings import (
+            refresh_popularity_views,
+        )
+
+        refreshed_views = refresh_popularity_views(store.connection)
+        result = asdict(stats)
+        result["ranked_popularity_views_refreshed"] = refreshed_views
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     finally:
         store.close()
     return 0

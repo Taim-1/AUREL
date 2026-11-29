@@ -282,7 +282,7 @@ class PostgresCanonicalRecordingStore:
             raise RuntimeError(
                 "Install tool/catalog_ingestion/requirements.txt to use PostgreSQL."
             ) from error
-        return cls(psycopg.connect(database_url))
+        return cls(psycopg.connect(database_url, autocommit=True))
 
     def ensure_schema(self) -> None:
         schema = Path(__file__).with_name("schema.sql").read_text(

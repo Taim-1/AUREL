@@ -164,8 +164,10 @@ mobile request:
 - rolling 90-day public-community listen events.
 
 Apply the updated schema.sql once to create the materialized views and their
-unique/ranking indexes. After importing a new MusicBrainz or ListenBrainz
-snapshot, refresh the indexed rankings:
+unique/ranking indexes. The MusicBrainz and ListenBrainz CLI importers refresh the ranking views
+automatically after a complete active snapshot has committed. After that,
+schedule a daily refresh so the rolling windows advance even on days without
+a new dump:
 
     python -m tool.catalog_ingestion.refresh_popularity_rankings
 

@@ -521,7 +521,7 @@ class PostgresCatalogStore:
             raise RuntimeError(
                 "Install tool/catalog_ingestion/requirements.txt to use PostgreSQL."
             ) from error
-        return cls(psycopg.connect(database_url))
+        return cls(psycopg.connect(database_url, autocommit=True))
 
     def ensure_schema(self) -> None:
         schema = Path(__file__).with_name("schema.sql").read_text(
@@ -925,7 +925,23 @@ def main() -> int:
                 handle_release,
             ),
         ]
-        print(json.dumps([asdict(item) for item in stats], ensure_ascii=False, indent=2))
+        refreshed_views: list[str] = []
+        if store.get_active_snapshot() == arguments.snapshot_id:
+            from tool.catalog_ingestion.refresh_popularity_rankings import (
+                refresh_popularity_views,
+            )
+
+            refreshed_views = refresh_popularity_views(store.connection)
+        print(
+            json.dumps(
+                {
+                    "imports": [asdict(item) for item in stats],
+                    "ranked_popularity_views_refreshed": refreshed_views,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
     finally:
         store.close()
     return 0

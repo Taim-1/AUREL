@@ -31,6 +31,124 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
     def tearDownClass(cls):
         cls.connection.close()
 
+
+    def test_importers_commit_each_batch_after_initial_read_queries(self):
+        import uuid
+
+        from tool.catalog_ingestion.musicbrainz_jsonl_importer import (
+            Batch,
+            PostgresCatalogStore,
+        )
+        from tool.catalog_ingestion.musicbrainz_canonical_importer import (
+            PostgresCanonicalRecordingStore,
+        )
+        from tool.catalog_ingestion.listenbrainz_popularity_importer import (
+            PostgresListenBrainzStore,
+        )
+
+        suffix = uuid.uuid4().hex
+        musicbrainz_snapshot = "mb-transaction-" + suffix
+        canonical_snapshot = "canonical-transaction-" + suffix
+        listenbrainz_snapshot = "lb-transaction-" + suffix
+
+        # A standalone SELECT before the write used to leave an outer implicit
+        # transaction open. The explicit batch transaction then became only a
+        # savepoint and could be rolled back when the importer closed.
+        mb_store = PostgresCatalogStore.connect(DATABASE_URL)
+        try:
+            self.assertTrue(mb_store.connection.autocommit)
+            mb_store.ensure_schema()
+            mb_store.get_checkpoint(musicbrainz_snapshot, "recording")
+            mb_store.get_active_snapshot()
+            mb_store.save_batch(
+                musicbrainz_snapshot,
+                "recording",
+                last_line_number=1,
+                completed=False,
+                batch=Batch(last_line_number=1),
+            )
+        finally:
+            mb_store.close()
+
+        mb_checkpoint = self.connection.execute(
+            """
+            SELECT last_line_number, completed
+            FROM aurel_catalog_import_checkpoints
+            WHERE snapshot_id = %s AND dump_kind = 'recording'
+            """,
+            (musicbrainz_snapshot,),
+        ).fetchone()
+        self.assertEqual(mb_checkpoint, (1, False))
+
+        canonical_store = PostgresCanonicalRecordingStore.connect(DATABASE_URL)
+        try:
+            self.assertTrue(canonical_store.connection.autocommit)
+            canonical_store.get_checkpoint(canonical_snapshot)
+            canonical_store.get_active_snapshot()
+            canonical_store.save_batch(
+                canonical_snapshot,
+                last_line_number=2,
+                completed=False,
+                rows=[],
+            )
+        finally:
+            canonical_store.close()
+
+        canonical_checkpoint = self.connection.execute(
+            """
+            SELECT last_line_number, completed
+            FROM aurel_mb_canonical_import_checkpoints
+            WHERE snapshot_id = %s
+            """,
+            (canonical_snapshot,),
+        ).fetchone()
+        self.assertEqual(canonical_checkpoint, (2, False))
+
+        listenbrainz_store = PostgresListenBrainzStore.connect(DATABASE_URL)
+        try:
+            self.assertTrue(listenbrainz_store.connection.autocommit)
+            listenbrainz_store.get_checkpoint(listenbrainz_snapshot, "full")
+            listenbrainz_store.get_active_full_state()
+            listenbrainz_store.save_batch(
+                snapshot_id=listenbrainz_snapshot,
+                dump_kind="full",
+                base_snapshot_id=None,
+                window_end_date=date.today(),
+                last_line_number=3,
+                completed=False,
+                counts={},
+                daily_counts={},
+            )
+        finally:
+            listenbrainz_store.close()
+
+        listenbrainz_checkpoint = self.connection.execute(
+            """
+            SELECT last_line_number, completed
+            FROM aurel_listenbrainz_import_checkpoints
+            WHERE snapshot_id = %s AND dump_kind = 'full'
+            """,
+            (listenbrainz_snapshot,),
+        ).fetchone()
+        self.assertEqual(listenbrainz_checkpoint, (3, False))
+
+        self.connection.execute(
+            "DELETE FROM aurel_catalog_import_checkpoints WHERE snapshot_id = %s",
+            (musicbrainz_snapshot,),
+        )
+        self.connection.execute(
+            "DELETE FROM aurel_mb_catalog_snapshots WHERE snapshot_id = %s",
+            (musicbrainz_snapshot,),
+        )
+        self.connection.execute(
+            "DELETE FROM aurel_mb_canonical_import_checkpoints WHERE snapshot_id = %s",
+            (canonical_snapshot,),
+        )
+        self.connection.execute(
+            "DELETE FROM aurel_listenbrainz_import_checkpoints WHERE snapshot_id = %s",
+            (listenbrainz_snapshot,),
+        )
+
     def test_schema_metrics_and_rights_gates_are_consistent(self):
         connection = self.connection
         connection.execute(
