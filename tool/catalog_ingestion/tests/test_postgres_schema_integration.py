@@ -123,29 +123,30 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
             (RECORDING_A, event_day),
         )
 
-        connection.executemany(
-            """
-            INSERT INTO aurel_catalog_provider_policies
-                (provider_id, policy_url, policy_revision, review_status,
-                 public_app_playback_allowed, public_app_download_allowed,
-                 commercial_use_allowed, reviewed_at)
-            VALUES (%s, %s, %s, 'approved', TRUE, TRUE, TRUE, %s)
-            """,
-            [
-                (
-                    "approved-provider",
-                    "https://provider.example/terms",
-                    "terms-v1",
-                    datetime.now(timezone.utc),
-                ),
-                (
-                    "stale-provider",
-                    "https://stale.example/terms",
-                    "terms-v1",
-                    datetime.now(timezone.utc) - timedelta(days=91),
-                ),
-            ],
-        )
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                """
+                INSERT INTO aurel_catalog_provider_policies
+                    (provider_id, policy_url, policy_revision, review_status,
+                     public_app_playback_allowed, public_app_download_allowed,
+                     commercial_use_allowed, reviewed_at)
+                VALUES (%s, %s, %s, 'approved', TRUE, TRUE, TRUE, %s)
+                """,
+                [
+                    (
+                        "approved-provider",
+                        "https://provider.example/terms",
+                        "terms-v1",
+                        datetime.now(timezone.utc),
+                    ),
+                    (
+                        "stale-provider",
+                        "https://stale.example/terms",
+                        "terms-v1",
+                        datetime.now(timezone.utc) - timedelta(days=91),
+                    ),
+                ],
+            )
         now = datetime.now(timezone.utc)
         common = {
             "source_page_url": "https://provider.example/track",
