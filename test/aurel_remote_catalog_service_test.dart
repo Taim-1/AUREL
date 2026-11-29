@@ -88,7 +88,7 @@ void main() {
       'title': 'Video Games',
       'artist_credit': 'Lana Del Rey',
       'length_ms': 281000,
-      'isrcs': ['GBUM71111621'],
+      'isrcs': ['GBUM71111621', 'GBUM71111622'],
       'first_release_date': '2011-10-07',
     });
 
@@ -96,6 +96,7 @@ void main() {
     expect(track.artist, 'Lana Del Rey');
     expect(track.recordingMbid, '12345678-1234-4234-8234-123456789abc');
     expect(track.recordingId, 'GBUM71111621');
+    expect(track.recordingIsrcs, ['GBUM71111621', 'GBUM71111622']);
     expect(track.canPlay, isFalse);
     expect(track.isMetadataOnly, isTrue);
     expect(track.streamUrl, isEmpty);

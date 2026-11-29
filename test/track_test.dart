@@ -366,10 +366,52 @@ void main() {
         expect(track.title, 'A Song');
         expect(track.artist, 'Aurel Artist');
         expect(track.recordingId, 'USABC2600001');
+        expect(track.recordingIsrcs, ['USABC2600001']);
         expect(track.durationMs, 213000);
         expect(track.canPlay, isFalse);
         expect(track.isMetadataOnly, isTrue);
       });
+
+
+
+      test('preserves every ISRC returned by MusicBrainz', () {
+        final track = Track.fromMusicBrainz({
+          'id': '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
+          'title': 'A Song',
+          'isrcs': ['USABC2600001', 'USABC2600002', 'USABC2600003'],
+          'artist-credit': [
+            {'name': 'Aurel Artist', 'joinphrase': ''},
+          ],
+        });
+
+        expect(track.recordingId, 'USABC2600001');
+        expect(
+          track.recordingIsrcs,
+          ['USABC2600001', 'USABC2600002', 'USABC2600003'],
+        );
+      });
+
+      test('round-trips the full ISRC set and migrates legacy single ISRCs', () {
+        const original = Track(
+          id: 'aurel-track',
+          title: 'A Song',
+          artist: 'Aurel Artist',
+          recordingId: 'USABC2600001',
+          recordingIsrcs: ['USABC2600001', 'USABC2600002'],
+        );
+
+        final restored = Track.fromJson(original.toJson());
+        final legacy = Track.fromJson({
+          'id': 'legacy-track',
+          'title': 'Old Song',
+          'artist': 'Aurel Artist',
+          'recordingId': 'USABC2600003',
+        });
+
+        expect(restored.recordingIsrcs, original.recordingIsrcs);
+        expect(legacy.recordingIsrcs, ['USABC2600003']);
+      });
+
 
       test('marks openly licensed audio as playable and downloadable', () {
         final track = Track.fromWikimediaCommons(

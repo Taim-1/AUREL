@@ -39,10 +39,11 @@ class CatalogIdentity {
     final id = track.id.trim();
     if (id.isNotEmpty) return '${track.providerId}:$id';
 
+    final isrcs = _normalizedIsrcs(track).toList()..sort();
     return [
       track.providerId,
       track.recordingMbid.trim().toLowerCase(),
-      _normalizeIsrc(track.recordingId),
+      ...isrcs,
       normalizeText(track.title),
       normalizeText(track.artist),
       normalizeText(track.album),
@@ -59,20 +60,21 @@ class CatalogIdentity {
       return false;
     }
 
-    final aIsrc = _normalizeIsrc(a.recordingId);
-    final bIsrc = _normalizeIsrc(b.recordingId);
-    final bothHaveIsrc = aIsrc.isNotEmpty && bIsrc.isNotEmpty;
+    final aIsrcs = _normalizedIsrcs(a);
+    final bIsrcs = _normalizedIsrcs(b);
+    final bothHaveIsrcs = aIsrcs.isNotEmpty && bIsrcs.isNotEmpty;
+    final sharesIsrc = aIsrcs.any(bIsrcs.contains);
 
-    if (bothHaveIsrc && aIsrc != bIsrc) return true;
+    if (bothHaveIsrcs && !sharesIsrc) return true;
 
     final aMbid = a.recordingMbid.trim().toLowerCase();
     final bMbid = b.recordingMbid.trim().toLowerCase();
     final bothHaveMbid = aMbid.isNotEmpty && bMbid.isNotEmpty;
 
-    // An exact ISRC is allowed to reconcile different catalogue MBIDs, but
-    // two conflicting MBIDs without that shared ISRC must remain separate.
+    // Any exact ISRC shared by both records may reconcile duplicate
+    // catalogue MBIDs. Disjoint verified ISRC sets remain a hard boundary.
     if (bothHaveMbid && aMbid != bMbid) {
-      return !bothHaveIsrc || aIsrc != bIsrc;
+      return !sharesIsrc;
     }
 
     return false;
@@ -98,10 +100,10 @@ class CatalogIdentity {
       return true;
     }
 
-    final aIsrc = _normalizeIsrc(a.recordingId);
-    final bIsrc = _normalizeIsrc(b.recordingId);
-    if (aIsrc.isNotEmpty && bIsrc.isNotEmpty) {
-      return aIsrc == bIsrc;
+    final aIsrcs = _normalizedIsrcs(a);
+    final bIsrcs = _normalizedIsrcs(b);
+    if (aIsrcs.isNotEmpty && bIsrcs.isNotEmpty) {
+      return aIsrcs.any(bIsrcs.contains);
     }
 
     final aTitle = normalizeText(a.title);
@@ -154,6 +156,11 @@ class CatalogIdentity {
       .replaceAll(RegExp(r'[^\p{L}\p{N}]+', unicode: true), ' ')
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
+
+  static Set<String> _normalizedIsrcs(Track track) => [
+    track.recordingId,
+    ...track.recordingIsrcs,
+  ].map(_normalizeIsrc).where((value) => value.isNotEmpty).toSet();
 
   static String _normalizeIsrc(String value) =>
       value.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');

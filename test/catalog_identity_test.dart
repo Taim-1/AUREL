@@ -7,6 +7,7 @@ Track recording({
   String title = 'Blue Hour',
   String artist = 'Aurel Artist',
   String isrc = '',
+  List<String> isrcs = const [],
   String mbid = '',
   String provider = 'jamendo',
   int duration = 200000,
@@ -16,6 +17,7 @@ Track recording({
       title: title,
       artist: artist,
       recordingId: isrc,
+      recordingIsrcs: isrcs,
       recordingMbid: mbid,
       providerId: provider,
       durationMs: duration,
@@ -82,6 +84,61 @@ void main() {
         isTrue,
       );
     });
+
+
+
+    test('matches any shared ISRC from a multi-ISRC recording', () {
+      expect(
+        CatalogIdentity.matches(
+          recording(
+            title: 'Blue Hour',
+            isrcs: ['USABC2600001', 'USABC2600002'],
+          ),
+          recording(
+            id: 'other-provider',
+            title: 'Alternate title metadata',
+            artist: 'Different formatting',
+            isrc: 'US-ABC-26-00002',
+          ),
+        ),
+        isTrue,
+      );
+    });
+
+    test('does not merge disjoint multi-ISRC sets', () {
+      expect(
+        CatalogIdentity.matches(
+          recording(
+            isrcs: ['USABC2600001', 'USABC2600002'],
+          ),
+          recording(
+            id: 'different-recording',
+            isrcs: ['USABC2600003', 'USABC2600004'],
+          ),
+        ),
+        isFalse,
+      );
+    });
+
+    test('groups a provider result matching a secondary ISRC exactly once', () {
+      final metadata = recording(
+        id: 'musicbrainz-recording',
+        provider: 'musicbrainz',
+        mbid: '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
+        isrcs: ['USABC2600001', 'USABC2600002'],
+      );
+      final provider = recording(
+        id: 'audius-track',
+        provider: 'audius',
+        isrc: 'USABC2600002',
+      );
+
+      final groups = CatalogIdentity.group([metadata, provider]);
+
+      expect(groups, hasLength(1));
+      expect(groups.single, [metadata, provider]);
+    });
+
 
     test('matches fallback title, artist and close duration', () {
       expect(

@@ -22,6 +22,7 @@ class Track {
     this.providerName = 'Jamendo',
     this.sourceUrl = '',
     this.recordingId = '',
+    this.recordingIsrcs = const [],
     this.recordingMbid = '',
     this.licenseName = '',
     this.attribution = '',
@@ -68,6 +69,10 @@ class Track {
 
   /// ISRC when the provider exposes one. Used for exact cross-source matches.
   final String recordingId;
+
+  /// All ISRC identifiers supplied for this recording by trusted metadata.
+  /// [recordingId] remains the primary value for older integrations.
+  final List<String> recordingIsrcs;
 
   /// MusicBrainz recording UUID, distinct from an ISRC.
   final String recordingMbid;
@@ -464,9 +469,13 @@ class Track {
   factory Track.fromAurelCatalogIndex(Map<String, dynamic> json) {
     final mbid = (json['mbid'] ?? '').toString().trim();
     final rawIsrcs = json['isrcs'];
-    final isrc = rawIsrcs is List && rawIsrcs.isNotEmpty
-        ? rawIsrcs.first.toString().trim()
-        : '';
+    final recordingIsrcs = rawIsrcs is List
+        ? rawIsrcs
+              .map((value) => value.toString().trim())
+              .where((value) => value.isNotEmpty)
+              .toList(growable: false)
+        : const <String>[];
+    final isrc = recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
     final rawLength = json['length_ms'];
     final durationMs = rawLength is num
         ? rawLength.round()
@@ -482,6 +491,7 @@ class Track {
       providerName: 'AUREL Catalogue Index',
       sourceUrl: mbid.isEmpty ? '' : 'https://musicbrainz.org/recording/$mbid',
       recordingId: isrc,
+      recordingIsrcs: recordingIsrcs,
       recordingMbid: mbid,
       isPlayable: false,
       isMetadataOnly: true,
@@ -511,10 +521,14 @@ class Track {
       }
     }
     final artistName = artistCredit.toString().trim();
-    final isrcs = json['isrcs'];
-    final recordingId = isrcs is List && isrcs.isNotEmpty
-        ? isrcs.first.toString()
-        : '';
+    final rawIsrcs = json['isrcs'];
+    final recordingIsrcs = rawIsrcs is List
+        ? rawIsrcs
+              .map((value) => value.toString().trim())
+              .where((value) => value.isNotEmpty)
+              .toList(growable: false)
+        : const <String>[];
+    final recordingId = recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
     final length = (json['length'] as num?)?.round() ?? 0;
     final id = (json['id'] ?? '').toString();
 
@@ -527,6 +541,7 @@ class Track {
       providerName: 'Recording metadata',
       sourceUrl: id.isEmpty ? '' : 'https://musicbrainz.org/recording/$id',
       recordingId: recordingId,
+      recordingIsrcs: recordingIsrcs,
       recordingMbid: _isValidMusicBrainzId(id) ? id : '',
       isPlayable: false,
       isMetadataOnly: true,
@@ -634,6 +649,16 @@ class Track {
   factory Track.fromJson(Map<String, dynamic> json) {
     final providerId = (json['providerId'] ?? 'jamendo').toString();
     final id = (json['id'] ?? '').toString();
+    final recordingId = (json['recordingId'] ?? '').toString();
+    final rawRecordingIsrcs = json['recordingIsrcs'];
+    final recordingIsrcs = rawRecordingIsrcs is List
+        ? rawRecordingIsrcs
+              .map((value) => value.toString().trim())
+              .where((value) => value.isNotEmpty)
+              .toList(growable: false)
+        : recordingId.trim().isEmpty
+        ? const <String>[]
+        : <String>[recordingId.trim()];
 
     if (json['isDeviceTrack'] == true ||
         providerId == 'device' ||
@@ -665,7 +690,8 @@ class Track {
       providerId: providerId,
       providerName: (json['providerName'] ?? 'Jamendo').toString(),
       sourceUrl: (json['sourceUrl'] ?? '').toString(),
-      recordingId: (json['recordingId'] ?? '').toString(),
+      recordingId: recordingId,
+      recordingIsrcs: recordingIsrcs,
       recordingMbid: (json['recordingMbid'] ?? '').toString(),
       licenseName: (json['licenseName'] ?? '').toString(),
       attribution: (json['attribution'] ?? '').toString(),
@@ -736,6 +762,7 @@ class Track {
     'providerName': providerName,
     'sourceUrl': sourceUrl,
     'recordingId': recordingId,
+    'recordingIsrcs': recordingIsrcs,
     'recordingMbid': recordingMbid,
     'licenseName': licenseName,
     'attribution': attribution,
@@ -765,6 +792,7 @@ class Track {
     String? popularityChart,
     String? popularityScope,
     String? recordingId,
+    List<String>? recordingIsrcs,
     String? recordingMbid,
     List<String>? matchedSources,
     List<Track>? alternatives,
@@ -792,6 +820,7 @@ class Track {
     providerName: providerName,
     sourceUrl: sourceUrl,
     recordingId: recordingId ?? this.recordingId,
+    recordingIsrcs: recordingIsrcs ?? this.recordingIsrcs,
     recordingMbid: recordingMbid ?? this.recordingMbid,
     licenseName: licenseName,
     attribution: attribution,
