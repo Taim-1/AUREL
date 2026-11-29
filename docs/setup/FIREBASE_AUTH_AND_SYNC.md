@@ -1,147 +1,103 @@
-# AUREL account, Google sign-in and library restore
+# AUREL account and personal-library sync — Firebase Spark only
 
-## What is implemented
+**Billing rule:** keep the AUREL Firebase project on the no-cost Spark plan. Do not add a billing account, switch to Blaze, deploy Cloud Functions, or enable any paid Google Cloud service.
 
-- Firebase Authentication email/password registration and sign-in.
-- Google sign-in through the official Google Sign-In Flutter plugin.
-- Linking Google and email/password credentials to the same Firebase account.
-- User-selected AUREL username.
-- Cloud sync for favourites, playlists, recently played tracks and previous-download metadata.
-- Merge of the current device library with cloud data after sign-in.
-- A private Firestore path scoped to the authenticated Firebase UID.
+## Supported responsibilities
 
-Downloaded audio files are not uploaded to Firestore. Android removes app-specific files when an app is uninstalled. After reinstall, AUREL restores saved track metadata and history; audio can be downloaded again only when the original provider still permits that download.
+Firebase is used only for:
+- Email/password and Google account authentication.
+- A user-selected AUREL username.
+- Compact personal data: favourites, playlists and a bounded recent-listening history.
+- Restoring personal-library metadata after reinstall or signing in on another device.
+
+Firebase is not used for:
+- The global music catalogue or 100-million recording index.
+- Audio files, audio streaming, artwork hosting or permanent audio cache.
+- Provider token brokering through Cloud Functions.
+- Background jobs, large-scale ingestion or analytics pipelines.
 
 ## Firebase project setup
 
-1. Create a Firebase project for AUREL.
-2. Add an Android app with package name `com.aurel.aurel`.
-3. Enable **Email/Password** and **Google** in Firebase Authentication → Sign-in method.
-4. Create a Cloud Firestore database.
-5. Apply the repository's `firestore.rules` rules.
-6. Add the SHA-1 signing certificate fingerprint for the Android build to the Firebase Android app settings. Google sign-in will not work until the fingerprint and OAuth client are configured.
-7. Create or verify the OAuth **Web application** client ID in Google Cloud / Firebase. This value is used as the Google server client ID.
+1. Use the existing AUREL Firebase project.
+2. Confirm its Android app package is com.aurel.aurel.
+3. In Authentication, enable Email/Password and Google.
+4. Create the Cloud Firestore database using the Standard edition.
+5. Keep the project on the Spark plan. Do not link a Google Cloud billing account.
+6. Apply the repository's firestore.rules rules.
+7. Add the SHA-1 and SHA-256 fingerprints for the actual Android signing certificate under Project settings → Your apps → AUREL Android. A debug fingerprint and a release fingerprint are different.
+8. Configure the Google OAuth Web application client ID required by the Google Sign-In Flutter SDK.
+
+The Spark plan provides no-cost authentication options and a limited Firestore quota. Current Firestore Spark limits are 1 GiB stored data, 50,000 document reads/day, 20,000 writes/day, 20,000 deletes/day and 10 GiB monthly outbound transfer. These are usage ceilings, not unlimited capacity.
+
+When Firestore reaches its Spark quota, cloud reads/writes can be unavailable until the quota resets. AUREL must preserve local user data, queue or pause sync safely, surface a clear sync status and never prompt the user to enable paid billing.
+
+## Firebase CLI deployment
+
+The repository's firebase.json intentionally includes Firestore rules only. Deploy only those rules:
+
+    firebase deploy --only firestore:rules
+
+Do not run a general deployment command that might publish optional backend services. The Firebase Functions token broker in the repository is legacy/optional source code and is not part of the Spark deployment. Cloud Functions deployment requires Blaze billing; do not deploy it.
 
 ## GitHub Actions configuration
 
-Add these repository Actions secrets under Settings → Secrets and variables → Actions:
+The Android verification workflow can read the following non-secret Firebase client configuration values from repository Actions secrets when needed:
 
-- `AUREL_FIREBASE_API_KEY`
-- `AUREL_FIREBASE_APP_ID`
-- `AUREL_FIREBASE_PROJECT_ID`
-- `AUREL_FIREBASE_MESSAGING_SENDER_ID`
-- `AUREL_GOOGLE_SERVER_CLIENT_ID`
+- AUREL_FIREBASE_API_KEY
+- AUREL_FIREBASE_APP_ID
+- AUREL_FIREBASE_PROJECT_ID
+- AUREL_FIREBASE_MESSAGING_SENDER_ID
+- AUREL_GOOGLE_SERVER_CLIENT_ID
 
-These are Firebase client configuration values and the OAuth client ID. Do not put a Firebase service-account JSON, private service-account key, or OAuth client secret in the mobile app or in Dart defines.
+These values must not include a service-account private key, provider client secret, or private signing key. Never paste secret values into GitHub issues, code, screenshots or chat.
 
-The Android workflow passes these values to Flutter with `--dart-define`. Without the required Firebase values, AUREL continues to work locally and the Account screen explains that cloud sign-in is not configured. Email and Google buttons are not represented as working when the project configuration is absent.
+## Firestore data model
 
-## Music provider credentials and deployment
+Private data remains scoped under the signed-in user's UID:
 
-AUREL can search and play public audio only where the provider's API and rights allow it. Spotify and Apple Music catalog results are metadata-only in this custom player; their APIs do not provide a reusable full-track audio URL for AUREL's player. SoundCloud, Audius, Jamendo, Openverse and Internet Archive can provide in-app audio for eligible tracks, subject to provider access, territory and licensing.
+    users/{uid}
+      username
+      lastLibrarySyncAt
 
-### Optional Audius API key
+    users/{uid}/library/favorites/items/{trackKey}
+      track
+      sortOrder
 
-Add `AUDIUS_API_KEY` under GitHub Actions secrets to increase API access limits. The app can attempt read-only API requests without it where Audius permits anonymous access. The key is passed as a build-time public API credential; never use an Audius API secret in the mobile app.
+    users/{uid}/library/recentlyPlayed/items/{trackKey}
+      track
+      sortOrder
+      playedAt
 
-### Server-side Spotify, SoundCloud and Apple catalog credentials
+    users/{uid}/library/playlists/items/{playlistKey}
+      id
+      name
+      trackCount
+      sortOrder
+      schemaVersion
+      updatedAt
 
-These credentials belong in Firebase Functions Secret Manager, not GitHub Actions and not the APK:
+    users/{uid}/library/playlists/items/{playlistKey}/tracks/{trackKey}
+      track
+      sortOrder
 
-- `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`
-- `SOUNDCLOUD_CLIENT_ID` and `SOUNDCLOUD_CLIENT_SECRET`
-- `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY`
+Do not store audio bytes, permanent stream URLs, provider access tokens or a full catalogue record in user documents. Playlist tracks belong in a subcollection rather than a growing array in one Firestore document.
 
-Register only apps for which you have the required developer access and approvals. Then set the secrets with the Firebase CLI, for example:
+The rules allow a signed-in user to access only documents under their own UID. Review firestore.rules before any production release. App Check and abuse controls should be evaluated without enabling paid products.
 
-```bash
-firebase functions:secrets:set SPOTIFY_CLIENT_ID
-firebase functions:secrets:set SPOTIFY_CLIENT_SECRET
-firebase functions:secrets:set SOUNDCLOUD_CLIENT_ID
-firebase functions:secrets:set SOUNDCLOUD_CLIENT_SECRET
-firebase functions:secrets:set APPLE_TEAM_ID
-firebase functions:secrets:set APPLE_KEY_ID
-firebase functions:secrets:set APPLE_PRIVATE_KEY
-firebase deploy --only functions:catalogTokens
-```
+## Account recovery and offline behavior
 
-The SoundCloud developer API currently requires approved app credentials; Apple Music requires a developer token generated from an Apple developer key. AUREL must not claim these catalogues are live until credentials are configured and the deployed token endpoint returns a valid token.
+A user signs in with the same Firebase account after reinstall. AUREL restores the username, favourites, playlists and recent-listening metadata within available Spark quotas. Audio bytes are not uploaded to Firestore and are not restored from the cloud.
 
-### Optional Openverse API authentication
+The app must continue to allow local playback controls and local personal-library access when Firebase is unavailable. Cloud sync failure must not clear or overwrite newer local changes. Conflict handling and retry behavior must be covered by tests before claiming reliable multi-device sync.
 
-Openverse allows anonymous search, so AUREL continues to work without these credentials. Register and verify an application to obtain its client ID and secret. Keep both values in Firebase Functions Secret Manager; never place the client secret in the APK.
+## Optional music-provider credentials
 
-```bash
-firebase functions:secrets:set OPENVERSE_CLIENT_ID
-firebase functions:secrets:set OPENVERSE_CLIENT_SECRET
-firebase deploy --only functions:catalogTokens
-```
+The permanent-free baseline uses public, policy-compliant provider endpoints where permitted:
+- Audius may use its public read API; an optional public API key can be configured as permitted by Audius.
+- Jamendo requires the registered application client ID; keep it as a public app identifier and review account usage terms.
+- Openverse supports anonymous search; a client secret is not required for basic use.
+- Internet Archive and Wikimedia Commons use their public metadata APIs, with per-record rights and attribution checks.
 
-The Android app requests a short-lived token through the authenticated AUREL token broker. If the credentials or account are not available, it falls back to anonymous public search. Registered users receive a slightly higher default rate limit; larger limits require a separate request and are not guaranteed.
-### Jamendo production ID
+SoundCloud, Spotify and Apple Music token-backed adapters remain disabled by default. Their optional token-broker path must not use Firebase Cloud Functions on Spark. Do not turn those adapters on until a separately reviewed, no-billing and terms-compliant implementation exists.
 
-Replace the documented read-only development ID with your own registered Jamendo application ID by setting the `JAMENDO_CLIENT_ID` GitHub Actions secret.
-
-## Firestore layout
-
-```text
-users/{uid}
-  username
-  lastLibrarySyncAt
-
-users/{uid}/library/favorites/items/{encodedTrackId}
-  track
-  sortOrder
-
-users/{uid}/library/recentlyPlayed/items/{encodedTrackKey}
-  track
-  sortOrder
-  playedAt
-
-users/{uid}/library/downloads/items/{encodedTrackKey}
-  track
-  sortOrder
-
-users/{uid}/library/playlists/items/{encodedPlaylistId}
-  id
-  name
-  trackCount
-  sortOrder
-  schemaVersion: 2
-  updatedAt
-
-users/{uid}/library/playlists/items/{encodedPlaylistId}/tracks/{encodedTrackKey}
-  track
-  sortOrder
-```
-
-Recently played tracks and playlist entries are stored as individual child documents rather than growing arrays embedded in a single Firestore document. This avoids Firestore's per-document size ceiling as a listening history or playlist grows. Playlist schema version 2 stores each track in a child document. Older embedded playlist records remain readable; the next successful full sync migrates them to the subcollection format. Track document keys are provider-aware, so metadata-only catalogue results without a numeric provider ID are not silently discarded.
-
-The rules allow a signed-in user to read and write only documents underneath their own UID, including playlist track subcollections. Review the rules before production release and add App Check / abuse controls as appropriate.
-
-## Reinstall and account recovery behavior
-
-After reinstall, the user signs in with the same Google or email account. AUREL downloads the cloud metadata for that UID and merges it with that account's local namespace. Favourites, playlists, history and the AUREL username are stored separately for each UID, so switching accounts on one phone does not mix private libraries. Pre-account guest collections are migrated to the first account that claims them.
-
-This restores the listening-history list, favourites, playlists and the list of tracks previously downloaded through AUREL. It does not restore the raw audio bytes for AUREL-managed offline downloads. The Downloads screen offers to recheck the original recording and download a fresh copy when a provider and its licence still permit it. AUREL can offer a fresh in-app download only when the original provider still permits it; the app does not import or browse unrelated phone files.
-
-## Account sign-in, verification and security
-
-The Account & Sync screen supports the following Firebase Authentication flows:
-
-- Create an AUREL account with email/password and an AUREL username.
-- Sign in with email/password or the native Google Sign-In flow.
-- Link Google and email/password to the same Firebase UID; existing collections stay under that UID.
-- Send a password-reset email when a user cannot sign in.
-- Send or resend email verification and refresh the Firebase user after the verification link is opened.
-- Change the password after re-authenticating with the current password.
-- Change the account email only after re-authentication; Firebase sends a verification link before the new email replaces the current one.
-- Disconnect Google or email/password only when another sign-in method remains linked.
-
-New email/password accounts require a minimum of eight characters in the AUREL form and a matching confirmation. Firebase Authentication still applies its own configured password policy and rate limits.
-
-Google is not enabled merely because the Flutter dependency is present. The Firebase project must enable Google as a sign-in provider, the Android app must contain the correct SHA-1 and SHA-256 signing fingerprints, and the matching OAuth Web client ID must be supplied as AUREL_GOOGLE_SERVER_CLIENT_ID. Email/password must separately be enabled in Firebase Authentication.
-
-After a user signs in, AUREL scopes local favourites, playlists and listening history to that Firebase UID, restores that UID's cloud metadata, and then syncs the merged library. AUREL never stores a Google or Firebase service-account private key in Dart, Git, or the APK. The build-time Firebase client settings and public OAuth client ID are supplied through the five GitHub Actions secrets listed above; keep their values inside GitHub/Firebase configuration and do not paste them into source files or chat.
-
-If Firebase credentials are missing, the local player remains usable and Account & Sync explains which configuration step is missing. The app must not display a successful Google/email connection until Firebase Authentication actually returns a signed-in user and the provider appears in User.providerData.
+Last.fm remains disabled until written approval and all attribution, link and caching obligations are satisfied. MusicBrainz and ListenBrainz are metadata/popularity sources, not playable audio sources.
