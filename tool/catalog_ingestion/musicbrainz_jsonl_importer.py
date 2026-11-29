@@ -7,7 +7,7 @@ import re
 import subprocess
 import tarfile
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Any, Protocol
 
@@ -752,7 +752,7 @@ def main() -> int:
                 handle_release,
             ),
         ]
-        print(json.dumps([item.__dict__ for item in stats], ensure_ascii=False, indent=2))
+        print(json.dumps([asdict(item) for item in stats], ensure_ascii=False, indent=2))
     finally:
         store.close()
     return 0

@@ -92,6 +92,14 @@ jobs:
             echo "::warning title=Jamendo is not configured::Add JAMENDO_CLIENT_ID to repository Actions secrets."
           fi
 
+      - name: Set up Python for catalogue ingestion tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test MusicBrainz JSONL importer
+        run: python -m unittest discover -s tool/catalog_ingestion/tests -v
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
