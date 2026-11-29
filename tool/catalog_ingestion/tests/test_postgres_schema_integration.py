@@ -355,7 +355,7 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
                 WHERE schemaname = current_schema()
                   AND tablename = ANY(%s)
                 """,
-                [*VIEW_NAMES],
+                ([*VIEW_NAMES],),
             ).fetchall()
         }
         expected_unique_indexes = {name + "_uidx" for name in VIEW_NAMES}
