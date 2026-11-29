@@ -25,6 +25,56 @@ Track recording({
     );
 
 void main() {
+  group('CatalogIdentity ISRC aggregation', () {
+    test('merges valid ISRCs across providers in stable order', () {
+      final first = recording(
+        id: 'audius-1',
+        provider: 'audius',
+        isrc: 'us-abc-26-00001',
+        isrcs: ['USABC2600002', 'MALFORMED'],
+      );
+      final second = recording(
+        id: 'jamendo-1',
+        provider: 'jamendo',
+        isrc: 'USABC2600002',
+        isrcs: ['USABC2600003', 'USABC2600001'],
+      );
+
+      expect(
+        CatalogIdentity.mergeIsrcs(
+          [first, second],
+          primaryIsrc: 'GB-XYZ-25-00009',
+        ),
+        [
+          'GBXYZ2500009',
+          'USABC2600001',
+          'USABC2600002',
+          'USABC2600003',
+        ],
+      );
+    });
+
+    test('returns an immutable empty list when no valid ISRC exists', () {
+      final result = CatalogIdentity.mergeIsrcs([
+        recording(isrc: 'invalid'),
+        recording(id: 'other', isrcs: ['NOT-AN-ISRC']),
+      ]);
+
+      expect(result, isEmpty);
+      expect(() => result.add('USABC2600001'), throwsUnsupportedError);
+    });
+
+    test('deduplicates identifiers after punctuation and case normalization', () {
+      final result = CatalogIdentity.mergeIsrcs([
+        recording(isrc: 'US-ABC-26-00001'),
+        recording(id: 'another', isrc: 'usabc2600001'),
+      ]);
+
+      expect(result, ['USABC2600001']);
+    });
+  });
+
+
   group('CatalogIdentity keys', () {
     test('canonical key is shared across providers for a verified MBID', () {
       final first = recording(

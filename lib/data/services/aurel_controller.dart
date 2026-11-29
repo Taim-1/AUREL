@@ -591,18 +591,28 @@ class AurelController extends ChangeNotifier {
                 orElse: () => selected,
               )
               .durationMs;
-          final recordingId = ranked
-              .firstWhere(
-                (track) => track.recordingId.trim().isNotEmpty,
-                orElse: () => selected,
-              )
-              .recordingId;
+          final recordingIsrcs = CatalogIdentity.mergeIsrcs(
+            ranked,
+            primaryIsrc: selected.recordingId,
+          );
+          final recordingId =
+              recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
           final recordingMbid = ranked
               .firstWhere(
                 (track) => track.recordingMbid.trim().isNotEmpty,
                 orElse: () => selected,
               )
               .recordingMbid;
+          var strongestEvidence = selected;
+          for (final candidate in ranked.skip(1)) {
+            if (CatalogRanking.comparePopularityEvidence(
+                  candidate,
+                  strongestEvidence,
+                ) <
+                0) {
+              strongestEvidence = candidate;
+            }
+          }
           return selected.copyWith(
             artworkUrl: selected.artworkUrl.trim().isEmpty
                 ? artwork
@@ -611,12 +621,17 @@ class AurelController extends ChangeNotifier {
             durationMs: selected.durationMs > 0
                 ? selected.durationMs
                 : duration,
-            recordingId: selected.recordingId.trim().isEmpty
-                ? recordingId
-                : selected.recordingId,
+            recordingId: recordingId,
+            recordingIsrcs: recordingIsrcs,
             recordingMbid: selected.recordingMbid.trim().isEmpty
                 ? recordingMbid
                 : selected.recordingMbid,
+            popularityScore: strongestEvidence.popularityScore,
+            popularityTier: strongestEvidence.popularityTier,
+            popularityRank: strongestEvidence.popularityRank,
+            popularitySource: strongestEvidence.popularitySource,
+            popularityChart: strongestEvidence.popularityChart,
+            popularityScope: strongestEvidence.popularityScope,
             matchedSources: sources,
             alternatives: ranked.skip(1).toList(growable: false),
           );

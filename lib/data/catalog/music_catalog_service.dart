@@ -579,12 +579,12 @@ class MusicCatalogService {
       final duration = best
           .firstWhere((track) => track.durationMs > 0, orElse: () => selected)
           .durationMs;
-      final recordingId = best
-          .firstWhere(
-            (track) => track.recordingId.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .recordingId;
+      final recordingIsrcs = CatalogIdentity.mergeIsrcs(
+        best,
+        primaryIsrc: selected.recordingId,
+      );
+      final recordingId =
+          recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
       final recordingMbid = best
           .firstWhere(
             (track) => track.recordingMbid.trim().isNotEmpty,
@@ -609,9 +609,8 @@ class MusicCatalogService {
               : selected.artworkUrl,
           album: selected.album.trim().isEmpty ? album : selected.album,
           durationMs: selected.durationMs > 0 ? selected.durationMs : duration,
-          recordingId: selected.recordingId.trim().isEmpty
-              ? recordingId
-              : selected.recordingId,
+          recordingId: recordingId,
+          recordingIsrcs: recordingIsrcs,
           recordingMbid: selected.recordingMbid.trim().isEmpty
               ? recordingMbid
               : selected.recordingMbid,

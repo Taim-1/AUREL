@@ -259,6 +259,36 @@ class CatalogIdentity {
     ...track.recordingIsrcs,
   ].map(_normalizeIsrc).where((value) => value.isNotEmpty).toSet();
 
+  /// Returns the union of valid ISRCs found across provider copies.
+  ///
+  /// [primaryIsrc] is preserved as the first item when valid; all remaining
+  /// identifiers retain their source order and duplicates are removed.
+  /// Malformed identifiers are never propagated into canonical track data.
+  static List<String> mergeIsrcs(
+    Iterable<Track> tracks, {
+    String primaryIsrc = '',
+  }) {
+    final merged = <String>[];
+    final seen = <String>{};
+
+    void add(String value) {
+      final normalized = _normalizeIsrc(value);
+      if (normalized.isNotEmpty && seen.add(normalized)) {
+        merged.add(normalized);
+      }
+    }
+
+    add(primaryIsrc);
+    for (final track in tracks) {
+      add(track.recordingId);
+      for (final isrc in track.recordingIsrcs) {
+        add(isrc);
+      }
+    }
+
+    return List<String>.unmodifiable(merged);
+  }
+
   static Set<String> _versionQualifiers(Track track) {
     final text = '${track.title}\n${track.album}';
     return {

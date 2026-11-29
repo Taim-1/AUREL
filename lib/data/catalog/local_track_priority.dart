@@ -74,10 +74,12 @@ class LocalTrackPriority {
               orElse: () => local,
             )
             .durationMs;
-    final recordingId = _firstNonEmpty([
-      local.recordingId,
-      ...recordingMetadata.map((item) => item.recordingId),
-    ]);
+    final recordingIsrcs = CatalogIdentity.mergeIsrcs(
+      [local, ...recordingMetadata],
+      primaryIsrc: local.recordingId,
+    );
+    final recordingId =
+        recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
     final recordingMbid = _firstNonEmpty([
       local.recordingMbid,
       ...recordingMetadata.map((item) => item.recordingMbid),
@@ -103,6 +105,7 @@ class LocalTrackPriority {
       artworkUrl: artwork,
       durationMs: duration,
       recordingId: recordingId,
+      recordingIsrcs: recordingIsrcs,
       recordingMbid: recordingMbid,
       matchedSources: matchedSources,
       alternatives: alternatives,
