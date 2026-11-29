@@ -470,7 +470,8 @@ class Track {
     Map<String, dynamic> json, {
     int popularityRank = 0,
   }) {
-    final mbid = (json['mbid'] ?? '').toString().trim();
+    final rawMbid = (json['mbid'] ?? '').toString().trim();
+    final mbid = _isValidMusicBrainzId(rawMbid) ? rawMbid.toLowerCase() : '';
     final rawIsrcs = json['isrcs'];
     final recordingIsrcs = rawIsrcs is List
         ? rawIsrcs
@@ -853,18 +854,15 @@ class Track {
   );
 }
 
-bool _isValidMusicBrainzId(String value) {
-  final parts = value.split('-');
-  const expectedLengths = [8, 4, 4, 4, 12];
-  if (parts.length != expectedLengths.length) return false;
-  for (var index = 0; index < parts.length; index++) {
-    if (parts[index].length != expectedLengths[index] ||
-        int.tryParse(parts[index], radix: 16) == null) {
-      return false;
-    }
-  }
-  return true;
+bool _isValidMusicBrainzId(String value) => RegExp(
+  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
+
+bool _isSecureHttpsUrl(String value) {
+  final uri = Uri.tryParse(value.trim());
+  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
 }
+,
+).hasMatch(value.trim());
 
 bool _isSecureHttpsUrl(String value) {
   final uri = Uri.tryParse(value.trim());

@@ -14,7 +14,7 @@ class CatalogIdentity {
   /// Canonical recording key. Verified cross-provider IDs are shared; when
   /// neither exists the source identity remains part of the fallback key.
   static String keyOf(Track track) {
-    final mbid = track.recordingMbid.trim().toLowerCase();
+    final mbid = _normalizeMbid(track.recordingMbid);
     if (mbid.isNotEmpty) return 'mbid:$mbid';
 
     final isrc = _normalizeIsrc(track.recordingId);
@@ -42,7 +42,7 @@ class CatalogIdentity {
     final isrcs = _normalizedIsrcs(track).toList()..sort();
     return [
       track.providerId,
-      track.recordingMbid.trim().toLowerCase(),
+      _normalizeMbid(track.recordingMbid),
       ...isrcs,
       normalizeText(track.title),
       normalizeText(track.artist),
@@ -67,8 +67,8 @@ class CatalogIdentity {
 
     if (bothHaveIsrcs && !sharesIsrc) return true;
 
-    final aMbid = a.recordingMbid.trim().toLowerCase();
-    final bMbid = b.recordingMbid.trim().toLowerCase();
+    final aMbid = _normalizeMbid(a.recordingMbid);
+    final bMbid = _normalizeMbid(b.recordingMbid);
     final bothHaveMbid = aMbid.isNotEmpty && bMbid.isNotEmpty;
 
     // Any exact ISRC shared by both records may reconcile duplicate
@@ -94,8 +94,8 @@ class CatalogIdentity {
 
     if (_hasIdentifierConflict(a, b)) return false;
 
-    final aMbid = a.recordingMbid.trim().toLowerCase();
-    final bMbid = b.recordingMbid.trim().toLowerCase();
+    final aMbid = _normalizeMbid(a.recordingMbid);
+    final bMbid = _normalizeMbid(b.recordingMbid);
     if (aMbid.isNotEmpty && bMbid.isNotEmpty && aMbid == bMbid) {
       return true;
     }
@@ -161,6 +161,29 @@ class CatalogIdentity {
     track.recordingId,
     ...track.recordingIsrcs,
   ].map(_normalizeIsrc).where((value) => value.isNotEmpty).toSet();
+
+
+  static String _normalizeMbid(String value) {
+    final normalized = value.trim().toLowerCase();
+    return RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
+    final normalized = value.trim().toUpperCase().replaceAll(
+      RegExp(r'[^A-Z0-9]'),
+      '',
+    );
+    // ISRC is exactly 12 characters: country (2), registrant (3),
+    // year (2), and designation (5). Reject malformed IDs so a bad
+    // provider field cannot collapse unrelated recordings into one group.
+    return RegExp(r'^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$').hasMatch(normalized)
+        ? normalized
+        : '';
+  }
+}
+,
+    ).hasMatch(normalized)
+        ? normalized
+        : '';
+  }
 
   static String _normalizeIsrc(String value) {
     final normalized = value.trim().toUpperCase().replaceAll(

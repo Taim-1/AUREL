@@ -71,6 +71,33 @@ void main() {
   });
 
   group('CatalogIdentity', () {
+    test('ignores malformed MBIDs as cross-provider identity evidence', () {
+      final malformedA = recording(
+        id: 'source-a',
+        provider: 'audius',
+        mbid: 'not-a-valid-mbid',
+        title: 'Different title',
+        artist: 'Different artist',
+        duration: 210000,
+      );
+      final malformedB = recording(
+        id: 'source-b',
+        provider: 'jamendo',
+        mbid: 'not-a-valid-mbid',
+        title: 'Another title',
+        artist: 'Another artist',
+        duration: 240000,
+      );
+
+      expect(CatalogIdentity.keyOf(malformedA), isNot(startsWith('mbid:')));
+      expect(CatalogIdentity.matches(malformedA, malformedB), isFalse);
+      expect(
+        CatalogIdentity.providerKeyOf(malformedA),
+        isNot(CatalogIdentity.providerKeyOf(malformedB)),
+      );
+    });
+
+
     test('matches exact ISRC even when catalogue metadata differs', () {
       expect(
         CatalogIdentity.matches(

@@ -438,6 +438,20 @@ void main() {
       });
 
 
+
+      test('rejects malformed MBIDs from the remote catalogue index', () {
+        final track = Track.fromAurelCatalogIndex({
+          'mbid': 'not-a-valid-mbid',
+          'title': 'Unverified recording',
+          'artist_credit': 'AUREL Artist',
+        });
+
+        expect(track.recordingMbid, isEmpty);
+        expect(track.sourceUrl, isEmpty);
+        expect(track.canPlay, isFalse);
+        expect(track.isMetadataOnly, isTrue);
+      });
+
       test('marks openly licensed audio as playable and downloadable', () {
         final track = Track.fromWikimediaCommons(
           pageId: '98765',
