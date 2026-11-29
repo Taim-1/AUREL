@@ -80,7 +80,16 @@ class CloudTrackCodec {
   /// policy. Old offline flags, local paths, signed URLs and credential headers
   /// cannot re-enter the player after reinstall or account migration.
   static Track fromCloudJson(Map<String, dynamic> source) {
-    final restored = Track.fromJson(Map<String, dynamic>.from(source));
+    // Track.fromJson deliberately discards legacy offline flags and local
+    // paths. Detect the legacy download marker before parsing so an old
+    // downloaded file cannot be mistaken for a fresh online stream source.
+    final legacyOfflineRecord = source['isDownloaded'] == true;
+    final sanitizedSource = <String, dynamic>{
+      ...source,
+      if (legacyOfflineRecord) 'streamUrl': '',
+      if (legacyOfflineRecord) 'isPlayable': false,
+    };
+    final restored = Track.fromJson(sanitizedSource);
     return Track.fromJson(toCloudJson(restored));
   }
 
