@@ -283,6 +283,25 @@ class PostgresListenBrainzStore:
 
         with self.connection.transaction():
             with self.connection.cursor() as cursor:
+                if dump_kind == "incremental":
+                    cursor.execute(
+                        """
+                        SELECT active_full_snapshot_id
+                        FROM aurel_listenbrainz_catalog_state
+                        WHERE state_key = 'public-listens'
+                        FOR SHARE
+                        """
+                    )
+                    active_row = cursor.fetchone()
+                    active_snapshot = (
+                        str(active_row[0]) if active_row and active_row[0] else None
+                    )
+                    if active_snapshot != base_snapshot_id:
+                        raise RuntimeError(
+                            "ListenBrainz base snapshot changed during import; "
+                            "discard this batch and start against the new full snapshot."
+                        )
+
                 if rows:
                     if dump_kind == "full":
                         cursor.executemany(

@@ -69,7 +69,7 @@ Use separate counters for (1) unique recording identities, (2) release-track app
 | Internet Archive | Open audio search and playback | Uses the public Advanced Search and item metadata APIs. A track is surfaced only when its item has an explicitly supported CC BY, CC BY-SA, CC0 or Public Domain Mark declaration and a public audio file. |
 | Openverse | Openly licensed audio search | Uses anonymous API access in the default app configuration. The response's individual license, media type, secure media URL and source page are checked before playback. |
 | Wikimedia Commons | Open audio search and playback | Uses the public MediaWiki API. A track is surfaced only when its audio MIME type, secure file URL and individual license metadata pass validation. |
-| ListenBrainz | Discovery metadata | Metadata only; it never supplies a fabricated audio stream. |
+| ListenBrainz | Discovery metadata and aggregate popularity signal | Metadata only; public listen dumps are reduced to per-recording MBID event counts. Usernames, user IDs and raw listening histories are not retained. The counts describe the ListenBrainz public community, not worldwide streams. |
 | MusicBrainz | Recording and artist metadata | Metadata only; it never supplies a fabricated audio stream. |
 
 ## Optional providers kept disabled by default
@@ -106,6 +106,7 @@ The optional SoundCloud, Spotify and Apple Music paths are controlled by MusicCa
 - Openverse API: https://api.openverse.org/v1/
 - Wikimedia Commons API: https://www.mediawiki.org/wiki/API:Main_page
 - ListenBrainz API: https://listenbrainz.org/api/
+- ListenBrainz public data dumps and incremental-dump semantics: https://listenbrainz.readthedocs.io/en/latest/users/listenbrainz-dumps.html
 - MusicBrainz API: https://musicbrainz.org/doc/MusicBrainz_API
 - Free Music Archive app developers: https://freemusicarchive.org/app-developers
 - Free To Use license: https://freetouse.com/license

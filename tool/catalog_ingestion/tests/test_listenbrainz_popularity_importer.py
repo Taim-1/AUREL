@@ -202,6 +202,92 @@ class ListenBrainzPopularityTests(unittest.TestCase):
 
             self.assertEqual(store.current_counts(), {RECORDING_A: 1})
 
+    def test_resume_after_a_committed_batch_does_not_double_count(self):
+        store = MemoryPopularityStore()
+
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "full.tar.zst"
+            archive.write_bytes(b"test archive path only")
+
+            from unittest.mock import patch
+            from tool.catalog_ingestion import listenbrainz_popularity_importer as module
+
+            def interrupted_stream(_path, skip_until_line=0):
+                if skip_until_line < 1:
+                    yield 1, listen(RECORDING_A)
+                raise RuntimeError("simulated interruption after first batch")
+
+            with patch.object(module, "iter_listens_from_zst", interrupted_stream):
+                with self.assertRaises(RuntimeError):
+                    import_popularity_dump(
+                        store,
+                        archive,
+                        snapshot_id="full-resume",
+                        dump_kind="full",
+                        batch_size=1,
+                    )
+
+            self.assertEqual(store.full, {("full-resume", RECORDING_A): 1})
+            self.assertEqual(
+                store.get_checkpoint("full-resume", "full"),
+                (1, False),
+            )
+
+            def resumed_stream(_path, skip_until_line=0):
+                for line, payload in (
+                    (1, listen(RECORDING_A)),
+                    (2, listen(RECORDING_B)),
+                ):
+                    if line > skip_until_line:
+                        yield line, payload
+
+            with patch.object(module, "iter_listens_from_zst", resumed_stream):
+                stats = import_popularity_dump(
+                    store,
+                    archive,
+                    snapshot_id="full-resume",
+                    dump_kind="full",
+                    batch_size=1,
+                )
+
+            self.assertEqual(stats.lines_processed, 1)
+            self.assertEqual(
+                store.current_counts(),
+                {RECORDING_A: 1, RECORDING_B: 1},
+            )
+            self.assertEqual(
+                store.get_checkpoint("full-resume", "full"),
+                (2, True),
+            )
+
+    def test_new_full_snapshot_replaces_old_base_and_its_increments(self):
+        store = MemoryPopularityStore()
+        store.active_full = "full-old"
+        store.full[("full-old", RECORDING_A)] = 20
+        store.incremental[("inc-old", "full-old", RECORDING_A)] = 5
+
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "full-new.tar.zst"
+            archive.write_bytes(b"test archive path only")
+
+            from unittest.mock import patch
+            from tool.catalog_ingestion import listenbrainz_popularity_importer as module
+
+            def new_full_stream(_path, skip_until_line=0):
+                if skip_until_line < 1:
+                    yield 1, listen(RECORDING_B)
+
+            with patch.object(module, "iter_listens_from_zst", new_full_stream):
+                import_popularity_dump(
+                    store,
+                    archive,
+                    snapshot_id="full-new",
+                    dump_kind="full",
+                )
+
+        self.assertEqual(store.active_full, "full-new")
+        self.assertEqual(store.current_counts(), {RECORDING_B: 1})
+
     def test_completed_snapshot_is_not_counted_twice(self):
         store = MemoryPopularityStore()
         store.active_full = "full-1"

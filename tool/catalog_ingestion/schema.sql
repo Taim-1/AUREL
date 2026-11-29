@@ -106,17 +106,17 @@ CREATE INDEX IF NOT EXISTS aurel_listenbrainz_incremental_recording_idx
 CREATE OR REPLACE VIEW aurel_listenbrainz_current_recording_popularity AS
 SELECT combined.recording_mbid, SUM(combined.listen_count)::BIGINT AS listen_count
 FROM (
-    SELECT full.recording_mbid, full.listen_count
-    FROM aurel_listenbrainz_full_popularity AS full
+    SELECT base_counts.recording_mbid, base_counts.listen_count
+    FROM aurel_listenbrainz_full_popularity AS base_counts
     JOIN aurel_listenbrainz_catalog_state AS state
       ON state.state_key = 'public-listens'
-     AND state.active_full_snapshot_id = full.snapshot_id
+     AND state.active_full_snapshot_id = base_counts.snapshot_id
     UNION ALL
-    SELECT incremental.recording_mbid, incremental.listen_count
-    FROM aurel_listenbrainz_incremental_popularity AS incremental
+    SELECT delta_counts.recording_mbid, delta_counts.listen_count
+    FROM aurel_listenbrainz_incremental_popularity AS delta_counts
     JOIN aurel_listenbrainz_catalog_state AS state
       ON state.state_key = 'public-listens'
-     AND state.active_full_snapshot_id = incremental.base_snapshot_id
+     AND state.active_full_snapshot_id = delta_counts.base_snapshot_id
 ) AS combined
 GROUP BY combined.recording_mbid;
 

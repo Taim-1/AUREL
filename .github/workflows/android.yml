@@ -97,7 +97,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Test MusicBrainz JSONL importer
+      - name: Test catalogue ingestion tools
         run: python -m unittest discover -s tool/catalog_ingestion/tests -v
 
       - name: Set up Flutter
