@@ -392,7 +392,10 @@ class AurelController extends ChangeNotifier {
   }
 
   Future<void> loadMoreDiscover() async {
-    if (offlineMode || !hasMoreDiscover || isLoadingDiscover || isLoadingMoreDiscover) {
+    if (offlineMode ||
+        !hasMoreDiscover ||
+        isLoadingDiscover ||
+        isLoadingMoreDiscover) {
       return;
     }
     final generation = _discoverGeneration;
