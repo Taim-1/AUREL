@@ -2,6 +2,46 @@
 
 This document describes the default provider configuration. A free API does not automatically mean that every recording may be embedded, streamed, or redistributed in a mobile app. AUREL only exposes a playable URL when the provider and the individual recording permit the intended use.
 
+## Large-scale catalog sources reviewed (2026-11-29)
+
+### MusicBrainz core database — primary metadata expansion candidate
+
+MusicBrainz publishes signed database snapshots. Its `mbdump.tar.bz2` core database contains Artist, Release and Recording entities and is released under CC0. The official live statistics page reported 41,174,737 recordings and 59,310,516 tracks on 2026-11-29. These are different entity types: a track is a position/appearance on a release, not necessarily a unique recording. AUREL must never present the 59.3m track rows as 59.3m distinct songs.
+
+Only the core snapshot is CC0. Derived tags, ratings, annotations, statistics and several other supplementary dumps have separate CC BY-NC-SA terms. Do not silently include those files in a general-purpose index. The live replication feed is also CC BY-NC-SA. The public web service is free for non-commercial use and is limited to one request per second per application/IP, so it is for targeted lookups, not crawling tens of millions of entities. A scalable import would need a separate backend database and a reviewed storage/hosting plan; do not add billing or launch infrastructure without approval.
+
+- Database stats: https://musicbrainz.org/statistics
+- Core dump and file-level licence list: https://musicbrainz.org/doc/MusicBrainz_Database/Download
+- Data licence: https://musicbrainz.org/doc/About/Data_License
+- API rate limits: https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting
+
+### Openverse Audio — useful live discovery, not a bulk-dump route
+
+The official API documents an audio search endpoint and audio statistics by content source. Anonymous and registered API access is available, but all clients are rate-limited. Its search is deliberately bounded to the top 10,000 relevant/recent records per query; the API explicitly says not to page through it as an exhaustive bulk-download mechanism. Continue using it as a source-at-a-time search/discovery provider and validate each item's audio URL, individual license and attribution. Do not claim its overall media ambitions or image counts as music-track counts.
+
+- API specification: https://api.openverse.org/v1/
+- Audio search is bounded to the top 10,000 relevant results; see the audio_search endpoint documentation.
+
+### ccMixter — approved API candidate, not yet enabled
+
+ccMixter documents its public Query API as available to third-party websites and mobile applications. The query API supports license filters, including `lic=by` (Attribution), and its uploads are shared under Creative Commons licences. CC BY and CC BY-SA permit commercial reuse subject to attribution and, for BY-SA adaptations, ShareAlike requirements. AUREL will initially consider only clearly identified CC BY / CC BY-SA / CC0 / Public Domain material.
+
+The API's existence does not prove that a particular result contains a stable direct audio URL or all required attribution fields. Keep ccMixter disabled until a live sample has been inspected, the exact response fields and media endpoint are verified, each track's licence is parsed conservatively, and playback is tested without scraping or guessing URLs.
+
+- Query API: https://license.ccmixter.org/query-api
+- License/API permission notes: https://license.ccmixter.org/about
+- Creative Commons licence permissions: https://creativecommons.org/cc-licenses/
+
+### Discogs — rejected for bulk mirroring
+
+Discogs API terms prohibit replicating or duplicating the API or its content except as permitted by the terms. Do not use it as a mass-harvest source to inflate AUREL's indexed catalogue. Reconsider only for a narrowly scoped, explicitly compliant feature after legal/terms review.
+
+- API terms: https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use
+
+## What the 100M target means
+
+Use separate counters for (1) unique recording identities, (2) release-track appearances, (3) metadata search entries, (4) popularity-backed recordings, and (5) recordings with authorized playable audio. AUREL's "100M unique songs" target refers to unique recording identities, not the sum of track appearances, provider copies, releases, metadata rows, preview clips or albums. The current MusicBrainz snapshot is a strong metadata baseline, but by itself it is far below 100M unique recordings and provides no audio files or playback rights. Do not claim the goal has been achieved by counting its 59M track appearances.
+
 ## Enabled in the no-cost baseline
 
 | Source | Role | Access and usage notes |
