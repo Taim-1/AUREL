@@ -2,99 +2,99 @@
 
 **AUREL — Feel the Music**
 
-A premium Android music player built with Flutter, using the approved champagne-black ribbon-A identity.
+A premium Android music app built with Flutter, preserving the approved champagne-gold ribbon-A identity and black/charcoal visual system.
 
-## Build status
+## Project status
 
-Release packaging is intentionally deferred while the app is being completed. GitHub Actions validates Firebase Functions, Dart formatting, Flutter analysis and tests, then compiles both a debug Android App Bundle (AAB) and an installable debug APK. On successful pushes to `main` and manual workflow runs, both files are uploaded as a GitHub Actions artifact for 14 days. These are development builds, not signed production releases.
+AUREL is still under development. Android release packaging is intentionally deferred. GitHub Actions currently verifies the Firebase token-broker TypeScript, Python catalogue-ingestion tests, Docker image build, Dart formatting, Flutter analysis and Flutter tests. It does **not** build or publish an APK/AAB.
 
-## Features
+The permanent product constraint is **zero billing**: no credit card, no trial-credit dependency, no automatic plan upgrade and no paid fallback. Free quotas are finite. When a quota is exhausted, the related cloud feature must pause or degrade gracefully.
 
-- Unified discovery across eleven catalogue adapters: six playable-audio collections (subject to item rights) and five metadata indexes, including Last.fm discovery and ListenBrainz global popularity.
-- In-app playback and queue from sources that authorize a playable audio stream.
-- Deterministic song priority: AUREL-managed offline downloads, Audius, Jamendo, SoundCloud, Internet Archive, Wikimedia Commons, then Openverse; metadata-only fallbacks remain below playable audio.
-- Broader artist-led discovery: Last.fm artist top tracks are federated with track search, deduplicated and kept metadata-only unless another provider supplies playable audio.
-- Dedicated artist and album detail pages built from verified catalogue records, with normalized album grouping, paginated artist tracks, and real playback/download eligibility checks.
-- Duplicate recordings collapse into one result while same-recording alternatives stay internal for automatic source fallback.
-- Source ranking, ISRC matching, version-aware de-duplication, and provider attribution.
-- Champagne waveform seek control with Harmony's moving spectrum integrated into the progress bar, background playback, lock-screen controls, mini-player, shuffle and repeat.
-- Licensed lyrics when the provider makes them available.
-- Private offline library containing only audio the user explicitly downloads through AUREL; the app does not scan, import or play unrelated music stored elsewhere on the phone.
-- Favourites, playlists, AUREL-managed offline downloads, offline mode and recently played history.
-- User-selected AUREL username.
-- Firebase email/password and Google account sign-in, plus credential linking and per-account usernames.
-- UID-isolated local favourites, playlists and history so switching accounts on one phone never mixes private libraries.
-- Cloud restore for favourites, playlists, the 100 most recently played tracks and previous-download history; playlist entries are stored separately for large collections.
-- After reinstall, previous downloads can be rechecked and fetched again when the original provider still authorizes the recording; audio bytes are never copied to cloud storage.
-- The same approved AUREL ribbon-A artwork on splash and Android launcher icon.
+## Product direction
 
-AUREL does not scrape music sites, extract protected streams, record another app's playback, or hand off core playback to an external music app.
+- One unified catalogue and one in-app player.
+- Search and browse paginated provider catalogues; never download a 100-million-record index to the phone.
+- Count distinct sound recordings, not provider copies or release-track appearances.
+- Deduplicate conservatively using recording MBIDs, valid ISRCs, provider-native IDs and a cautious metadata fallback.
+- Keep meaningful alternate recordings separate, including genuine live performances, remixes, acoustic versions and remasters.
+- Stream only from a provider that authorizes the exact recording/version and the intended in-app playback method.
+- Metadata-only results are never playable.
+- Permanent offline audio saving is disabled. AUREL may retain short playback buffers and bounded artwork/metadata caches, but does not persist stream audio.
+- Favourites, playlists, account profile and a compact listening history are personal data, not music catalogue storage.
+- Preserve the AUREL visual reference; do not add theme selection or replace the established brand.
 
-## Music catalogue and playback capability
+## Catalogue source roles
 
-AUREL presents one unified search and one in-app player. Provider names are not part of the normal listening screens; creator/licence credits required for individual works remain available in track details.
-
-| Source | Purpose in AUREL | In-app audio |
+| Source | Role | Playback |
 |---|---|---|
-| SoundCloud | Search playable tracks and match other provider results | Only tracks that the API marks playable; requires an approved SoundCloud app and server OAuth credentials |
-| Audius | Search, trending, streaming and per-track download capability | Yes, when `is_streamable` is true; downloads only when `is_downloadable` is true |
-| Jamendo | Independent music discovery and streaming | Yes; downloads only when the API permits that track |
-| Openverse | Openly licensed music and creator metadata | Direct audio when supplied; download only for the enabled BY, BY-SA, CC0 or Public Domain Mark licences |
-| Internet Archive | Audio collection discovery | Only public audio files with an explicit accepted licence in item metadata |
-| Wikimedia Commons | Open audio files | Direct audio with CC BY, CC BY-SA, CC0 or Public Domain metadata; creator credit is retained |
-| MusicBrainz | Recording metadata and ISRC matching | Metadata only; one request per second and non-commercial API terms |
-| Last.fm | Global track discovery, popular charts, artwork and track context | Metadata only; requires `LASTFM_API_KEY`; never supplies AUREL playback audio |
-| ListenBrainz | Site-wide popular recordings and community listening statistics | Metadata only; public popularity index, not a full audio catalogue |
-| Spotify | Commercial-catalogue metadata and ISRC matching | Metadata only in this AUREL player; no Spotify protected audio is copied into AUREL |
-| Apple Music | Commercial-catalogue metadata and recording matching | Metadata only in this AUREL player; native Apple Music playback is not enabled in this build |
+| Audius | Public catalogue search, trending and independent discovery | Only when the specific API record is streamable and current terms permit |
+| Jamendo | Independent music catalogue | Only where the API and track rights permit |
+| Internet Archive | Audio discovery | Per-item rights and file validation required |
+| Wikimedia Commons | Openly licensed audio | Only after file type, license and attribution checks |
+| Openverse | Openly licensed audio discovery | Verify underlying source and track-level license before playback |
+| MusicBrainz | Recording identity, artist/release metadata and ISRC matching | Metadata only |
+| ListenBrainz | Public-community popularity aggregates | Metadata/popularity only |
+| Last.fm | Artist/track discovery and chart metadata | Disabled until written approval and required attribution/caching conditions |
+| Spotify / Apple Music | Optional commercial catalogue metadata | Not audio playback in AUREL; adapters remain disabled unless approved and configured |
+| SoundCloud | Optional catalogue/playback integration | Disabled until approved API access and a compliant authentication path exist |
 
-**Song priority:** verified copies downloaded through AUREL come first, followed by Audius, Jamendo, SoundCloud, Internet Archive, Wikimedia Commons and Openverse. Apple Music, Spotify, Last.fm, ListenBrainz and MusicBrainz are metadata-only fallbacks and never outrank playable audio. Metadata completeness breaks ties within the same source tier.
+Provider names and branding do not appear as AUREL's consumer identity. Legal creator/license attribution remains visible when required.
 
-**Important:** a catalogue match is not automatically a playable track. AUREL prefers the strongest eligible in-app stream for the same recording. Spotify and Apple Music metadata can help identify a recording, while an authorized SoundCloud, Audius, Jamendo or openly licensed copy supplies the audio. Live, remix, acoustic and alternate versions are kept distinct.
+## No-billing cloud architecture
 
-Providers that expose only an embed widget, restricted metadata, or unsupported consumer-app endpoints are not represented as custom-player streams. Mixcloud's widget-only playback, unsupported Free Music Archive endpoints, and undocumented Bandcamp/YouTube Music scraping are deliberately not used.
+See:
+- docs/architecture/FREE_ONLY_CLOUD_ARCHITECTURE.md
+- docs/architecture/UNIQUE_RECORDING_COUNTING.md
+- docs/architecture/REMOTE_CATALOG_AND_STREAMING.md
+- docs/architecture/100M_POPULAR_CATALOG_STRATEGY.md
 
-## Internal catalogue setup
+The intended baseline is Flutter + Cloudflare Workers Free for AUREL-owned lightweight edge endpoints + optional small Cloudflare D1 cache + Firebase Spark for account identity and compact personal-library sync. Music audio remains at authorized providers. Firebase Cloud Functions and a hosted PostgreSQL production catalogue are excluded from the permanent-free plan.
 
-See [Music catalogue architecture](docs/architecture/MUSIC_CATALOG.md), [Firebase/provider setup](docs/setup/FIREBASE_AUTH_AND_SYNC.md), and the [step-by-step Firebase and Google account activation guide](docs/setup/CLOUD_ACCOUNT_ACTIVATION.md).
+Important limits, reviewed 2026-11-29:
+- Cloudflare Workers Free: 100,000 requests/day, 10 ms CPU/request and 50 subrequests/request.
+- Cloudflare D1 Free: 10 databases, 500 MB/database and 5 GB total account storage.
+- Firebase Firestore Spark: 1 GiB, 50,000 reads/day, 20,000 writes/day, 20,000 deletes/day and 10 GiB monthly outbound transfer.
+- Firebase Cloud Functions require Blaze billing; do not deploy them or attach a billing account.
 
-- Jamendo: register an AUREL application and set `JAMENDO_CLIENT_ID`.
-- Audius: public catalogue access is used; an `AUDIUS_API_KEY` can be supplied to improve the authorized API rate limit.
-- SoundCloud: register an approved application and configure `SOUNDCLOUD_CLIENT_ID` and `SOUNDCLOUD_CLIENT_SECRET` in Firebase Secret Manager.
-- Spotify: configure a developer app and its credentials in Firebase Secret Manager. API availability is subject to Spotify's current developer access rules.
-- Apple Music: configure an Apple developer MusicKit key, team ID and private key in Firebase Secret Manager.
-- Openverse: anonymous read access works by default; optional registered API credentials can be stored in Firebase Secret Manager for its authenticated rate-limit tier.
-- Wikimedia Commons and Internet Archive: public read APIs are used with per-item licence and request-policy checks.
-- MusicBrainz: public non-commercial read API; requests are serialized to one per second.
-- Last.fm: the adapter is **disabled by default**. Last.fm's API terms require non-commercial use unless a separate commercial-use agreement is granted; public pages using its data require prior written approval, an approved AudioScrobbler attribution button linking to Last.fm, appropriate track/artist/album catalogue links, response-header-aware caching and storage below the 100 MB cap. Obtain and retain Last.fm's written approval and its approved brand asset before enabling the integration. Only then set `LASTFM_API_KEY` and `LASTFM_API_APPROVED=true` as GitHub Actions secrets (or pass both Dart defines locally). The API key is a public client identifier embedded in the app; do not put a Last.fm API secret in the APK. AUREL deliberately omits Last.fm requests unless both the key and explicit approval flag are present.
-- ListenBrainz: its public site-wide statistics endpoint adds a community popularity signal without an API key. It contributes metadata only; the player still needs a separately authorized audio source.
-- Firebase email/Google accounts and cloud restore: create the Firebase project, enable sign-in methods, apply `firestore.rules`, add GitHub Actions secrets and deploy the token-broker function.
+These quotas can change and are not unlimited capacity. They cannot hold a searchable full metadata copy of 100 million recordings. AUREL must not claim that this infrastructure guarantees 100 million records or millions of users. It is the safest no-payment starting architecture, with graceful degradation at quota limits.
 
-If a provider or account credential is absent, AUREL shows that source as unavailable and continues using the remaining configured sources. It never shows a fake successful sign-in or a false Play/Download action.
+## Catalogue count truth
 
-## Account restore
+MusicBrainz reported 41,174,737 Recording entities on 2026-11-29; its 59,310,516 release-track appearances are not unique recordings. This is a source baseline, not AUREL's imported count. A previous repository audit found no bundled audio files and no populated production catalogue database. The 100-million target remains unmet; report only measured, deduplicated counts.
 
-Signing in with the same AUREL account restores saved usernames, favourites, playlists and the recently played track list (up to 100 items). Downloaded audio bytes are kept in the app's private storage and are removed by Android when the app is uninstalled. After reinstall, signing into the same AUREL account restores the username, favourites, playlists and up to 100 recently played tracks. Local collections are separated by account UID on shared devices. The actual downloaded audio bytes remain in app-private storage and are removed by Android on uninstall, so those files must be downloaded again only when the source still authorizes it.
+## Playback and identity rules
 
-## Project structure
+- Keep one visible row per verified recording identity.
+- Retain source IDs and alternatives internally for permitted fallback.
+- Do not merge when verified MBIDs or ISRCs conflict.
+- Title + credited artist + duration is only a conservative fallback.
+- A canonical popularity redirect is not proof that two versions are the same recording.
+- Lana Del Rey remains a required artist-search and catalog QA case.
+- Lyrics appear only when an authorized source provides them; do not embed copyrighted lyrics from unauthorized sources.
+- No scraping, protected-stream extraction, DRM circumvention or unlicensed copies.
 
-The catalogue coordinator lives in `lib/data/catalog/music_catalog_service.dart`; each independent adapter lives in `lib/data/catalog/providers/`. Account, playback, download and lyrics services remain in `lib/data/services/`. See [Project structure](docs/architecture/PROJECT_STRUCTURE.md).
+## Account data
 
-## Local development
+Firebase Spark may provide email/password and supported social sign-in, with Firestore storing only compact user records. Firestore is not used for music audio or the complete song catalogue. When Spark quotas are exhausted, sync pauses until reset; local personal data must remain usable. Keep the Firebase project off Blaze and do not deploy Cloud Functions.
 
-Use Flutter 3.50.1 stable (Dart 3.14). The Android Gradle project is generated from the installed Flutter SDK so its wrapper and plugin versions stay aligned, then AUREL's reviewed native resources are applied:
+## Development and verification
 
-```bash
-bash tool/bootstrap_android.sh
-flutter pub get
-dart run flutter_launcher_icons
-flutter analyze
-flutter test
-flutter run
-```
+Use Flutter 3.50.1 stable (Dart 3.14):
 
-The same bootstrap and icon-generation steps run in CI. CI compiles both the debug AAB and debug APK using the same provider and Firebase build-time configuration. Successful main-branch and manually triggered runs upload both files as a temporary Actions artifact; pull-request runs validate builds without publishing artifacts. No production release is published.
+    bash tool/bootstrap_android.sh
+    flutter pub get
+    dart run flutter_launcher_icons
+    dart format lib test
+    flutter analyze
+    flutter test
 
-Android build configuration is generated by the GitHub Actions workflow with compile SDK 36 and minimum SDK 23. CI validates Firebase Functions TypeScript, checks Dart formatting, and runs Flutter analysis and tests. Release packaging will be reintroduced after the app passes the product acceptance checks.
+Python catalogue tools:
 
-For stable production updates, configure a private Android upload/signing keystore through GitHub Actions secrets. Test builds without that keystore use the generated debug signing configuration and may need a reinstall when the signing key changes.
+    python -m pip install -r tool/catalog_ingestion/requirements.txt
+    python -m unittest discover -s tool/catalog_ingestion/tests -v
+
+The PostgreSQL importers and FastAPI service are portable research/engineering tools. They require a database you operate and are not part of the no-billing production deployment. Never set up a paid host or enable billing to run them.
+
+## Build and release policy
+
+Do not generate an APK/AAB while catalogue architecture and product acceptance work is in progress. Before release, AUREL must pass real-device playback, interruption/background/lock-screen, search, deduplication, user sync, accessibility, low-memory and battery tests. A successful CI run is not a substitute for Android device QA.

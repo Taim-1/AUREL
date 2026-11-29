@@ -1,0 +1,98 @@
+# AUREL zero-billing cloud architecture
+
+**Status:** Architecture decision for the no-payment product baseline  
+**Reviewed:** 2026-11-29  
+**Non-negotiable:** No credit card, no billing account, no trial-credit dependency, no automatic paid fallback.
+
+## Decision
+
+AUREL will use a small, stateless edge layer for AUREL-owned API behavior, official provider APIs for catalogue discovery and audio delivery, and Firebase Spark only for account identity and compact personal-library sync.
+
+The free-tier cloud is not the music catalogue itself. Provider catalogues remain with their providers. AUREL fetches small pages when a user searches or browses, verifies track-level capability and rights, and merges recordings inside the app. It does not copy the providers' complete catalogues or audio files into AUREL infrastructure.
+
+## Target topology
+
+1. **Flutter Android client**
+   - Keeps the approved AUREL interface, player, search aggregation, identity matching and pagination.
+   - Requests only the visible page.
+   - Uses bounded metadata/artwork cache.
+   - Never stores streamed audio permanently.
+2. **Cloudflare Workers Free — AUREL edge gateway**
+   - Reserved for AUREL-owned endpoints such as health, safe configuration, request validation and future small metadata orchestration.
+   - Does not proxy protected audio or pretend to own source catalogues.
+   - Must not become a fan-out point for every provider if doing so would breach subrequest, CPU or rate limits. Direct provider adapters remain available for sources whose terms and request policy allow client access.
+3. **Cloudflare D1 Free — optional small operational index/cache**
+   - May store small AUREL-owned operational records, compact source-health snapshots or bounded query-cache metadata.
+   - Must not be represented as storage for 100 million complete recording records.
+   - Current free account limit: 10 databases, 500 MB per database and 5 GB total account storage. Free D1 is intended for prototyping and experimentation; it is not a 100-million-record production database.
+4. **Firebase Spark — user accounts and personal data**
+   - Keep email/password and supported social authentication.
+   - Firestore holds only compact user data: username, favourites, playlist metadata/tracks and a bounded recent-history list.
+   - Free Firestore quota: 1 GiB stored data, 50,000 document reads/day, 20,000 writes/day, 20,000 deletes/day and 10 GiB monthly outbound transfer.
+   - Firestore is not the music index and must never store audio.
+   - When Spark quota is exhausted, cloud sync pauses/degrades until quota reset; local app functionality remains available.
+5. **Official music providers**
+   - Supply search metadata and audio delivery under their current API terms and track-level rights.
+   - Keep their audio and provider-owned full catalogues at the source.
+   - A metadata match alone never enables Play.
+
+## Explicitly excluded from the zero-billing baseline
+
+- Firebase Cloud Functions: deploying them requires the Blaze billing plan. The existing token-broker function is not part of the free-only deployment. SoundCloud, Spotify and Apple Music token-backed adapters remain disabled unless a no-billing, policy-compliant authentication route is independently implemented and approved.
+- Hosted PostgreSQL or any database requiring a paid instance, credit card, trial credits or an attached billing account.
+- R2 or any object-storage bucket for music audio. AUREL does not re-host commercial audio.
+- Paid serverless fallback, automatic plan upgrades, or paid usage after a quota is reached.
+- Using a personal computer, phone or home network as production hosting.
+
+The existing PostgreSQL importers and FastAPI API are retained as portable engineering/research tools and CI-tested components. They are **not** the production deployment for the permanent-free architecture. Do not run the large imports into an unapproved hosted database.
+
+## Capacity rules and graceful degradation
+
+The official free-tier limits reviewed on 2026-11-29 include:
+
+| Service | Free limit relevant to AUREL | Design response |
+|---|---:|---|
+| Cloudflare Workers | 100,000 requests/day; 10 ms CPU/request; 50 subrequests/request | Cache small safe responses, validate input, avoid provider fan-out, return clear 429/503 when exhausted |
+| Cloudflare D1 | 10 databases/account; 500 MB/database; 5 GB/account; 50 D1 queries per Worker invocation | Operational cache only; indexed queries; do not store the full catalogue |
+| Firebase Firestore Spark | 1 GiB; 50,000 reads/day; 20,000 writes/day; 20,000 deletes/day; 10 GiB egress/month | Sync small user data, batch writes, pause cloud sync at quota, preserve local changes |
+
+Free-tier quotas and vendor terms can change. Re-check official terms before deployment and periodically afterward. AUREL must never switch to a paid plan automatically. No one should attach a billing account to the Firebase project or enable a paid Cloudflare plan for AUREL.
+
+## 100-million unique recordings: hard feasibility boundary
+
+A 100-million-recording target is not achievable by placing complete metadata for every recording in the free D1/Firestore allocation described above. At 5 GB total D1 storage, the absolute average storage budget would be only about 50 bytes per recording for 100 million rows, before indexes, schema overhead, artist credits, release links, rights evidence, popularity aggregates or operational overhead. A useful searchable catalogue needs substantially more.
+
+Therefore:
+
+- The app will federate paginated search against legitimate source catalogues and retain only bounded cache data.
+- AUREL may report an exact global unique count only when it has a complete, auditable set of canonical recording identities or source-published totals that can be reconciled without double-counting.
+- Search-result totals, provider item counts, release-track appearances, listens, albums, and Wikidata item totals are not unique-song totals.
+- If a verified 100-million full index later becomes a hard requirement, it requires a data host or provider that explicitly grants enough free storage and query capacity for that dataset. No such provider is currently established in this project. AUREL must not invent one or silently introduce payment.
+
+The product can still offer a useful and growing multi-source catalogue under the free-only constraint. It must not claim that the 100-million target has been reached until the unique-identity evidence proves it.
+
+## Operational safeguards
+
+- Keep provider credentials out of Flutter source, Git and logs.
+- Do not store audio bytes, audio URLs with durable authorization, user listen identities from public datasets, or private provider tokens in Firestore.
+- Use request timeouts, bounded concurrency, pagination, cancellation, stale-response rejection and per-provider failure isolation.
+- Respect source-specific rate limits and caching requirements; never place provider responses in a generic cache if that source's terms prohibit it.
+- Keep metadata identity, popularity evidence, playback eligibility and download rights as separate fields.
+- Keep permanent offline audio downloads disabled in the streaming-only product.
+- When a quota is reached, show an honest unavailable/degraded state. Never retry in a way that creates unexpected charges.
+
+## Implementation status
+
+- Implemented in Flutter: provider adapters, multi-source collection, conservative recording deduplication, popularity evidence, remote-catalogue client, per-source failure isolation and paginated results.
+- Implemented as portable tools: MusicBrainz/ListenBrainz importers, PostgreSQL schema and read-only FastAPI metadata API; CI builds/tests these components.
+- Not implemented/deployed: Cloudflare Worker gateway, D1 operational cache, production cloud database, complete 100-million index and global unique-count proof.
+- Not enabled in the free-only baseline: Firebase Functions token broker and token-backed commercial catalogue integrations.
+- Not claimed: production-scale capacity, 100 million imported recordings, or 100 million playable recordings.
+
+## Official references
+
+- Cloudflare Workers limits: https://developers.cloudflare.com/workers/platform/limits/
+- Cloudflare D1 limits: https://developers.cloudflare.com/d1/platform/limits/
+- Cloudflare D1 free-plan FAQ: https://developers.cloudflare.com/d1/reference/faq/
+- Firebase pricing plans: https://firebase.google.com/docs/projects/billing/firebase-pricing-plans
+- Firestore quotas: https://firebase.google.com/docs/firestore/quotas

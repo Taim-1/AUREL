@@ -1,87 +1,56 @@
 # AUREL remote catalogue and streaming model
 
-AUREL should behave like a cloud-first streaming catalogue, not a bulk music
-downloader. The 100-million ambition refers to a remote index of distinct
-recording identities. A phone asks for a search page when needed; it never
-receives the entire index or a folder of audio files.
+AUREL is a cloud-assisted, provider-federated music catalogue. The phone requests small result pages and plays audio only from a source that authorizes that exact recording/version. The app does not download a global catalogue or store streamed audio permanently.
 
-The app may persist small user-owned data such as favorites, playlist entries,
-playback position, and recently played IDs. Search pages and artwork should
-use bounded caches. Audio is streamed from the authorized provider when the
-user presses Play. The audio player may buffer short segments for continuous
-playback, but permanent offline audio saving is disabled in AUREL.
+## Product rules
 
-## Remote index architecture
+- One result per verified recording identity, regardless of how many providers list it.
+- Preserve genuine alternate recordings such as live performances, remixes, acoustic recordings and remasters when they are distinct.
+- Metadata-only catalogue entries never receive an active Play action.
+- The source must authorize the exact in-app playback route. Metadata access is not a playback license.
+- Permanent audio saving is disabled. Short player buffers are allowed; AUREL must not create durable audio files or a permanent offline cache.
+- The phone keeps only compact personal data and bounded metadata/artwork cache.
 
-- PostgreSQL stores recording identities, release appearances, popularity
-  aggregates, provider identifiers, and rights evidence.
-- The API exposes read-only, paginated metadata search and ListenBrainz
-  popularity endpoints. It never returns a made-up media URL and never relays
-  protected audio.
-- Search uses a PostgreSQL full-text GIN index and opaque keyset cursors.
-  Results are fetched one page at a time; the mobile app does not preload
-  all records.
-- API responses contain recording MBID, title, artist credit, duration,
-  ISRCs, release date, and source snapshot only.
-- These remote records are metadata-only until an independent adapter
-  resolves the same recording to an approved full-length stream.
-- Playback URLs and short-lived authorization headers are resolved at play
-  time and are never saved in favorites, playlists, or cloud library data.
+## No-billing backend direction
 
-## Implemented in this change
+The production direction is documented in FREE_ONLY_CLOUD_ARCHITECTURE.md.
 
-- tool/catalog_ingestion/catalog_api.py provides GET /healthz,
-  GET /v1/catalog/search, GET /v1/catalog/popular, and
-  GET /v1/catalog/progress.
-- Popular pages may use all-time, 30-day, or 90-day ListenBrainz aggregates.
-  They describe the ListenBrainz public community, not worldwide streams.
-- Search cursors are bound to their original normalized query.
-- Database connections are configured read-only by default.
-- lib/data/catalog/aurel_remote_catalog_service.dart requests metadata pages
-  only when AUREL_CATALOG_API_BASE_URL is configured.
-- The Flutter search aggregator can merge these remote identities with
-  provider results using MusicBrainz Recording MBIDs.
-- API index results are always metadata-only; no Play or Download capability
-  is inferred from a metadata record.
+- Flutter keeps the provider adapters, search aggregation, identity-aware deduplication, pagination, player and user experience.
+- Cloudflare Workers Free is the intended edge layer for AUREL-owned lightweight endpoints, not an audio relay or a host for the complete music database.
+- Cloudflare D1 Free may be used for small bounded operational metadata/cache only, never as a 100-million-record database.
+- Firebase Spark is limited to account identity and compact user-library synchronization. Firestore is not the music catalogue.
+- Firebase Cloud Functions and hosted PostgreSQL are excluded from the permanent-free deployment.
+- Public source catalogues remain at their providers. AUREL searches each approved source under its own rate limits and cache rules.
 
-## Storage policy
+## Existing remote PostgreSQL prototype
 
-- Never download the 100-million catalogue to a phone.
-- Never download audio automatically when browsing, searching, favoriting,
-  or adding a song to a playlist.
-- Keep the remote index on the server. Keep user collections compact.
-- Only cache metadata/artwork within bounded cache limits.
-- Normal playback uses the source's supported streaming endpoint.
-- Permanent offline audio saving is disabled in the current AUREL product.
-  All supported catalog audio is streamed at play time; only short player
-  buffers are permitted and AUREL does not persist audio files.
-- Clearing app cache must not delete user playlists or favorites.
-- The remote metadata index does not grant playback or offline rights.
+The repository contains tool/catalog_ingestion/catalog_api.py, a read-only FastAPI metadata API, PostgreSQL schema and MusicBrainz/ListenBrainz importers. These are portable engineering and CI-tested tools. They demonstrate secure bulk import, MusicBrainz identity handling, keyset pagination and community popularity aggregation.
 
-## Deployment and configuration gates
+They are **not deployed as the permanent-free production backend**. Hosting PostgreSQL, importing the complete dumps and operating the API require storage, compute, backups and network capacity not provided by the current no-billing plan. Do not configure a paid database or activate billing to make this prototype run.
 
-The API requires a populated PostgreSQL database created from the approved
-MusicBrainz/ListenBrainz ingestion pipeline. It does not create cloud resources
-or enable billing. A read-only database role should be used by the API.
+lib/data/catalog/aurel_remote_catalog_service.dart remains an optional client for that prototype and returns metadata-only tracks. It is not proof that a production index or 100-million dataset exists.
 
-Set AUREL_CATALOG_DATABASE_URL only in the backend's secret manager.
-Set Flutter's AUREL_CATALOG_API_BASE_URL at build time after the API has
-been deployed over HTTPS.
+## Data layers and counters
 
-Until a database is populated and an API endpoint is deployed, the remote
-index integration remains disabled and the app continues using its existing
-live provider adapters. This change does not claim that 100 million
-records have been imported.
+Keep separate:
+- provider records;
+- verified unique recording identities;
+- unresolved identity candidates;
+- popularity-backed recordings;
+- currently playable unique recordings;
+- records with explicit offline rights (audit only).
 
-## What must remain separate
+Only the verified unique recording counter can be measured against the 100-million objective. Follow UNIQUE_RECORDING_COUNTING.md for matching, provenance and acceptance rules.
 
-| Counter | Meaning |
-| --- | --- |
-| Indexed recordings | Unique metadata recording identities on the remote server |
-| Popularity-backed recordings | Indexed identities with traceable popularity evidence |
-| Playable recordings | Unique recordings with current approved full-recording playback |
-| Downloadable recordings | Unique recordings with explicit offline rights |
-| Device audio files | Files that the user explicitly saved for offline listening |
+## Failure behavior
 
-Do not sum these counters. Metadata counts are not streaming rights, and
-provider copies are not new recordings.
+- One provider failing must not cancel successful results from other providers.
+- Respect each source's rate limits and cache terms.
+- Apply bounded parallelism, timeouts, cancellation and pagination.
+- If free cloud quotas are exhausted, pause the cloud-only feature and keep the local player and already-saved personal data available.
+- Never fall back to paid hosting, paid APIs or automatic billing.
+- Never claim that an unavailable or metadata-only record can be played.
+
+## Deployment status
+
+The Cloudflare Worker and D1 cache are not yet implemented or deployed. No production PostgreSQL database is configured. No MusicBrainz/ListenBrainz dump has been imported into a production catalogue. The 100-million target is not reached.
