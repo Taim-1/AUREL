@@ -191,7 +191,9 @@ class AurelController extends ChangeNotifier {
     previouslyDownloadedTracks = const [];
     await repository.saveDownloadHistory(const []);
     playlists = await repository.loadPlaylists();
-    offlineMode = await repository.loadOfflineMode();
+    // Offline audio copies are no longer part of the AUREL product.
+    offlineMode = false;
+    await repository.saveOfflineMode(false);
     if (account.isSignedIn) {
       await restoreCloudLibrary();
     }
@@ -306,7 +308,8 @@ class AurelController extends ChangeNotifier {
     await repository.setAccountScope(null);
     favoriteTracks = await repository.loadFavorites();
     recentlyPlayed = await repository.loadRecentlyPlayed();
-    previouslyDownloadedTracks = await repository.loadDownloadHistory();
+    previouslyDownloadedTracks = const [];
+    await repository.saveDownloadHistory(const []);
     playlists = await repository.loadPlaylists();
     _lastHistoryTrackId = null;
     cloudSyncError = null;
@@ -843,66 +846,12 @@ class AurelController extends ChangeNotifier {
     _notifySafely();
   }
 
+  /// Kept as a compatibility guard for old callers; AUREL is online-only.
   Future<void> setOfflineMode(bool enabled) async {
-    if (offlineMode == enabled) return;
-    offlineMode = enabled;
-    await repository.saveOfflineMode(enabled);
-
-    if (enabled) {
-      _discoverCancelToken?.cancel('Offline mode enabled');
-      _searchCancelToken?.cancel('Offline mode enabled');
-      _discoverCancelToken = null;
-      _searchCancelToken = null;
-      _discoverGeneration++;
-      _searchGeneration++;
-      isLoadingDiscover = false;
-      isLoadingMoreDiscover = false;
-      hasMoreDiscover = false;
-      isSearching = false;
-      isLoadingMoreSearch = false;
-      hasMoreSearch = false;
-      searchResults = [];
-      searchError = null;
-      searchMoreError = null;
-      discoverError = null;
-
-      // Switch the current online copy to its saved AUREL file when one is
-      // available, preserving the current position and pause/play state.
-      final current = playback.currentTrack;
-      if (current != null) {
-        final wasPlaying = playback.isPlaying;
-        final position = playback.player.position;
-        final localCopy = _preferLocalCopy(current);
-        if (localCopy.isLocal && localCopy.canPlay) {
-          if (!_isTrustedDownload(current) ||
-              current.id != localCopy.id ||
-              current.localPath != localCopy.localPath) {
-            try {
-              await playTrack(localCopy, queue: playback.queue);
-              try {
-                await playback.seek(position);
-              } catch (_) {
-                // The saved copy may have a slightly different duration.
-              }
-              if (!wasPlaying) await playback.player.pause();
-            } catch (_) {
-              await playback.player.stop();
-              playback.queue = const [];
-              playback.currentIndex = -1;
-            }
-          }
-        } else if (!localCopy.isLocal || !localCopy.canPlay) {
-          await playback.player.stop();
-          playback.queue = const [];
-          playback.currentIndex = -1;
-        }
-      }
-    }
-
+    offlineMode = false;
+    await repository.saveOfflineMode(false);
+    if (!isLoadingDiscover) await refreshDiscover();
     _notifySafely();
-    if (!enabled) {
-      await refreshDiscover();
-    }
   }
 
   /// Permanent offline audio saving is disabled by AUREL's streaming-only policy.

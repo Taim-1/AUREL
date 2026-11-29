@@ -132,50 +132,6 @@ class _AurelSettingsSheetState extends State<AurelSettingsSheet> {
               ),
             ),
             const SizedBox(height: 18),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-              decoration: BoxDecoration(
-                color: AurelColors.surfaceRaised,
-                borderRadius: BorderRadius.circular(17),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.offline_pin_rounded,
-                    color: AurelColors.champagne,
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Offline mode',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13,
-                          ),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Play AUREL downloads and audio available on this device without a connection.',
-                          style: TextStyle(
-                            color: AurelColors.muted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: controller.offlineMode,
-                    activeThumbColor: AurelColors.champagneLight,
-                    onChanged: controller.setOfflineMode,
-                  ),
-                ],
-              ),
-            ),
             Material(
               color: AurelColors.surfaceRaised,
               borderRadius: BorderRadius.circular(16),

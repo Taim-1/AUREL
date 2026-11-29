@@ -2,7 +2,7 @@
 
 ## Device behavior
 
-AUREL's catalogue is cloud-first. The 100-million target is a remote index of
+AUREL's catalogue is cloud-first and online-only. The 100-million target is a remote index of
 unique recording metadata, not 100 million media files and not a local library
 download. The Android app requests a small page when a user searches or browses
 and does not preload the complete catalogue.
