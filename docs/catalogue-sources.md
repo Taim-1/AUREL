@@ -4,6 +4,18 @@ This document describes the default provider configuration. A free API does not 
 
 ## Large-scale catalog sources reviewed (2026-11-29)
 
+### Discogs release metadata — research only, not enabled
+
+Discogs has a large monthly release database export (artists, labels, master releases and releases), which could enrich edition/track-list metadata. Its release rows are release editions, not unique audio recordings; they must never be added directly to AUREL's unique-song count. Discogs also contains community-contributed records and images, so images and marketplace/user data require separate rights handling.
+
+Current decision: **not integrated and not queried by AUREL**. Discogs' current API Terms state that access to its API and Content is not permitted for a person below the minimum age of consent in their jurisdiction (and specify 18 in the US). Since this project owner is under 18, do not create or use a Discogs API integration under their account. Any future use of a public data dump must be reviewed separately against the exact dump license and applicable age/contract terms by an eligible adult or organization before ingestion.
+
+- Official API terms and CC0/restricted-data split: https://support.discogs.com/hc/en-us/articles/360009334593-API-Terms-of-Use
+- Official Terms of Service and data-dump licensing distinction: https://support.discogs.com/hc/en-us/articles/360009334333-Terms-of-Service
+- Public monthly dump index: https://data.discogs.com/
+
+Do not use third-party mirrors or crawlers as a workaround for these restrictions. If later approved, import only the explicitly CC0 metadata fields, exclude user/marketplace data and images unless separately licensed, and map release track rows to recording identities with conservative matching.
+
 ### ccMixter Query API — candidate for licensed independent recordings
 
 Status: **API and licensing model reviewed; not yet integrated or approved for playback in AUREL.**
