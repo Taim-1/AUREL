@@ -165,24 +165,11 @@ class CatalogIdentity {
 
   static String _normalizeMbid(String value) {
     final normalized = value.trim().toLowerCase();
-    return RegExp(
-      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}
-    final normalized = value.trim().toUpperCase().replaceAll(
-      RegExp(r'[^A-Z0-9]'),
-      '',
+    if (normalized.length != 36) return '';
+    final pattern = RegExp(
+      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}',
     );
-    // ISRC is exactly 12 characters: country (2), registrant (3),
-    // year (2), and designation (5). Reject malformed IDs so a bad
-    // provider field cannot collapse unrelated recordings into one group.
-    return RegExp(r'^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$').hasMatch(normalized)
-        ? normalized
-        : '';
-  }
-}
-,
-    ).hasMatch(normalized)
-        ? normalized
-        : '';
+    return pattern.hasMatch(normalized) ? normalized : '';
   }
 
   static String _normalizeIsrc(String value) {
@@ -193,7 +180,8 @@ class CatalogIdentity {
     // ISRC is exactly 12 characters: country (2), registrant (3),
     // year (2), and designation (5). Reject malformed IDs so a bad
     // provider field cannot collapse unrelated recordings into one group.
-    return RegExp(r'^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$').hasMatch(normalized)
+    return RegExp(r'^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}').hasMatch(normalized) &&
+            normalized.length == 12
         ? normalized
         : '';
   }
