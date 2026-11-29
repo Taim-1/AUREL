@@ -45,6 +45,7 @@ class AurelAccountService {
 
   final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
   final Set<String> _recentHistoryCleanupComplete = <String>{};
+  final Set<String> _legacyDownloadCleanupComplete = <String>{};
 
   FirebaseAuth? _auth;
   FirebaseFirestore? _firestore;
@@ -451,7 +452,6 @@ class AurelAccountService {
       library.doc('favorites').collection('items').get(),
       library.doc('recentlyPlayed').get(),
       library.doc('playlists').collection('items').get(),
-      library.doc('downloads').collection('items').get(),
     ]);
 
     List<Track> readTrackValues(Iterable<dynamic> values) {
@@ -548,17 +548,13 @@ class AurelAccountService {
       }),
     );
     final playlists = loadedPlaylists.whereType<MusicPlaylist>().toList();
-    final downloadHistory = readTracks(
-      results[3] as QuerySnapshot<Map<String, dynamic>>,
-    );
-
     return CloudLibrarySnapshot(
       favorites: readTracks(
         results[0] as QuerySnapshot<Map<String, dynamic>>,
       ),
       recentlyPlayed: recentlyPlayed,
       playlists: playlists,
-      downloadHistory: downloadHistory,
+      downloadHistory: const [],
     );
   }
 
@@ -578,24 +574,17 @@ class AurelAccountService {
         .collection('library');
 
     final remoteFavorites = List<Track>.unmodifiable(favorites);
-    final remotePlaylists = playlists.map((playlist) {
-      final tracks = playlist.tracks
-          .map(_trackForCloudModel)
-          .toList(growable: false);
-      return MusicPlaylist(
-        id: playlist.id,
-        name: playlist.name,
-        tracks: tracks,
-      );
-    }).toList(growable: false);
+    final remotePlaylists =
+        playlists.map(_toCloudPlaylist).toList(growable: false);
 
     await _replaceTrackCollection(
       library.doc('favorites').collection('items'),
       remoteFavorites,
     );
-    await _replaceTrackCollection(
+    await _purgeLegacyDownloadHistory(
+      library.doc('_sync'),
       library.doc('downloads').collection('items'),
-      downloadHistory,
+      user.uid,
     );
     await _writeCloudRecentlyPlayed(
       library.doc('recentlyPlayed'),
@@ -616,6 +605,108 @@ class AurelAccountService {
       },
       SetOptions(merge: true),
     );
+  }
+
+
+  /// Writes only the favourites collection. Called for a favourites change,
+  /// rather than re-uploading every playlist and the listening history.
+  Future<void> saveCloudFavorites(List<Track> favorites) async {
+    final user = currentUser;
+    final firestore = _firestore;
+    if (user == null || firestore == null) return;
+
+    final collection = firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('library')
+        .doc('favorites')
+        .collection('items');
+    await _replaceTrackCollection(collection, favorites);
+  }
+
+  /// Writes one changed playlist and its tracks, avoiding full-library scans.
+  Future<void> saveCloudPlaylist(
+    MusicPlaylist playlist, {
+    required int sortOrder,
+  }) async {
+    final user = currentUser;
+    final firestore = _firestore;
+    if (user == null || firestore == null) return;
+
+    final collection = firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('library')
+        .doc('playlists')
+        .collection('items');
+    await _writePlaylist(collection, _toCloudPlaylist(playlist), sortOrder);
+  }
+
+  /// Deletes one playlist and its child track documents.
+  Future<void> deleteCloudPlaylist(String playlistId) async {
+    final user = currentUser;
+    final firestore = _firestore;
+    if (user == null || firestore == null) return;
+
+    final reference = firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('library')
+        .doc('playlists')
+        .collection('items')
+        .doc(_documentId(playlistId));
+    await _deleteCollectionDocuments(reference.collection('tracks'));
+    await reference.delete();
+  }
+
+  MusicPlaylist _toCloudPlaylist(MusicPlaylist playlist) => MusicPlaylist(
+        id: playlist.id,
+        name: playlist.name,
+        tracks: List<Track>.unmodifiable(
+          playlist.tracks.map(_trackForCloudModel),
+        ),
+      );
+
+  Future<void> _writePlaylist(
+    CollectionReference<Map<String, dynamic>> collection,
+    MusicPlaylist playlist,
+    int sortOrder,
+  ) async {
+    final reference = collection.doc(_documentId(playlist.id));
+    await reference.set(
+      {
+        'id': playlist.id,
+        'name': playlist.name,
+        'playlist': FieldValue.delete(),
+        'trackCount': playlist.tracks.length,
+        'sortOrder': sortOrder,
+        'schemaVersion': 2,
+        'updatedAt': FieldValue.serverTimestamp(),
+      },
+      SetOptions(merge: true),
+    );
+    await _replaceTrackCollection(
+      reference.collection('tracks'),
+      playlist.tracks,
+    );
+  }
+
+  Future<void> _purgeLegacyDownloadHistory(
+    DocumentReference<Map<String, dynamic>> syncDocument,
+    CollectionReference<Map<String, dynamic>> legacyDownloads,
+    String userId,
+  ) async {
+    if (_legacyDownloadCleanupComplete.contains(userId)) return;
+
+    final syncState = await syncDocument.get();
+    if (syncState.data()?['legacyDownloadsPurgedAt'] == null) {
+      await _deleteCollectionDocuments(legacyDownloads);
+      await syncDocument.set(
+        {'legacyDownloadsPurgedAt': FieldValue.serverTimestamp()},
+        SetOptions(merge: true),
+      );
+    }
+    _legacyDownloadCleanupComplete.add(userId);
   }
 
   Future<void> saveCloudRecentlyPlayed(List<Track> tracks) async {
@@ -735,36 +826,8 @@ class AurelAccountService {
       await document.reference.delete();
     }
 
-    for (var start = 0; start < playlists.length; start += 200) {
-      final end = (start + 200).clamp(0, playlists.length).toInt();
-      final batch = _firestore!.batch();
-      for (var index = start; index < end; index++) {
-        final playlist = playlists[index];
-        batch.set(
-          collection.doc(_documentId(playlist.id)),
-          {
-            'id': playlist.id,
-            'name': playlist.name,
-            'playlist': FieldValue.delete(),
-            'trackCount': playlist.tracks.length,
-            'sortOrder': index,
-            'schemaVersion': 2,
-            'updatedAt': FieldValue.serverTimestamp(),
-          },
-          SetOptions(merge: true),
-        );
-      }
-      await batch.commit();
-
-      // Persist each track as its own document. A 1,000-track playlist no
-      // longer becomes one oversized Firestore document.
-      for (var index = start; index < end; index++) {
-        final playlist = playlists[index];
-        await _replaceTrackCollection(
-          collection.doc(_documentId(playlist.id)).collection('tracks'),
-          playlist.tracks,
-        );
-      }
+    for (var index = 0; index < playlists.length; index++) {
+      await _writePlaylist(collection, playlists[index], index);
     }
   }
 

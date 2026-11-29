@@ -265,6 +265,31 @@ class AurelController extends ChangeNotifier {
     });
   }
 
+  Future<void> syncCloudFavorites() {
+    final accountUid = account.currentUser?.uid;
+    if (accountUid == null) return Future<void>.value();
+
+    return _enqueueCloudWrite(accountUid, () {
+      return account.saveCloudFavorites(
+        List<Track>.unmodifiable(favoriteTracks),
+      );
+    });
+  }
+
+  Future<void> syncCloudPlaylist(String playlistId) {
+    final accountUid = account.currentUser?.uid;
+    if (accountUid == null) return Future<void>.value();
+
+    final index = playlists.indexWhere((playlist) => playlist.id == playlistId);
+    return _enqueueCloudWrite(accountUid, () {
+      if (index < 0) return account.deleteCloudPlaylist(playlistId);
+      return account.saveCloudPlaylist(
+        playlists[index],
+        sortOrder: index,
+      );
+    });
+  }
+
   /// History changes are frequent, so they update only the compact history
   /// document instead of rewriting favorites and every playlist on each song.
   Future<void> syncCloudRecentlyPlayed() {
@@ -603,7 +628,7 @@ class AurelController extends ChangeNotifier {
       track,
     );
     await repository.saveFavorites(favoriteTracks);
-    await syncCloudLibrary();
+    await syncCloudFavorites();
     _notifySafely();
   }
 
@@ -620,7 +645,7 @@ class AurelController extends ChangeNotifier {
     );
     playlists = [...playlists, playlist];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
@@ -638,7 +663,7 @@ class AurelController extends ChangeNotifier {
         if (i == index) updated else playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
@@ -661,7 +686,7 @@ class AurelController extends ChangeNotifier {
         if (i == index) updated else playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
@@ -698,7 +723,7 @@ class AurelController extends ChangeNotifier {
         if (i == playlistIndex) updated else playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
@@ -715,14 +740,14 @@ class AurelController extends ChangeNotifier {
           playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
   Future<void> removePlaylist(String playlistId) async {
     playlists = playlists.where((item) => item.id != playlistId).toList();
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 

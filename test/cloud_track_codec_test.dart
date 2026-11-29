@@ -60,7 +60,7 @@ void main() {
       );
       final signed = cloudTrack(
         streamUrl:
-            'https://cdn.example.com/audio.mp3?X-Amz-Signature=private&expires=123',
+            'https://cdn.example.com/audio.mp3?X-Amz-Credential=private&X-Amz-Algorithm=AWS4-HMAC-SHA256',
       );
 
       expect(CloudTrackCodec.toCloudJson(soundCloud)['streamUrl'], isEmpty);
@@ -88,6 +88,20 @@ void main() {
             'https://cdn.example.com/art.jpg?token=temporary-art-token',
         sourceUrl:
             'https://catalog.example.com/track/42?expires=123&signature=temporary',
+      );
+      final json = CloudTrackCodec.toCloudJson(track);
+
+      expect(json['artworkUrl'], isEmpty);
+      expect(json['sourceUrl'], isEmpty);
+    });
+
+
+    test('rejects signed cloud artwork and source links from known URL schemes', () {
+      final track = cloudTrack(
+        artworkUrl:
+            'https://cdn.example.com/art.jpg?X-Goog-Algorithm=GOOG4-RSA-SHA256',
+        sourceUrl:
+            'https://catalog.example.com/track/42?GoogleAccessId=private&Signature=temporary',
       );
       final json = CloudTrackCodec.toCloudJson(track);
 

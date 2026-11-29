@@ -34,8 +34,20 @@ class CloudTrackCodec {
     'sig',
     'token',
     'x-amz-credential',
+    'x-amz-date',
+    'x-amz-expires',
     'x-amz-security-token',
     'x-amz-signature',
+    'x-amz-algorithm',
+    'x-amz-signedheaders',
+    'x-goog-algorithm',
+    'x-goog-credential',
+    'x-goog-date',
+    'x-goog-expires',
+    'x-goog-signature',
+    'googleaccessid',
+    'key-pair-id',
+    'policy',
   };
 
   /// Returns a compact, safe representation for a cloud favourite or playlist.
@@ -105,7 +117,14 @@ class CloudTrackCodec {
     final queryKeys = uri.queryParameters.keys
         .map((key) => key.toLowerCase())
         .toSet();
-    if (queryKeys.any(_sensitiveQueryKeys.contains)) return '';
+    if (queryKeys.any(
+      (key) =>
+          _sensitiveQueryKeys.contains(key) ||
+          key.startsWith('x-amz-') ||
+          key.startsWith('x-goog-'),
+    )) {
+      return '';
+    }
 
     return uri.toString();
   }
