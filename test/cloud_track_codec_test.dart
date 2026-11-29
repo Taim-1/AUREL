@@ -16,11 +16,15 @@ Track cloudTrack({
   String? localPath = '/private/local/audio.mp3',
   List<Track> alternatives = const [],
   String title = 'Cloud track',
+  String artworkUrl = '',
+  String sourceUrl = '',
 }) =>
     Track(
       id: id,
       title: title,
       artist: 'AUREL Artist',
+      artworkUrl: artworkUrl,
+      sourceUrl: sourceUrl,
       providerId: provider,
       providerName: provider,
       streamUrl: streamUrl,
@@ -79,7 +83,7 @@ void main() {
 
 
     test('strips signed artwork and source URLs from cloud data', () {
-      final track = cloudTrack().copyWith(
+      final track = cloudTrack(
         artworkUrl:
             'https://cdn.example.com/art.jpg?token=temporary-art-token',
         sourceUrl:

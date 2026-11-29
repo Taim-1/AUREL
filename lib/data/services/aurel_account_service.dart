@@ -510,8 +510,15 @@ class AurelAccountService {
         final legacyPlaylist = data['playlist'];
         if (legacyPlaylist is Map) {
           try {
-            return MusicPlaylist.fromJson(
+            final legacy = MusicPlaylist.fromJson(
               Map<String, dynamic>.from(legacyPlaylist),
+            );
+            return MusicPlaylist(
+              id: legacy.id,
+              name: legacy.name,
+              tracks: List<Track>.unmodifiable(
+                legacy.tracks.map(_trackForCloudModel),
+              ),
             );
           } catch (_) {
             return null;
