@@ -854,15 +854,13 @@ class Track {
   );
 }
 
-bool _isValidMusicBrainzId(String value) => RegExp(
-  r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}
-
-bool _isSecureHttpsUrl(String value) {
-  final uri = Uri.tryParse(value.trim());
-  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+bool _isValidMusicBrainzId(String value) {
+  final normalized = value.trim();
+  return normalized.length == 36 &&
+      RegExp(
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+      ).hasMatch(normalized);
 }
-,
-).hasMatch(value.trim());
 
 bool _isSecureHttpsUrl(String value) {
   final uri = Uri.tryParse(value.trim());
