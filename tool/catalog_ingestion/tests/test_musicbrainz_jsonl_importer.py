@@ -13,6 +13,7 @@ from tool.catalog_ingestion.musicbrainz_jsonl_importer import (
     Batch,
     ImportStats,
     clean_mbid,
+    clean_isrcs,
     import_entity_dump,
     handle_artist,
     handle_recording,
@@ -148,6 +149,25 @@ class MusicBrainzImporterTests(unittest.TestCase):
     def test_invalid_mbid_is_rejected(self):
         self.assertIsNone(clean_mbid("not-an-mbid"))
         self.assertEqual(clean_mbid(RECORDING_A), RECORDING_A)
+
+    def test_isrc_cleaning_requires_standard_shape_and_deduplicates(self):
+        self.assertEqual(
+            clean_isrcs(
+                [
+                    "US-ABC-24-00001",
+                    "usabc2400001",
+                    "123456789012",
+                    "USABC2X00001",
+                    "US-ABC-24-0000A",
+                    None,
+                ]
+            ),
+            ("USABC2400001",),
+        )
+
+    def test_isrc_cleaning_rejects_non_list_payloads(self):
+        self.assertEqual(clean_isrcs(None), ())
+        self.assertEqual(clean_isrcs("USABC2400001"), ())
 
     def test_only_cc0_core_fields_are_selected(self):
         row, artists = parse_recording_entity(

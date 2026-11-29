@@ -15,6 +15,7 @@ from typing import Any, Protocol
 MUSICBRAINZ_SIGNING_FINGERPRINT = "D5E63B4BDCCE195642948684B8FC2375C777580F"
 ENTITY_MEMBER_PREFIX = "mbdump/"
 SNAPSHOT_ID_PATTERN = re.compile(r"^\d{8}-\d{6}$")
+ISRC_PATTERN = re.compile(r"^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$")
 
 
 class DumpFormatError(RuntimeError):
@@ -49,7 +50,7 @@ def clean_isrcs(value: Any) -> tuple[str, ...]:
     result: set[str] = set()
     for item in value:
         normalized = re.sub(r"[-\s]", "", clean_text(item)).upper()
-        if len(normalized) == 12 and normalized.isalnum():
+        if ISRC_PATTERN.fullmatch(normalized):
             result.add(normalized)
     return tuple(sorted(result))
 
