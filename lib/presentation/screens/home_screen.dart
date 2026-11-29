@@ -376,10 +376,10 @@ class _FeaturedMusicCard extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(19, 18, 17, 18),
                 child: Row(
                   children: [
-                    Expanded(
+                    const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
+                        children: const [
                           Text(
                             'FEATURED FOR YOU',
                             style: const TextStyle(
