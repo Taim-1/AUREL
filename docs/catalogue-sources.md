@@ -5,6 +5,24 @@ This document describes the default provider configuration. A free API does not 
 ## Large-scale catalog sources reviewed (2026-11-29)
 
 ### MusicBrainz core database — primary metadata expansion candidate
+### MusicBrainz JSON entity dumps — preferred ingestion format
+
+MetaBrainz also publishes JSONL dumps twice weekly. These are easier to stream through a purpose-built importer than restoring a complete PostgreSQL mirror. Most entity data is CC0; the `annotation`, `genres`, `ratings` and `tags` fields are CC BY-NC-SA 3.0 and are not part of AUREL's baseline index.
+
+Important import detail: the Recording JSON dump contains standalone recordings only. Recordings attached to releases are embedded in the Release dump. Consume both, use the MusicBrainz Recording MBID as the identity key and deduplicate by MBID; preserve release-track appearance separately. Do not add a second copy of an embedded recording just because the same MBID is in another source file.
+
+- JSON dump schema and file semantics: https://musicbrainz.org/doc/Development/JSON_Data_Dumps
+- MetaBrainz dataset formats and update schedule: https://metabrainz.org/datasets/postgres-dumps
+
+### ListenBrainz public listens — aggregate popularity candidate
+
+ListenBrainz's public listen data is published under CC0. Full listens dumps are published around twice per month, with incremental dumps daily. AUREL may derive a global aggregate count per MusicBrainz Recording MBID from the public records, but must not import or display individual users' listening histories or user identities. Listen events are evidence for popularity; they are not extra song records.
+
+Use only aggregated per-recording statistics in AUREL's popularity index. Rebuild or reconcile aggregates against full snapshots because deleted listens are not fully represented in incremental dumps.
+
+- Data downloads and CC0 status: https://listenbrainz.org/data/
+- Dump layout and incremental caveats: https://listenbrainz.readthedocs.io/en/latest/users/listenbrainz-dumps.html
+
 
 MusicBrainz publishes signed database snapshots. Its `mbdump.tar.bz2` core database contains Artist, Release and Recording entities and is released under CC0. The official live statistics page reported 41,174,737 recordings and 59,310,516 tracks on 2026-11-29. These are different entity types: a track is a position/appearance on a release, not necessarily a unique recording. AUREL must never present the 59.3m track rows as 59.3m distinct songs.
 

@@ -7,10 +7,7 @@ import 'catalog_identity.dart';
 /// Some catalogue APIs can return overlapping or repeated pages. Counting
 /// provider rows alone would let those pages keep Home paginating forever.
 class DiscoveryPagination {
-  DiscoveryPagination({
-    required this.pageSize,
-    required this.playableSources,
-  }) {
+  DiscoveryPagination({required this.pageSize, required this.playableSources}) {
     if (pageSize <= 0) {
       throw ArgumentError.value(pageSize, 'pageSize', 'Must be positive.');
     }
@@ -34,10 +31,7 @@ class DiscoveryPagination {
   /// The page result is memoized per source so cache expiry/re-fetching the
   /// same page cannot consume its identities twice and incorrectly stop a
   /// still-valid feed.
-  bool hasMore(
-    Map<String, List<Track>> sourceTracks, {
-    required int page,
-  }) {
+  bool hasMore(Map<String, List<Track>> sourceTracks, {required int page}) {
     if (page < 0) {
       throw ArgumentError.value(page, 'page', 'Must not be negative.');
     }
@@ -79,3 +73,4 @@ class DiscoveryPagination {
     return hasMore;
   }
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

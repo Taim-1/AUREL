@@ -179,19 +179,6 @@ jobs:
       - name: Generate AUREL launcher icons
         run: dart run flutter_launcher_icons
 
-      - name: Emit canonical formatting for changed catalogue Dart files
-        shell: bash
-        run: |
-          echo "__AUREL_FILE_DISCOVERY_START__"
-          dart format --output=show lib/data/catalog/discovery_pagination.dart
-          echo "__AUREL_FILE_DISCOVERY_END__"
-          echo "__AUREL_FILE_SERVICE_START__"
-          dart format --output=show lib/data/catalog/music_catalog_service.dart
-          echo "__AUREL_FILE_SERVICE_END__"
-          echo "__AUREL_FILE_TEST_START__"
-          dart format --output=show test/discovery_pagination_test.dart
-          echo "__AUREL_FILE_TEST_END__"
-
       - name: Check formatting of changed Dart sources
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}

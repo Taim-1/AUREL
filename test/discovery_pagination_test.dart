@@ -47,12 +47,7 @@ void main() {
         }, page: 1),
         isTrue,
       );
-      expect(
-        pagination.hasMore({
-          'Audius': const [],
-        }, page: 2),
-        isFalse,
-      );
+      expect(pagination.hasMore({'Audius': const []}, page: 2), isFalse);
     });
 
     test('stops when the provider repeats an earlier full page', () {
@@ -114,17 +109,17 @@ void main() {
       );
     });
 
-    test('metadata providers outside the playable set cannot keep it alive', () {
-      expect(
-        pagination.hasMore({
-          'ListenBrainz': [
-            track(id: 'metadata-1'),
-            track(id: 'metadata-2'),
-          ],
-        }, page: 0),
-        isFalse,
-      );
-    });
+    test(
+      'metadata providers outside the playable set cannot keep it alive',
+      () {
+        expect(
+          pagination.hasMore({
+            'ListenBrainz': [track(id: 'metadata-1'), track(id: 'metadata-2')],
+          }, page: 0),
+          isFalse,
+        );
+      },
+    );
 
     test('re-fetching a page does not consume its progress twice', () {
       final firstPage = [track(id: 'a1'), track(id: 'a2')];
@@ -151,3 +146,4 @@ void main() {
     });
   });
 }
+Formatted 1 file (1 changed) in 0.01 seconds.

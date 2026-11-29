@@ -73,14 +73,9 @@ class MusicCatalogService {
   // Track unique playable recordings per source across sequential discovery
   // pages. This prevents a provider repeating a full page from creating an
   // endless Home feed.
-  late final DiscoveryPagination _discoveryPagination =
-      DiscoveryPagination(
+  late final DiscoveryPagination _discoveryPagination = DiscoveryPagination(
     pageSize: pageSize,
-    playableSources: const {
-      'Jamendo',
-      'Audius',
-      'Jamendo genre discovery',
-    },
+    playableSources: const {'Jamendo', 'Audius', 'Jamendo genre discovery'},
   );
 
   // Jamendo documents these as featured genre families for music discovery.
@@ -349,13 +344,10 @@ class MusicCatalogService {
         .toList(growable: false);
     final result = CatalogPage(
       tracks: popularityRanked,
-      hasMore: _discoveryPagination.hasMore(
-        {
-          for (final entry in collected.sources.entries)
-            entry.key: entry.value.tracks,
-        },
-        page: page,
-      ),
+      hasMore: _discoveryPagination.hasMore({
+        for (final entry in collected.sources.entries)
+          entry.key: entry.value.tracks,
+      }, page: page),
       sourceCounts: pageResult.sourceCounts,
       sourceErrors: pageResult.sourceErrors,
     );
@@ -673,3 +665,4 @@ class _CatalogCacheEntry {
   final CatalogPage page;
   final DateTime expiresAt;
 }
+Formatted 1 file (1 changed) in 0.01 seconds.
