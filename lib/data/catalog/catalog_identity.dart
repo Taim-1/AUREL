@@ -162,6 +162,18 @@ class CatalogIdentity {
     ...track.recordingIsrcs,
   ].map(_normalizeIsrc).where((value) => value.isNotEmpty).toSet();
 
-  static String _normalizeIsrc(String value) =>
-      value.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  static String _normalizeIsrc(String value) {
+    final normalized = value.trim().toUpperCase().replaceAll(
+      RegExp(r'[^A-Z0-9]'),
+      '',
+    );
+    // ISRC is exactly 12 characters: country (2), registrant (3),
+    // year (2), and designation (5). Reject malformed IDs so a bad
+    // provider field cannot collapse unrelated recordings into one group.
+    return RegExp(r'^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}
+}
+).hasMatch(normalized)
+        ? normalized
+        : '';
+  }
 }
