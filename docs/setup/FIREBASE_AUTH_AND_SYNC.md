@@ -31,6 +31,26 @@ The Spark plan provides no-cost authentication options and a limited Firestore q
 
 When Firestore reaches its Spark quota, cloud reads/writes can be unavailable until the quota resets. AUREL must preserve local user data, queue or pause sync safely, surface a clear sync status and never prompt the user to enable paid billing.
 
+
+## Flutter runtime configuration
+
+The Dart account service initializes Firebase using explicit `String.fromEnvironment` values. The presence of `google-services.json` by itself does **not** populate these Dart values in this project. Supply the Firebase Android app configuration and Google OAuth Web client ID at Flutter run/build time.
+
+Retrieve the values from Firebase Console → Project settings → Your apps → AUREL Android and from the Google OAuth Web application client configuration. The Firebase API key, App ID, Project ID and Messaging Sender ID are client configuration identifiers; do not use a service-account JSON/private key or provider secret here.
+
+For local development, set shell environment variables without writing the values into source files, then run:
+
+    flutter run \
+      --dart-define=AUREL_FIREBASE_API_KEY="$AUREL_FIREBASE_API_KEY" \
+      --dart-define=AUREL_FIREBASE_APP_ID="$AUREL_FIREBASE_APP_ID" \
+      --dart-define=AUREL_FIREBASE_PROJECT_ID="$AUREL_FIREBASE_PROJECT_ID" \
+      --dart-define=AUREL_FIREBASE_MESSAGING_SENDER_ID="$AUREL_FIREBASE_MESSAGING_SENDER_ID" \
+      --dart-define=AUREL_GOOGLE_SERVER_CLIENT_ID="$AUREL_GOOGLE_SERVER_CLIENT_ID"
+
+The same `--dart-define` arguments are required for a future local release build. Do not commit the values, put them into Dart constants, upload a service-account private key, or paste them into chat. When any required Firebase value is absent, AUREL deliberately keeps cloud account sync disabled and continues in local guest mode.
+
+`google-services.json` can remain in the local Android project if native Firebase plugins require it, but it does not replace these compile-time Dart definitions. Google Sign-In also needs the correct SHA-1/SHA-256 fingerprint for the actual signing certificate; the GitHub Actions debug certificate fingerprint is not the same as a local or future release signing certificate.
+
 ## Firebase CLI deployment
 
 The repository's firebase.json intentionally includes Firestore rules only. Deploy only those rules:

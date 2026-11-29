@@ -459,8 +459,9 @@ class AurelAccountService {
       for (final raw in values) {
         if (raw is! Map) continue;
         try {
-          final restored = Track.fromJson(Map<String, dynamic>.from(raw));
-          tracks.add(Track.fromJson(CloudTrackCodec.toCloudJson(restored)));
+          tracks.add(
+            CloudTrackCodec.fromCloudJson(Map<String, dynamic>.from(raw)),
+          );
         } catch (_) {
           // Ignore one malformed cloud record without losing the library.
         }

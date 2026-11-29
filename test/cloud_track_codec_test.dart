@@ -109,6 +109,40 @@ void main() {
       expect(json['sourceUrl'], isEmpty);
     });
 
+
+    test('restores legacy downloaded records without reintroducing local audio', () {
+      final legacy = cloudTrack(
+        id: 'jamendo-legacy-download',
+        provider: 'jamendo',
+        downloaded: true,
+        localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/old.mp3',
+        streamUrl: 'https://api.jamendo.com/v3.0/tracks/legacy.mp3',
+      );
+
+      final restored = CloudTrackCodec.fromCloudJson(legacy.toJson());
+
+      expect(restored.isDownloaded, isFalse);
+      expect(restored.localPath, isNull);
+      expect(restored.downloadUrl, isEmpty);
+      expect(restored.downloadAllowed, isFalse);
+      expect(restored.streamUrl, isEmpty);
+      expect(restored.canPlay, isFalse);
+    });
+
+    test('restores a standard online favourite without a stale local path', () {
+      final legacy = cloudTrack(
+        id: 'audius-legacy-favorite',
+        localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
+      );
+
+      final restored = CloudTrackCodec.fromCloudJson(legacy.toJson());
+
+      expect(restored.isDownloaded, isFalse);
+      expect(restored.localPath, isNull);
+      expect(restored.canPlay, isTrue);
+      expect(restored.streamUrl, legacy.streamUrl);
+    });
+
     test('history is newest-first, bounded by count and Firestore document bytes', () {
       final tracks = List<Track>.generate(
         CloudTrackCodec.maxRecentTracks + 10,

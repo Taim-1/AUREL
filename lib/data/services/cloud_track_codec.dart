@@ -76,6 +76,14 @@ class CloudTrackCodec {
     return json;
   }
 
+  /// Restores legacy/local/cloud JSON through the same streaming-only
+  /// policy. Old offline flags, local paths, signed URLs and credential headers
+  /// cannot re-enter the player after reinstall or account migration.
+  static Track fromCloudJson(Map<String, dynamic> source) {
+    final restored = Track.fromJson(Map<String, dynamic>.from(source));
+    return Track.fromJson(toCloudJson(restored));
+  }
+
   /// Encodes newest-first listening history while keeping below Firestore's
   /// 1 MiB single-document limit with room for document/index overhead.
   static List<Map<String, dynamic>> encodeRecentHistory(

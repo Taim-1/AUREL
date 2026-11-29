@@ -11,6 +11,7 @@ import '../catalog/catalog_ranking.dart';
 import '../catalog/local_track_priority.dart';
 import '../repositories/library_repository.dart';
 import 'aurel_account_service.dart';
+import 'cloud_track_codec.dart';
 import 'download_service.dart';
 import '../catalog/providers/jamendo_service.dart';
 import '../catalog/music_catalog_service.dart';
@@ -46,6 +47,22 @@ class AurelController extends ChangeNotifier {
   }
 
   String? _lastHistoryTrackId;
+
+  List<Track> _sanitizeLibraryTracks(Iterable<Track> tracks) =>
+      List<Track>.unmodifiable(
+        tracks.map((track) => CloudTrackCodec.fromCloudJson(track.toJson())),
+      );
+
+  List<MusicPlaylist> _sanitizeLibraryPlaylists(
+    Iterable<MusicPlaylist> source,
+  ) =>
+      List<MusicPlaylist>.unmodifiable(
+        source.map(
+          (playlist) => playlist.copyWith(
+            tracks: _sanitizeLibraryTracks(playlist.tracks),
+          ),
+        ),
+      );
 
   void _onPlaybackChanged() {
     if (_disposed) return;
@@ -182,15 +199,20 @@ class AurelController extends ChangeNotifier {
     await lyrics.initialize();
     await repository.setAccountScope(account.currentUser?.uid);
     _activeLibraryUid = account.currentUser?.uid;
-    favoriteTracks = await repository.loadFavorites();
+    favoriteTracks = _sanitizeLibraryTracks(await repository.loadFavorites());
     // Streaming-only policy: remove legacy AUREL-managed audio files.
     await downloads.clearManagedDownloads();
     downloadedTracks = const [];
     await repository.saveDownloads(const []);
-    recentlyPlayed = await repository.loadRecentlyPlayed();
+    recentlyPlayed = _sanitizeLibraryTracks(
+      await repository.loadRecentlyPlayed(),
+    );
     previouslyDownloadedTracks = const [];
     await repository.saveDownloadHistory(const []);
-    playlists = await repository.loadPlaylists();
+    playlists = _sanitizeLibraryPlaylists(await repository.loadPlaylists());
+    await repository.saveFavorites(favoriteTracks);
+    await repository.saveRecentlyPlayed(recentlyPlayed);
+    await repository.savePlaylists(playlists);
     // Offline audio copies are no longer part of the AUREL product.
     offlineMode = false;
     await repository.saveOfflineMode(false);
@@ -211,10 +233,19 @@ class AurelController extends ChangeNotifier {
     // signing in on the same device never inherit one another's library.
     if (_activeLibraryUid != userId) {
       await repository.setAccountScope(userId);
-      favoriteTracks = await repository.loadFavorites();
-      recentlyPlayed = await repository.loadRecentlyPlayed();
+      favoriteTracks = _sanitizeLibraryTracks(
+        await repository.loadFavorites(),
+      );
+      recentlyPlayed = _sanitizeLibraryTracks(
+        await repository.loadRecentlyPlayed(),
+      );
       previouslyDownloadedTracks = const [];
-      playlists = await repository.loadPlaylists();
+      playlists = _sanitizeLibraryPlaylists(
+        await repository.loadPlaylists(),
+      );
+      await repository.saveFavorites(favoriteTracks);
+      await repository.saveRecentlyPlayed(recentlyPlayed);
+      await repository.savePlaylists(playlists);
       _activeLibraryUid = userId;
     }
 
