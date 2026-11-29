@@ -82,6 +82,73 @@ void main() {
   });
 
 
+
+  test('uses separate ListenBrainz popularity cursors and preserves provenance', () async {
+    final receivedCursors = <String?>[];
+    final receivedWindows = <String?>[];
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          receivedCursors.add(options.queryParameters['cursor'] as String?);
+          receivedWindows.add(options.queryParameters['window'] as String?);
+          final cursor = options.queryParameters['cursor'] as String?;
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'items': [
+                  {
+                    'mbid': cursor == null
+                        ? '32345678-1234-4234-8234-123456789abc'
+                        : '42345678-1234-4234-8234-123456789abc',
+                    'title': 'Popular recording',
+                    'artist_credit': 'AUREL Test Artist',
+                    'length_ms': 210000,
+                    'isrcs': ['USABC2600001'],
+                    'popularity_listen_count': 12345,
+                    'popularity_window': '30d',
+                    'popularity_source': 'listenbrainz',
+                    'popularity_scope': 'ListenBrainz public community',
+                  },
+                ],
+                'next_cursor': cursor == null ? 'listenbrainz-30d-cursor' : null,
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    final service = AurelRemoteCatalogService(
+      dio: dio,
+      baseUrl: 'https://catalog.example.com',
+    );
+
+    final firstPage = await service.popular(window: '30d');
+    expect(firstPage, hasLength(1));
+    expect(firstPage.single.popularityTier, 5);
+    expect(firstPage.single.popularityRank, 1);
+    expect(firstPage.single.popularitySource, 'listenbrainz');
+    expect(firstPage.single.popularityChart, 'ListenBrainz 30d public listens');
+    expect(
+      firstPage.single.popularityScope,
+      'ListenBrainz public community',
+    );
+    expect(firstPage.single.canPlay, isFalse);
+    expect(service.hasMoreAfterPopularPage('30d', 0), isTrue);
+    expect(service.hasMoreAfterPopularPage('90d', 0), isFalse);
+
+    final secondPage = await service.popular(window: '30d', page: 1);
+    expect(secondPage, hasLength(1));
+    expect(secondPage.single.popularityRank, 51);
+    expect(receivedCursors, [null, 'listenbrainz-30d-cursor']);
+    expect(receivedWindows, ['30d', '30d']);
+    expect(service.hasMoreAfterPopularPage('30d', 1), isFalse);
+  });
+
+
   test('remote index results are metadata-only and never playable', () {
     final track = Track.fromAurelCatalogIndex({
       'mbid': '12345678-1234-4234-8234-123456789abc',

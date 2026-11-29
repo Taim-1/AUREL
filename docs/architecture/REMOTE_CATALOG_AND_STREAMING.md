@@ -9,8 +9,7 @@ The app may persist small user-owned data such as favorites, playlist entries,
 playback position, and recently played IDs. Search pages and artwork should
 use bounded caches. Audio is streamed from the authorized provider when the
 user presses Play. The audio player may buffer short segments for continuous
-playback, but AUREL must not turn a stream into a permanent local file unless
-the user explicitly requests an offline copy and that exact source allows it.
+playback, but permanent offline audio saving is disabled in AUREL.
 
 ## Remote index architecture
 

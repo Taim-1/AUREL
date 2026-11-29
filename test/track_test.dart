@@ -413,6 +413,31 @@ void main() {
       });
 
 
+
+
+      test('imports ListenBrainz popularity as metadata-only evidence', () {
+        final track = Track.fromAurelCatalogIndex({
+          'mbid': '52345678-1234-4234-8234-123456789abc',
+          'title': 'Popular song',
+          'artist_credit': 'AUREL Artist',
+          'isrcs': ['USABC2600005'],
+          'popularity_listen_count': 8200,
+          'popularity_window': '90d',
+          'popularity_source': 'listenbrainz',
+          'popularity_scope': 'ListenBrainz public community',
+        }, popularityRank: 4);
+
+        expect(track.popularityTier, 5);
+        expect(track.popularityRank, 4);
+        expect(track.popularitySource, 'listenbrainz');
+        expect(track.popularityChart, 'ListenBrainz 90d public listens');
+        expect(track.popularityScope, 'ListenBrainz public community');
+        expect(track.popularityScore, 8200);
+        expect(track.canPlay, isFalse);
+        expect(track.isMetadataOnly, isTrue);
+      });
+
+
       test('marks openly licensed audio as playable and downloadable', () {
         final track = Track.fromWikimediaCommons(
           pageId: '98765',
