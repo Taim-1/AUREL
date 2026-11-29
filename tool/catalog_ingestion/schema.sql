@@ -286,10 +286,6 @@ SELECT
         AS indexed_artists,
     (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity)::BIGINT
         AS listenbrainz_popularity_backed_recordings,
-    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_30d)::BIGINT
-        AS listenbrainz_recent_30d_recordings,
-    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_90d)::BIGINT
-        AS listenbrainz_recent_90d_recordings,
     (SELECT COUNT(DISTINCT canonical_recording_mbid)
        FROM aurel_mb_canonical_recording_redirects AS redirect
        JOIN aurel_mb_canonical_catalog_state AS state
@@ -378,3 +374,32 @@ FROM aurel_listenbrainz_current_daily_recording_popularity
 WHERE listen_date >= ((now() AT TIME ZONE 'UTC')::date - 89)
   AND listen_date <= (now() AT TIME ZONE 'UTC')::date
 GROUP BY recording_mbid;
+
+
+-- Re-create the progress view only after the 30-day and 90-day views exist.
+CREATE OR REPLACE VIEW aurel_catalog_target_progress AS
+SELECT
+    (SELECT COUNT(*) FROM aurel_mb_recordings)::BIGINT
+        AS unique_metadata_recordings,
+    (SELECT COUNT(*) FROM aurel_mb_release_track_appearances)::BIGINT
+        AS release_track_appearances,
+    (SELECT COUNT(*) FROM aurel_mb_artists)::BIGINT
+        AS indexed_artists,
+    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity)::BIGINT
+        AS listenbrainz_popularity_backed_recordings,
+    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_30d)::BIGINT
+        AS listenbrainz_recent_30d_recordings,
+    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_90d)::BIGINT
+        AS listenbrainz_recent_90d_recordings,
+    (SELECT COUNT(DISTINCT canonical_recording_mbid)
+       FROM aurel_mb_canonical_recording_redirects AS redirect
+       JOIN aurel_mb_canonical_catalog_state AS state
+         ON state.state_key = 'recording-canonical'
+        AND state.active_snapshot_id = redirect.snapshot_id)::BIGINT
+        AS canonical_popularity_groups,
+    (SELECT COUNT(*) FROM aurel_catalog_playback_candidates)::BIGINT
+        AS provider_track_copies,
+    (SELECT COUNT(*) FROM aurel_catalog_playable_recordings)::BIGINT
+        AS unique_currently_playable_recordings,
+    (SELECT COUNT(*) FROM aurel_catalog_downloadable_recordings)::BIGINT
+        AS unique_currently_downloadable_recordings;

@@ -319,8 +319,8 @@ class ListenBrainzPopularityTests(unittest.TestCase):
             def fake_stream(_path, skip_until_line=0):
                 rows = [
                     listen(RECORDING_A, listened_at=epoch_for(date(2023, 11, 16))),
-                    listen(RECORDING_A, listened_at=epoch_for(date(2023, 8, 18))),
-                    listen(RECORDING_B, listened_at=epoch_for(date(2023, 8, 17))),
+                    listen(RECORDING_A, listened_at=epoch_for(date(2023, 8, 19))),
+                    listen(RECORDING_B, listened_at=epoch_for(date(2023, 8, 18))),
                 ]
                 for line, payload in enumerate(rows, start=1):
                     if line > skip_until_line:
@@ -343,7 +343,7 @@ class ListenBrainzPopularityTests(unittest.TestCase):
                 store.current_daily_counts(),
                 {
                     (RECORDING_A, date(2023, 11, 16)): 1,
-                    (RECORDING_A, date(2023, 8, 18)): 1,
+                    (RECORDING_A, date(2023, 8, 19)): 1,
                 },
             )
 
@@ -527,7 +527,7 @@ class ListenBrainzPopularityTests(unittest.TestCase):
                     archive,
                     snapshot_id="full-older",
                     dump_kind="full",
-                    window_end_date(date(2023, 11, 15)),
+                    window_end_date=date(2023, 11, 15),
                 )
 
         self.assertFalse(stats.activated_full_snapshot)

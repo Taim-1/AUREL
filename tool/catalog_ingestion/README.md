@@ -202,9 +202,9 @@ must be reviewed separately.
 
 The metadata importers above never create playback permission. An audio
 candidate must be matched to a real MusicBrainz Recording MBID and inserted
-into \`aurel_catalog_playback_candidates\` only after a provider adapter has
+into `aurel_catalog_playback_candidates` only after a provider adapter has
 checked the exact item. Provider-wide permission is held separately in
-\`aurel_catalog_provider_policies\`.
+`aurel_catalog_provider_policies`.
 
 Before the app can call a candidate playable, all of these conditions must
 hold:

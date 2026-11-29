@@ -226,6 +226,11 @@ def import_popularity_dump(
         snapshot_id,
         dump_kind,
     )
+    if last_line > 0 and checkpoint_date is None:
+        raise ValueError(
+            "This checkpoint predates daily popularity tracking and cannot be "
+            "resumed safely. Import a fresh full snapshot with a new snapshot_id."
+        )
     if checkpoint_date is not None and checkpoint_date != anchor_date:
         raise ValueError(
             "The supplied window_end_date differs from the date recorded in "
@@ -405,7 +410,8 @@ class PostgresListenBrainzStore:
                                 active_full_window_end_date = EXCLUDED.active_full_window_end_date,
                                 latest_incremental_window_end_date = NULL,
                                 updated_at = now()
-                            WHERE EXCLUDED.active_full_window_end_date >
+                            WHERE aurel_listenbrainz_catalog_state.active_full_window_end_date IS NULL
+                               OR EXCLUDED.active_full_window_end_date >
                                   aurel_listenbrainz_catalog_state.active_full_window_end_date
                             RETURNING active_full_snapshot_id
                             """,
