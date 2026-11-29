@@ -158,10 +158,6 @@ class AurelController extends ChangeNotifier {
   String? _lyricsTrackId;
   int _lyricsRequestGeneration = 0;
 
-  final Set<String> downloadingIds = {};
-  final Map<String, double> downloadProgress = {};
-  final Map<String, CancelToken> _downloadTokens = {};
-
   bool isLoadingDiscover = false;
   bool isLoadingMoreDiscover = false;
   bool hasMoreDiscover = true;
@@ -187,16 +183,13 @@ class AurelController extends ChangeNotifier {
     await repository.setAccountScope(account.currentUser?.uid);
     _activeLibraryUid = account.currentUser?.uid;
     favoriteTracks = await repository.loadFavorites();
-    final storedDownloads = await repository.loadDownloads();
-    downloadedTracks = await downloads.validateSavedDownloads(storedDownloads);
-    await repository.saveDownloads(downloadedTracks);
+    // Streaming-only policy: remove legacy AUREL-managed audio files.
+    await downloads.clearManagedDownloads();
+    downloadedTracks = const [];
+    await repository.saveDownloads(const []);
     recentlyPlayed = await repository.loadRecentlyPlayed();
-    previouslyDownloadedTracks = await repository.loadDownloadHistory();
-    previouslyDownloadedTracks = _mergeDownloadHistory(
-      previouslyDownloadedTracks,
-      downloadedTracks,
-    );
-    await repository.saveDownloadHistory(previouslyDownloadedTracks);
+    previouslyDownloadedTracks = const [];
+    await repository.saveDownloadHistory(const []);
     playlists = await repository.loadPlaylists();
     offlineMode = await repository.loadOfflineMode();
     if (account.isSignedIn) {
@@ -218,7 +211,7 @@ class AurelController extends ChangeNotifier {
       await repository.setAccountScope(userId);
       favoriteTracks = await repository.loadFavorites();
       recentlyPlayed = await repository.loadRecentlyPlayed();
-      previouslyDownloadedTracks = await repository.loadDownloadHistory();
+      previouslyDownloadedTracks = const [];
       playlists = await repository.loadPlaylists();
       _activeLibraryUid = userId;
     }
@@ -235,10 +228,9 @@ class AurelController extends ChangeNotifier {
         recentlyPlayed,
         cloud.recentlyPlayed,
       ).take(100).toList(growable: false);
-      previouslyDownloadedTracks = _mergeDownloadHistory(
-        previouslyDownloadedTracks,
-        cloud.downloadHistory,
-      );
+      // Older cloud libraries may contain download history, but AUREL no
+      // longer restores offline audio copies.
+      previouslyDownloadedTracks = const [];
 
       final mergedPlaylists = <String, MusicPlaylist>{
         for (final playlist in cloud.playlists) playlist.id: playlist,
@@ -248,7 +240,7 @@ class AurelController extends ChangeNotifier {
 
       await repository.saveFavorites(favoriteTracks);
       await repository.saveRecentlyPlayed(recentlyPlayed);
-      await repository.saveDownloadHistory(previouslyDownloadedTracks);
+      await repository.saveDownloadHistory(const []);
       await repository.savePlaylists(playlists);
       await syncCloudLibrary();
     } catch (error) {
@@ -266,7 +258,7 @@ class AurelController extends ChangeNotifier {
         favorites: List<Track>.unmodifiable(favoriteTracks),
         playlists: List<MusicPlaylist>.unmodifiable(playlists),
         recentlyPlayed: List<Track>.unmodifiable(recentlyPlayed),
-        downloadHistory: List<Track>.unmodifiable(previouslyDownloadedTracks),
+        downloadHistory: const [],
       );
     });
   }
@@ -333,22 +325,6 @@ class AurelController extends ChangeNotifier {
         (track) => keys.add(CatalogIdentity.providerKeyOf(track)),
       ),
     ];
-  }
-
-  List<Track> _mergeDownloadHistory(List<Track> current, List<Track> incoming) {
-    final merged = current.toList(growable: true);
-    for (final track in incoming) {
-      final index = merged.indexWhere(
-        (saved) => CatalogIdentity.matches(saved, track),
-      );
-      if (index < 0) {
-        merged.add(track);
-      } else {
-        // Prefer the latest metadata and provider URL for one recording.
-        merged[index] = track;
-      }
-    }
-    return List<Track>.unmodifiable(merged);
   }
 
   Future<void> refreshDiscover() async {
@@ -929,156 +905,9 @@ class AurelController extends ChangeNotifier {
     }
   }
 
-  Future<String?> downloadTrack(Track track) async {
-    if (offlineMode) return 'Turn off Offline mode to download more music.';
-    if (!track.hasDownloadableSource) {
-      return 'Downloads are not enabled for this track.';
-    }
-    if (downloadedTracks.any((item) => item.id == track.id) ||
-        hasLocalPlayableCopy(track)) {
-      return 'This track is already in your downloads.';
-    }
-    if (downloadingIds.contains(track.id)) {
-      return 'This track is already downloading.';
-    }
-
-    final token = CancelToken();
-    _downloadTokens[track.id] = token;
-    downloadingIds.add(track.id);
-    downloadProgress[track.id] = 0;
-    Track? saved;
-    _notifySafely();
-
-    try {
-      final preparedTrack = await catalog.prepareTrackForDownload(track);
-      saved = await downloads.download(
-        preparedTrack,
-        cancelToken: token,
-        onProgress: (received, total) {
-          if (total <= 0 || token.isCancelled) return;
-          final next = (received / total).clamp(0.0, 1.0).toDouble();
-          final previous = downloadProgress[track.id] ?? 0;
-          if (next >= 1 || next - previous >= 0.03) {
-            downloadProgress[track.id] = next;
-            _notifySafely();
-          }
-        },
-      );
-
-      final updated = [...downloadedTracks, saved];
-      await repository.saveDownloads(updated);
-      downloadedTracks = updated;
-      previouslyDownloadedTracks = _mergeDownloadHistory(
-        previouslyDownloadedTracks,
-        [saved],
-      );
-      try {
-        await repository.saveDownloadHistory(previouslyDownloadedTracks);
-        await syncCloudLibrary();
-      } catch (error) {
-        // A cloud-history write must not undo a successfully downloaded local
-        // file. The actual AUREL download remains usable on this device.
-        cloudSyncError = error.toString().replaceFirst('Exception: ', '');
-      }
-      return null;
-    } catch (error) {
-      if (saved != null) {
-        try {
-          await downloads.delete(saved);
-        } catch (_) {
-          // Keep the original error visible; a stale file can be cleaned up
-          // by the next AUREL-managed download maintenance pass.
-        }
-      }
-      return error.toString();
-    } finally {
-      _downloadTokens.remove(track.id);
-      downloadingIds.remove(track.id);
-      downloadProgress.remove(track.id);
-      _notifySafely();
-    }
-  }
-
-  void cancelDownload(String trackId) {
-    final token = _downloadTokens[trackId];
-    if (token != null && !token.isCancelled) {
-      token.cancel('Cancelled by user');
-    }
-  }
-
-  Future<void> removeDownload(Track track) async {
-    final previous = downloadedTracks;
-    final updated = previous
-        .where((item) => item.id != track.id)
-        .toList(growable: false);
-    if (updated.length == previous.length) return;
-
-    await repository.saveDownloads(updated);
-    downloadedTracks = updated;
-    try {
-      if (playback.currentTrack?.id == track.id) {
-        await playback.removeCurrentTrackFromQueue();
-      }
-      await downloads.delete(track);
-    } catch (_) {
-      downloadedTracks = previous;
-      await repository.saveDownloads(previous);
-      rethrow;
-    }
-    _notifySafely();
-  }
-
-  Future<void> removeDownloadHistoryTrack(Track track) async {
-    final key = CatalogIdentity.providerKeyOf(track);
-    previouslyDownloadedTracks = previouslyDownloadedTracks
-        .where((saved) => CatalogIdentity.providerKeyOf(saved) != key)
-        .toList(growable: false);
-    await repository.saveDownloadHistory(previouslyDownloadedTracks);
-    await syncCloudLibrary();
-    _notifySafely();
-  }
-
-  final Set<String> restoringDownloadIds = {};
-
-  /// Rechecks a previous download against current catalogue permissions and
-  /// refreshes expiring provider URLs before downloading again.
-  Future<String?> redownloadPreviousTrack(Track previous) async {
-    if (offlineMode) {
-      return 'Turn off Offline mode before downloading this track again.';
-    }
-    if (restoringDownloadIds.contains(previous.id)) {
-      return 'This download is already being restored.';
-    }
-
-    restoringDownloadIds.add(previous.id);
-    _notifySafely();
-    try {
-      final query = '${previous.title} ${previous.artist}'.trim();
-      final page = await catalog.search(query, page: 0);
-      final candidates = page.tracks
-          .where((candidate) => CatalogIdentity.matches(previous, candidate))
-          .where((candidate) => candidate.hasDownloadableSource)
-          .toList(growable: false);
-
-      if (candidates.isEmpty) {
-        return 'This recording no longer has a permitted AUREL download source.';
-      }
-
-      Object? lastError;
-      for (final candidate in candidates) {
-        final message = await downloadTrack(candidate);
-        if (message == null) return null;
-        lastError = message;
-      }
-      return lastError?.toString() ??
-          'AUREL could not find a permitted download source for this recording.';
-    } catch (error) {
-      return error.toString().replaceFirst('Exception: ', '');
-    } finally {
-      restoringDownloadIds.remove(previous.id);
-      _notifySafely();
-    }
-  }
+  /// Permanent offline audio saving is disabled by AUREL's streaming-only policy.
+  Future<String?> downloadTrack(Track track) async =>
+      'AUREL streams music online and does not save offline audio files.';
 
   bool get hasLyricsApiKey => lyrics.hasApiKey;
 
@@ -1119,9 +948,6 @@ class AurelController extends ChangeNotifier {
     _disposed = true;
     _discoverCancelToken?.cancel('AUREL is closing');
     _searchCancelToken?.cancel('AUREL is closing');
-    for (final token in _downloadTokens.values) {
-      if (!token.isCancelled) token.cancel('AUREL is closing');
-    }
     playback.removeListener(_onPlaybackChanged);
     playback.dispose();
     super.dispose();

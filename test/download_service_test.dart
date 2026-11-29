@@ -6,6 +6,62 @@ import 'package:aurel/data/models/track.dart';
 import 'package:aurel/data/services/download_service.dart';
 
 void main() {
+
+  group('streaming-only storage policy', () {
+    test('rejects permanent offline audio saving without creating a file', () async {
+      final sandbox = await Directory.systemTemp.createTemp(
+        'aurel-stream-only-',
+      );
+      addTearDown(() => sandbox.delete(recursive: true));
+      final documents = Directory('\${sandbox.path}/documents');
+      await documents.create(recursive: true);
+      final service = DownloadService(
+        documentsDirectoryProvider: () async => documents,
+      );
+      final track = Track(
+        id: 'stream-only-test',
+        title: 'Test recording',
+        artist: 'AUREL Test',
+        streamUrl: 'https://audio.example/track.mp3',
+        downloadUrl: 'https://audio.example/track.mp3',
+        downloadAllowed: true,
+      );
+
+      await expectLater(
+        service.download(track),
+        throwsA(isA<DownloadException>()),
+      );
+      expect(
+        await Directory('\${documents.path}/AUREL Downloads').exists(),
+        isFalse,
+      );
+    });
+
+    test('removes only the legacy AUREL-managed download folder', () async {
+      final sandbox = await Directory.systemTemp.createTemp(
+        'aurel-legacy-cleanup-',
+      );
+      addTearDown(() => sandbox.delete(recursive: true));
+      final documents = Directory('\${sandbox.path}/documents');
+      final managed = Directory('\${documents.path}/AUREL Downloads');
+      final userMusic = Directory('\${sandbox.path}/Music');
+      await managed.create(recursive: true);
+      await userMusic.create(recursive: true);
+      await File('\${managed.path}/legacy.mp3').writeAsString('legacy');
+      final userFile = File('\${userMusic.path}/user-owned.mp3');
+      await userFile.writeAsString('user file');
+
+      final service = DownloadService(
+        documentsDirectoryProvider: () async => documents,
+      );
+      await service.clearManagedDownloads();
+
+      expect(await managed.exists(), isFalse);
+      expect(await userFile.exists(), isTrue);
+    });
+  });
+
+
   group('audioFileExtensionFromUrl', () {
     test('keeps supported audio formats', () {
       expect(

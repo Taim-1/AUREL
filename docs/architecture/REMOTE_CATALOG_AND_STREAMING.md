@@ -49,8 +49,9 @@ the user explicitly requests an offline copy and that exact source allows it.
 - Keep the remote index on the server. Keep user collections compact.
 - Only cache metadata/artwork within bounded cache limits.
 - Normal playback uses the source's supported streaming endpoint.
-- User-requested offline copies remain a separate, explicit action gated by
-  track-level download rights. Jamendo remains stream-only.
+- Permanent offline audio saving is disabled in the current AUREL product.
+  All supported catalog audio is streamed at play time; only short player
+  buffers are permitted and AUREL does not persist audio files.
 - Clearing app cache must not delete user playlists or favorites.
 - The remote metadata index does not grant playback or offline rights.
 
