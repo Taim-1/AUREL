@@ -280,8 +280,10 @@ class AurelController extends ChangeNotifier {
     final accountUid = account.currentUser?.uid;
     if (accountUid == null) return Future<void>.value();
 
-    final index = playlists.indexWhere((playlist) => playlist.id == playlistId);
     return _enqueueCloudWrite(accountUid, () {
+      final index = playlists.indexWhere(
+        (playlist) => playlist.id == playlistId,
+      );
       if (index < 0) return account.deleteCloudPlaylist(playlistId);
       return account.saveCloudPlaylist(
         playlists[index],
@@ -740,14 +742,14 @@ class AurelController extends ChangeNotifier {
           playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudPlaylist(playlist.id);
+    await syncCloudPlaylist(playlistId);
     _notifySafely();
   }
 
   Future<void> removePlaylist(String playlistId) async {
     playlists = playlists.where((item) => item.id != playlistId).toList();
     await repository.savePlaylists(playlists);
-    await syncCloudPlaylist(playlist.id);
+    await syncCloudPlaylist(playlistId);
     _notifySafely();
   }
 
