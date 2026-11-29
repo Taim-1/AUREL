@@ -76,12 +76,7 @@ class _SearchScreenState extends State<SearchScreen> {
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
     final hasQuery = controller.searchQuery.isNotEmpty;
-    final offlineTracks = controller.downloadedTracks
-        .where((track) => track.isDownloaded && track.isLocal && track.canPlay)
-        .toList(growable: false);
-    final artistTracks =
-        controller.offlineMode ? offlineTracks : controller.discoverTracks;
-    final artists = _popularArtists(artistTracks);
+    final artists = _popularArtists(controller.discoverTracks);
 
     if (!_searchFocus.hasFocus &&
         _searchController.text != controller.searchQuery) {
@@ -117,9 +112,7 @@ class _SearchScreenState extends State<SearchScreen> {
               border: InputBorder.none,
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
-              hintText: controller.offlineMode
-                  ? 'Search your offline music...'
-                  : 'Search artists, songs...',
+              hintText: 'Search artists, songs...',
               prefixIcon: const Icon(
                 Icons.search_rounded,
                 color: AurelColors.champagne,
@@ -237,19 +230,6 @@ class _SearchScreenState extends State<SearchScreen> {
                   side: const BorderSide(color: AurelColors.divider),
                   padding: const EdgeInsets.symmetric(vertical: 13),
                 ),
-              ),
-            ),
-        ] else if (controller.offlineMode) ...[
-          const _SectionHeading(title: 'Your Offline Music'),
-          if (offlineTracks.isEmpty)
-            const _SearchMessage(
-              'No music is available offline yet. Download tracks inside AUREL and they will appear here.',
-            )
-          else
-            ...offlineTracks.map(
-              (track) => TrackTile(
-                track: track,
-                queue: offlineTracks,
               ),
             ),
         ] else ...[

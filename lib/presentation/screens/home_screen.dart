@@ -52,13 +52,7 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
-    final localTracks = <String, Track>{
-      for (final track in controller.downloadedTracks)
-        if (track.isDownloaded && track.canPlay) track.id: track,
-    }.values.toList(growable: false);
-    final tracks = controller.offlineMode
-        ? localTracks
-        : controller.discoverTracks;
+    final tracks = controller.discoverTracks;
     Track? featured;
     for (final track in tracks) {
       if (controller.hasPlayableSource(track)) {
@@ -67,22 +61,13 @@ class HomeScreen extends StatelessWidget {
       }
     }
     final featuredTrack = featured;
-    final localTracksById = {
-      for (final track in localTracks) track.id: track,
-    };
-    final recentTracks = controller.offlineMode
-        ? controller.recentlyPlayed
-            .map((track) => localTracksById[track.id])
-            .whereType<Track>()
-            .toList(growable: false)
-        : controller.recentlyPlayed;
+    final recentTracks = controller.recentlyPlayed;
 
     return RefreshIndicator(
       color: AurelColors.champagne,
       backgroundColor: AurelColors.surface,
-      onRefresh: () => controller.offlineMode
-          ? Future<void>.value()
-          : context.read<AurelController>().refreshDiscover(),
+      onRefresh: () =>
+          context.read<AurelController>().refreshDiscover(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -99,7 +84,6 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 18),
           _FeaturedMusicCard(
             track: featured,
-            offline: controller.offlineMode,
             onTap: featuredTrack == null
                 ? () => context.read<AurelController>().selectTab(1)
                 : () => context
@@ -143,11 +127,9 @@ class HomeScreen extends StatelessWidget {
           ],
           const SizedBox(height: 27),
           _SectionHeading(
-            title: controller.offlineMode ? 'Available Offline' : 'Trending Now',
-            action: controller.offlineMode ? null : 'See All',
-            onTap: controller.offlineMode
-                ? null
-                : () => context.read<AurelController>().selectTab(1),
+            title: 'Trending Now',
+            action: 'See All',
+            onTap: () => context.read<AurelController>().selectTab(1),
           ),
           const SizedBox(height: 5),
           if (controller.isLoadingDiscover && tracks.isEmpty)
@@ -159,9 +141,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               ),
             )
-          else if (controller.discoverError != null &&
-              tracks.isEmpty &&
-              !controller.offlineMode)
+          else if (controller.discoverError != null && tracks.isEmpty)
             _MessageCard(
               message: controller.discoverError!,
               action: 'Try again',
@@ -170,14 +150,11 @@ class HomeScreen extends StatelessWidget {
             )
           else if (tracks.isEmpty)
             _MessageCard(
-              message: controller.offlineMode
-                  ? 'Your downloaded songs will appear here.'
-                  : 'Music recommendations will appear here when the catalogue is available.',
-              action: controller.offlineMode ? null : 'Refresh',
-              onTap: controller.offlineMode
-                  ? null
-                  : () =>
-                      context.read<AurelController>().refreshDiscover(),
+              message:
+                  'Music recommendations will appear here when the catalogue is available.',
+              action: 'Refresh',
+              onTap: () =>
+                  context.read<AurelController>().refreshDiscover(),
             )
           else ...[
             ...tracks.take(6).map(
@@ -186,7 +163,7 @@ class HomeScreen extends StatelessWidget {
                     queue: tracks,
                   ),
                 ),
-            if (!controller.offlineMode && controller.hasMoreDiscover)
+            if (controller.hasMoreDiscover)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: OutlinedButton(
@@ -324,12 +301,10 @@ class _SearchLauncher extends StatelessWidget {
 class _FeaturedMusicCard extends StatelessWidget {
   const _FeaturedMusicCard({
     required this.track,
-    required this.offline,
     required this.onTap,
   });
 
   final Track? track;
-  final bool offline;
   final VoidCallback onTap;
 
   @override
@@ -348,9 +323,9 @@ class _FeaturedMusicCard extends StatelessWidget {
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color(0xFF6B4C83),
-                Color(0xFF3C2D4F),
-                Color(0xFF211D2A),
+                Color(0xFF3A3329),
+                Color(0xFF211F1B),
+                Color(0xFF111214),
               ],
             ),
             border: Border.all(
@@ -358,7 +333,7 @@ class _FeaturedMusicCard extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF8F6CB0).withValues(alpha: 0.15),
+                color: AurelColors.champagne.withValues(alpha: 0.075),
                 blurRadius: 26,
                 offset: const Offset(0, 10),
               ),
@@ -389,9 +364,9 @@ class _FeaturedMusicCard extends StatelessWidget {
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        const Color(0xFF33253F).withValues(alpha: 0.96),
-                        const Color(0xFF33253F).withValues(alpha: 0.72),
-                        const Color(0xFF33253F).withValues(alpha: 0.08),
+                        const Color(0xFF211D17).withValues(alpha: 0.96),
+                        const Color(0xFF211D17).withValues(alpha: 0.72),
+                        const Color(0xFF211D17).withValues(alpha: 0.08),
                       ],
                     ),
                   ),
@@ -406,7 +381,7 @@ class _FeaturedMusicCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            offline ? 'AUREL OFFLINE' : 'FEATURED FOR YOU',
+                            'FEATURED FOR YOU',
                             style: const TextStyle(
                               color: AurelColors.champagneLight,
                               fontSize: 9,
@@ -416,7 +391,7 @@ class _FeaturedMusicCard extends StatelessWidget {
                           ),
                           const Spacer(),
                           Text(
-                            offline ? 'Your Music\nAlways With You' : 'Good Vibes\nOnly',
+                            'Good Vibes\nOnly',
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 23,
@@ -427,9 +402,7 @@ class _FeaturedMusicCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 7),
                           Text(
-                            offline
-                                ? 'Listen anywhere, anytime'
-                                : 'The perfect playlist\nfor your mood',
+                            'The perfect playlist\nfor your mood',
                             style: const TextStyle(
                               color: Color(0xFFE1D6E8),
                               fontSize: 10,

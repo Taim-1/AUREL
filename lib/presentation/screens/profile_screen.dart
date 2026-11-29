@@ -183,7 +183,7 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
         _ProfileMenuItem(
-          icon: Icons.workspace_premium_rounded,
+          icon: Icons.headphones_rounded,
           title: 'Listening Features',
           subtitle: 'Free to use • Streaming only',
           onTap: () => _showListeningFeatures(context),
