@@ -171,6 +171,9 @@ class CatalogIdentity {
     // year (2), and designation (5). Reject malformed IDs so a bad
     // provider field cannot collapse unrelated recordings into one group.
     return RegExp(r'^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}
+        ? normalized
+        : '';
+  }
 }
 ).hasMatch(normalized)
         ? normalized
