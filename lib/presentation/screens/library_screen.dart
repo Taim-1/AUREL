@@ -1127,10 +1127,10 @@ class PlaylistDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 19),
                 if (playlistTracks.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 25),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 25),
                     child: Center(
-                      child: const Text(
+                      child: Text(
                         'No tracks yet. Add music from Search or Discover.',
                         style: TextStyle(color: AurelColors.muted),
                       ),
