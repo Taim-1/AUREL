@@ -40,16 +40,17 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
             """,
             (ARTIST_M, "AUREL Test Artist", "AUREL Test Artist"),
         )
-        connection.executemany(
-            """
-            INSERT INTO aurel_mb_recordings (mbid, title, source_snapshot)
-            VALUES (%s, %s, 'test-snapshot')
-            """,
-            [
-                (RECORDING_A, "Test Recording A"),
-                (RECORDING_B, "Test Recording B"),
-            ],
-        )
+        with connection.cursor() as cursor:
+            cursor.executemany(
+                """
+                INSERT INTO aurel_mb_recordings (mbid, title, source_snapshot)
+                VALUES (%s, %s, 'test-snapshot')
+                """,
+                [
+                    (RECORDING_A, "Test Recording A"),
+                    (RECORDING_B, "Test Recording B"),
+                ],
+            )
         connection.execute(
             """
             INSERT INTO aurel_mb_releases (mbid, title, source_snapshot)
