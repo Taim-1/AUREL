@@ -69,6 +69,9 @@ class MemoryCanonicalStore:
     def get_checkpoint(self, snapshot_id):
         return self.checkpoints.get(snapshot_id, (0, False))
 
+    def get_active_snapshot(self):
+        return self.active_snapshot
+
     def save_batch(
         self,
         snapshot_id,
@@ -83,6 +86,7 @@ class MemoryCanonicalStore:
             self.active_snapshot is None or snapshot_id > self.active_snapshot
         ):
             self.active_snapshot = snapshot_id
+        return self.active_snapshot == snapshot_id
 
 
 class CanonicalRecordingImporterTests(unittest.TestCase):
@@ -177,6 +181,32 @@ class CanonicalRecordingImporterTests(unittest.TestCase):
             self.assertEqual(len(store.redirects), 2)
             self.assertEqual(store.checkpoints["20261117-080003"], (2, True))
             self.assertEqual(store.active_snapshot, "20261117-080003")
+
+    def test_older_completed_snapshot_does_not_replace_newer_active_map(self):
+        store = MemoryCanonicalStore()
+        store.active_snapshot = "20261118-080003"
+
+        with tempfile.TemporaryDirectory() as temporary:
+            archive = Path(temporary) / "older.tar.zst"
+            archive.write_bytes(b"test only")
+
+            def empty_stream(path, skip_until_line=0):
+                if False:
+                    yield 0, None
+
+            with patch(
+                "tool.catalog_ingestion.musicbrainz_canonical_importer."
+                "iter_canonical_redirects_from_zst",
+                empty_stream,
+            ):
+                stats = import_canonical_recordings(
+                    store,
+                    archive,
+                    "20261117-080003",
+                )
+
+        self.assertFalse(stats.activated_snapshot)
+        self.assertEqual(store.active_snapshot, "20261118-080003")
 
     def test_completed_snapshot_is_not_counted_twice(self):
         store = MemoryCanonicalStore()

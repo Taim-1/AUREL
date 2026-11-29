@@ -3,7 +3,6 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
-import io
 import json
 import os
 import re
@@ -39,13 +38,17 @@ class CanonicalRecordingStore(Protocol):
     def get_checkpoint(self, snapshot_id: str) -> tuple[int, bool]:
         ...
 
+    def get_active_snapshot(self) -> str | None:
+        ...
+
     def save_batch(
         self,
         snapshot_id: str,
         last_line_number: int,
         completed: bool,
         rows: list[CanonicalRecordingRedirect],
-    ) -> None:
+    ) -> bool:
+        """Save a batch and return whether this snapshot is active afterward."""
         ...
 
 
@@ -99,32 +102,40 @@ def iter_canonical_redirects_from_tar_stream(
                 )
 
             with raw_stream:
-                with io.TextIOWrapper(
-                    raw_stream,
-                    encoding="utf-8-sig",
-                    newline="",
-                ) as text_stream:
-                    reader = csv.DictReader(text_stream)
-                    required_columns = {
-                        "recording_mbid",
-                        "canonical_recording_mbid",
-                        "canonical_release_mbid",
-                    }
-                    if not reader.fieldnames or not required_columns.issubset(
-                        set(reader.fieldnames)
-                    ):
-                        raise DumpFormatError(
-                            "Canonical recording redirect CSV is missing "
-                            "one or more required columns."
-                        )
+                def decoded_lines():
+                    first_line = True
+                    for raw_line in raw_stream:
+                        encoding = "utf-8-sig" if first_line else "utf-8"
+                        first_line = False
+                        try:
+                            yield raw_line.decode(encoding)
+                        except UnicodeDecodeError as error:
+                            raise DumpFormatError(
+                                "Canonical recording redirect CSV contains "
+                                f"invalid UTF-8: {error}"
+                            ) from error
 
-                    for line_number, raw_row in enumerate(reader, start=1):
-                        if line_number <= skip_until_line:
-                            continue
-                        yield line_number, parse_redirect_row(
-                            raw_row,
-                            line_number,
-                        )
+                reader = csv.DictReader(decoded_lines())
+                required_columns = {
+                    "recording_mbid",
+                    "canonical_recording_mbid",
+                    "canonical_release_mbid",
+                }
+                if not reader.fieldnames or not required_columns.issubset(
+                    set(reader.fieldnames)
+                ):
+                    raise DumpFormatError(
+                        "Canonical recording redirect CSV is missing "
+                        "one or more required columns."
+                    )
+
+                for line_number, raw_row in enumerate(reader, start=1):
+                    if line_number <= skip_until_line:
+                        continue
+                    yield line_number, parse_redirect_row(
+                        raw_row,
+                        line_number,
+                    )
 
     if not found_member:
         raise DumpFormatError(
@@ -224,14 +235,15 @@ def import_canonical_recordings(
     stats = CanonicalImportStats(snapshot_id=snapshot_id)
     if completed:
         stats.skipped_completed = True
+        stats.activated_snapshot = store.get_active_snapshot() == snapshot_id
         return stats
 
     rows: list[CanonicalRecordingRedirect] = []
     checkpoint_line = last_line
 
-    def flush(is_completed: bool) -> None:
+    def flush(is_completed: bool) -> bool:
         nonlocal rows
-        store.save_batch(
+        snapshot_is_active = store.save_batch(
             snapshot_id=snapshot_id,
             last_line_number=checkpoint_line,
             completed=is_completed,
@@ -239,6 +251,7 @@ def import_canonical_recordings(
         )
         stats.rows_written += len(rows)
         rows = []
+        return snapshot_is_active
 
     for line_number, row in iter_canonical_redirects_from_zst(
         archive_path,
@@ -251,8 +264,7 @@ def import_canonical_recordings(
         if len(rows) >= batch_size:
             flush(is_completed=False)
 
-    flush(is_completed=True)
-    stats.activated_snapshot = True
+    stats.activated_snapshot = flush(is_completed=True)
     return stats
 
 
@@ -292,13 +304,24 @@ class PostgresCanonicalRecordingStore:
             return 0, False
         return int(row[0]), bool(row[1])
 
+    def get_active_snapshot(self) -> str | None:
+        row = self.connection.execute(
+            """
+            SELECT active_snapshot_id
+            FROM aurel_mb_canonical_catalog_state
+            WHERE state_key = 'recording-canonical'
+            """
+        ).fetchone()
+        return str(row[0]) if row and row[0] else None
+
     def save_batch(
         self,
         snapshot_id: str,
         last_line_number: int,
         completed: bool,
         rows: list[CanonicalRecordingRedirect],
-    ) -> None:
+    ) -> bool:
+        snapshot_is_active = False
         with self.connection.transaction():
             with self.connection.cursor() as cursor:
                 if rows:
@@ -345,16 +368,31 @@ class PostgresCanonicalRecordingStore:
                             (state_key, active_snapshot_id, updated_at)
                         VALUES ('recording-canonical', %s, now())
                         ON CONFLICT (state_key) DO UPDATE SET
-                            active_snapshot_id = CASE
-                                WHEN EXCLUDED.active_snapshot_id >
-                                     aurel_mb_canonical_catalog_state.active_snapshot_id
-                                THEN EXCLUDED.active_snapshot_id
-                                ELSE aurel_mb_canonical_catalog_state.active_snapshot_id
-                            END,
+                            active_snapshot_id = EXCLUDED.active_snapshot_id,
                             updated_at = now()
+                        WHERE EXCLUDED.active_snapshot_id >
+                              aurel_mb_canonical_catalog_state.active_snapshot_id
+                        RETURNING active_snapshot_id
                         """,
                         (snapshot_id,),
                     )
+                    activated_row = cursor.fetchone()
+                    if activated_row is not None:
+                        snapshot_is_active = True
+                    else:
+                        cursor.execute(
+                            """
+                            SELECT active_snapshot_id
+                            FROM aurel_mb_canonical_catalog_state
+                            WHERE state_key = 'recording-canonical'
+                            """
+                        )
+                        active_row = cursor.fetchone()
+                        snapshot_is_active = bool(
+                            active_row and str(active_row[0]) == snapshot_id
+                        )
+
+        return snapshot_is_active
 
     def close(self) -> None:
         self.connection.close()
