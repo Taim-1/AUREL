@@ -23,9 +23,9 @@ AUREL/
 │   │   │   └── providers/          # One isolated adapter per catalogue
 │   │   ├── models/                 # Track, playlist and lyrics models
 │   │   ├── repositories/           # Local library and user-state persistence
-│   │   └── services/               # Playback, downloads, lyrics, account, tokens
+│   │   └── services/               # Playback, lyrics, account, cloud data codec and legacy save guard
 │   ├── presentation/
-│   │   ├── screens/                # Home, Search, Artist/Album, Library, Player, Downloads
+│   │   ├── screens/                # Home, Search, Artist/Album, Library, Player, Listening History
 │   │   ├── widgets/                # Shared artwork, player and list components
 │   │   └── app_shell.dart
 │   ├── app.dart
@@ -45,26 +45,26 @@ AUREL/
 - `MusicCatalogService` coordinates adapters, error isolation, canonical identity, deduplication and ranking.
 - `CatalogIdentity` owns cross-source recording matching and is covered by unit tests.
 - `ArtistCatalog` creates deterministic, tested artist-track and album groupings from catalogue metadata; it never invents discography details.
-- AUREL's download-first playback selection lives in `lib/data/catalog/local_track_priority.dart`. It replaces a matching online catalogue row with a verified AUREL-managed download while keeping only same-recording playable online alternatives available for automatic recovery.
+- `lib/data/catalog/local_track_priority.dart` remains as compatibility code for legacy local records. Startup clears legacy managed audio; the current streaming-only product does not create new downloads or select an offline copy.
 - Each provider adapter converts one external API into the shared `Track` model.
 - Repositories own persistence. Provider adapters never write to user libraries.
-- Playback, account, downloads and lyrics services remain independent from catalogue adapters.
+- Playback, account, lyrics and cloud-library sanitization services remain independent from catalogue adapters. The legacy download service only blocks permanent saves and removes old managed files.
 
 ## Adding a catalogue source
 
 1. Create one adapter in `lib/data/catalog/providers/`.
 2. Normalize results to `Track`, including real recording ID/ISRC, duration, artwork, licence, attribution and playback capability.
 3. Mark metadata-only and preview-only items as non-playable. Never invent a stream URL.
-4. Set download permission only when the item-level API and rights response explicitly allow it.
+4. Store item-level offline-rights evidence only for audit; permanent audio saving is disabled in the current product.
 5. Add the adapter to `MusicCatalogService` and dependency composition in `main.dart`.
 6. Add parser, licence, failure, pagination and identity tests; update catalogue documentation.
 7. Keep provider identity internal. Required creator/licence attribution remains available in track details.
 8. Verify official API access, Android app terms, rate limits and current playback/download rights before enabling it.
 
-## Library and offline boundary
+## Streaming-only boundary
 
-AUREL does not provide a phone-wide music browser and does not request Android audio-library permissions. Its offline collection contains only verified audio files downloaded through AUREL into private app storage. Tracks that have not been downloaded remain online catalogue entries and cannot be played while Offline mode is enabled.
+AUREL does not provide a phone-wide music browser and does not request Android audio-library permissions. It does not query MediaStore or scan folders. Audio streams from an authorized provider after Play; only short in-memory buffers and bounded metadata/artwork caches are allowed. Permanent audio saving and app-managed offline caches are disabled. The former Downloads screen is Listening History.
 
 ## Verification and release
 
-GitHub Actions validates Firebase Functions, generates the Android Gradle project, generates the approved launcher icon, formats Dart sources, runs Flutter analysis and tests, then compiles a non-published debug Android App Bundle. Release packaging and APK publication remain deferred until product acceptance checks are complete.
+GitHub Actions validates the optional Firebase token-broker TypeScript source, Python catalogue-ingestion tests, the remote catalogue API Docker image, Dart formatting, Flutter analysis and Flutter tests. It does not build or publish an APK/AAB. Release packaging is deferred until provider rights review and real Android-device acceptance testing are complete.

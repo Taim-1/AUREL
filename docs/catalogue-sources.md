@@ -4,6 +4,8 @@ This document describes the default provider configuration. A free API does not 
 
 ## Large-scale catalog sources reviewed (2026-11-29)
 
+**Current AUREL product boundary:** AUREL is streaming-only. Provider download flags and licence terms may be recorded as rights evidence, but permanent audio saving, offline audio caches and the former Downloads UI are disabled. The in-app Downloads view is Listening History. Do not describe a source's download endpoint as an enabled AUREL feature.
+
 ### Discogs release metadata — research only, not enabled
 
 Discogs has a large monthly release database export (artists, labels, master releases and releases), which could enrich edition/track-list metadata. Its release rows are release editions, not unique audio recordings; they must never be added directly to AUREL's unique-song count. Discogs also contains community-contributed records and images, so images and marketplace/user data require separate rights handling.

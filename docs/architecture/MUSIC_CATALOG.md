@@ -7,7 +7,7 @@ AUREL combines compatible music discovery and playback into one catalogue and on
 The word "source" is not equivalent to "playable track". The catalogue distinguishes three capabilities:
 
 - **Playable audio** — a permitted direct stream can be started inside AUREL.
-- **Downloadable audio** — the item-level response and licence explicitly permit an offline copy.
+- **Offline-rights evidence** — an item-level response may report offline rights. AUREL retains this only for rights auditing; permanent audio saving is disabled in the current product.
 - **Metadata only** — recording information can improve discovery and matching but cannot be sent to the audio player.
 
 ## Current adapters
@@ -15,8 +15,8 @@ The word "source" is not equivalent to "playable track". The catalogue distingui
 | Capability group | Adapter location | What it contributes |
 |---|---|---|
 | Playable audio | `providers/soundcloud_service.dart` | Public tracks that the API explicitly marks playable, with OAuth stream resolution and required creator/platform credit |
-| Playable audio | `providers/audius_service.dart` | Track search and trending; streams only when `is_streamable`; downloads only when `is_downloadable` |
-| Playable audio | `providers/jamendo_service.dart` | Independent music catalogue and direct audio; respects the registered application ID and per-track `audiodownload_allowed` |
+| Playable audio | `providers/audius_service.dart` | Track search and trending; streams only when `is_streamable`; any download flag is rights metadata only and does not enable local saving |
+| Playable audio | `providers/jamendo_service.dart` | Independent catalogue and direct streaming; respects the registered application ID; AUREL does not save offline audio |
 | Playable audio | `providers/openverse_service.dart` | Openly licensed music audio, creator, artwork and licence information; anonymous access works by default, with optional registered OAuth credentials for the authenticated rate-limit tier |
 | Playable audio | `providers/internet_archive_service.dart` | Public audio items after metadata/file checks and an accepted item-level licence |
 | Playable audio | `providers/wikimedia_commons_service.dart` | Direct audio files with an explicit CC BY, CC BY-SA, CC0 or Public Domain licence; credits and description link retained |
@@ -28,7 +28,7 @@ The word "source" is not equivalent to "playable track". The catalogue distingui
 
 Last.fm is disabled by default and requires both `LASTFM_API_KEY` and `LASTFM_API_APPROVED=true`. Its API terms require non-commercial use unless a separate written commercial-use agreement is granted; public pages using its data require prior written approval, an approved AudioScrobbler button linked to Last.fm, track/artist/album catalogue links, response-header-aware caching, and storage below 100 MB. Obtain approval and the permitted attribution asset before setting the flag. AUREL labels Last.fm records as metadata-only and deliberately excludes them from the generic catalogue cache.
 
-The provider adapters live in one folder. Playback, account, AUREL-managed offline downloads and lyrics services remain in `lib/data/services/`. The Downloads tab is exclusively for tracks saved from inside AUREL; it does not scan, import, or list the phone's unrelated music files.
+The provider adapters live in one folder. Playback, account, lyrics and cloud-library sanitization services remain in `lib/data/services/`. The former Downloads tab is now Listening History. Legacy download classes remain only to reject new permanent saves and remove files created by older AUREL builds; AUREL does not scan or import unrelated phone music files.
 
 ## Search and ranking
 
@@ -44,29 +44,29 @@ The search orchestrator:
 8. Falls back to normalized title, artist and a duration difference of no more than five seconds, while preserving version labels such as Live, Remix and Acoustic.
 9. Does not merge uncertain recordings when both verified identifiers and useful duration/album data are missing.
 10. Ranks playable audio above metadata-only results. A match in a metadata catalogue never creates a fake audio URL.
-11. Selects the best duplicate by deterministic priority: AUREL-managed offline download, then Audius, Jamendo, SoundCloud, Internet Archive, Wikimedia Commons and Openverse. Metadata-only fallbacks follow Apple Music, Spotify, Last.fm, ListenBrainz and MusicBrainz.
+11. Selects the best duplicate by deterministic online source priority: Audius, Jamendo, SoundCloud (only when explicitly enabled and approved), Internet Archive, Wikimedia Commons and Openverse. Metadata-only fallbacks follow Apple Music, Spotify, Last.fm, ListenBrainz and MusicBrainz.
 12. Uses recording identity first for grouping; within each duplicate group, source priority selects the playback copy and metadata completeness breaks ties inside the same source tier.
 
 ## Source priority and quality
 
-The priority order is internal and deterministic; it is not exposed as a provider picker in the listening UI. An eligible AUREL-managed downloaded file wins first. Online playable sources then follow Audius → Jamendo → SoundCloud → Internet Archive → Wikimedia Commons → Openverse. Metadata-only discovery follows Apple Music → Spotify → Last.fm → ListenBrainz → MusicBrainz and can never outrank a playable recording. Within one source tier, richer verified recording identity, artwork, album, duration, source link and eligible download/licence metadata break ties. A lower-priority source cannot displace a higher-priority playable source merely because it has more artwork or metadata. All same-recording copies remain attached as internal alternatives rather than appearing as duplicate search results. If the preferred source fails during preparation or playback, AUREL retries the next eligible copy in priority order while keeping the visible queue entry as one song; it must not change the recording/version.
+The priority order is internal and deterministic; it is not exposed as a provider picker in the listening UI. Online playable sources follow Audius → Jamendo → SoundCloud (only when enabled and approved) → Internet Archive → Wikimedia Commons → Openverse. Metadata-only discovery follows Apple Music → Spotify → Last.fm → ListenBrainz → MusicBrainz and can never outrank a playable recording. Within one source tier, richer verified recording identity, artwork, album and duration break ties. A lower-priority source cannot displace a higher-priority playable source merely because it has more metadata. All same-recording copies remain attached as internal alternatives rather than appearing as duplicate search results. If the preferred source fails during preparation or playback, AUREL retries the next eligible same-recording/version copy that is currently authorized.
 
-## Playback and download rights
+## Playback and storage rights
 
 - A catalogue page, artwork URL, preview URL, widget, or metadata record is not automatically a full playable recording.
 - SoundCloud blocked/preview-only entries are not treated as full tracks. Creator/platform credit and the original work link remain in track details when required.
-- Audius uses the response's streamable and downloadable flags.
+- Audius uses the response's `streamable` flag for playback. Its downloadable flag is retained only as rights metadata; AUREL does not save audio.
 - Jamendo requires a real registered application client ID for production; the public sample client ID is test-only and is not included as the release default.
 - Openverse searches only the accepted reusable licence set currently enabled by this build.
 - Internet Archive items are resolved individually. Only public audio files with an explicit accepted licence are exposed.
 - Wikimedia Commons audio is accepted only when the item's metadata identifies CC BY, CC BY-SA, CC0 or Public Domain. The adapter uses a descriptive User-Agent, caches query pages and makes one bounded search request per page.
 - A MusicBrainz recording is metadata only. Its recording MBID and any supplied ISRC are separate exact matching identifiers; neither supplies an audio stream.
 - Spotify and Apple Music metadata are not treated as audio. The Spotify Web API does not expose protected source audio for AUREL to copy into its own player. Apple Music playback requires the separate native MusicKit authorization and entitlement path.
-- Audio is downloaded only when the item-level permission and licence allow it. A stream URL by itself is not permission to download.
+- AUREL does not download or permanently cache audio, even when a source exposes a download permission. Short in-memory playback buffers are allowed; audio remains with the authorized provider.
 
 ## No external-app handoff and no scraping
 
-Search, queue, player, lyrics, favourites, playlists, offline downloads and history remain inside AUREL. The offline Downloads collection contains only copies explicitly downloaded through AUREL from eligible catalogue entries; AUREL does not scan, import or play unrelated music stored elsewhere on the phone. The core Play action never hands the user to another music application. AUREL does not scrape consumer websites, extract protected streams, copy protected audio, proxy copyrighted audio, or bypass access controls.
+Search, queue, player, lyrics, favourites, playlists and Listening History remain inside AUREL. Permanent offline audio saving is disabled; the app does not maintain a local music-file collection or scan unrelated phone music. The core Play action never hands the user to another music application. AUREL does not scrape consumer websites, extract protected streams, copy protected audio, proxy copyrighted audio, or bypass access controls.
 
 An external provider name is not part of the normal Home/Search/Player/Profile experience. Source/creator attribution that is required by the relevant licence or platform terms remains available in track details.
 
@@ -79,7 +79,7 @@ A catalogue that supplies only a widget, restricted metadata, previews, or undoc
 - Jamendo needs a registered read application ID in `JAMENDO_CLIENT_ID`.
 - Audius can use public read access; an `AUDIUS_API_KEY` improves service limits.
 - SoundCloud uses server-held OAuth credentials through the Firebase token broker.
-- Spotify and Apple private credentials stay in Firebase Secret Manager and are never embedded in Dart or APK resources.
+- Spotify and Apple private credentials are not enabled in the permanent-free baseline; never embed secrets in Dart source, app assets or Android resources.
 - MusicBrainz requires no API key for ordinary non-commercial read access, but its request-rate and User-Agent rules must be respected.
 - Last.fm requires a registered API key supplied as `LASTFM_API_KEY` at build time. The key enables metadata search and charts only; it does not grant audio playback or download rights.
 - ListenBrainz site-wide statistics are read from its public HTTPS API. Popularity data is a discovery signal, not a full music catalogue or an audio source.
@@ -93,7 +93,7 @@ Missing credentials make the related adapter unavailable; other sources continue
 1. Confirm an official, currently supported API or feed.
 2. Confirm third-party Android app access, terms, developer approval, scopes and rate limits.
 3. Confirm full in-app audio playback—not merely metadata, a preview or a web widget.
-4. Confirm per-track download permission and the exact licence.
+4. Record any item-level offline-rights evidence for audit only; do not enable permanent saving in the current product.
 5. Preserve recording ID/ISRC, version, artist, album, duration, artwork, source permalink and mandatory attribution.
 6. Isolate the adapter in `lib/data/catalog/providers/`.
 7. Add parser, licence, failure and pagination tests.
@@ -104,8 +104,7 @@ Missing credentials make the related adapter unavailable; other sources continue
 
 Search adapters are queried concurrently so a slow metadata catalogue does not hold up playable sources. The source order in `CatalogRanking` is the deterministic selection order after responses arrive; it is not a serial request order:
 
-1. AUREL-managed verified download
-2. Audius
+1. Audius
 3. Jamendo
 4. SoundCloud
 5. Internet Archive
