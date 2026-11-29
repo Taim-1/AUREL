@@ -30,6 +30,8 @@ They are **not deployed as the permanent-free production backend**. Hosting Post
 
 lib/data/catalog/aurel_remote_catalog_service.dart remains an optional client for that prototype and returns metadata-only tracks. It is not proof that a production index or 100-million dataset exists.
 
+Cloud user-library data is sanitized by `CloudTrackCodec`: it never stores audio bytes, local paths, offline download URLs, provider authorization headers, OAuth-bound SoundCloud streams, or signed/expiring URLs. Public HTTPS playback references are retained only for the explicit provider allowlist and only where the provider's terms permit it. Artwork and source-page URLs with token/expiry parameters are removed. Recent history is stored in one compact document (up to 100 records and 700 KiB), with legacy per-track documents purged once.
+
 ## Data layers and counters
 
 Keep separate:

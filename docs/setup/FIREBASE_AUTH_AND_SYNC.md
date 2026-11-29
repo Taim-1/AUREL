@@ -63,10 +63,11 @@ Private data remains scoped under the signed-in user's UID:
       track
       sortOrder
 
-    users/{uid}/library/recentlyPlayed/items/{trackKey}
-      track
-      sortOrder
-      playedAt
+    users/{uid}/library/recentlyPlayed
+      schemaVersion: 3
+      tracks: up to 100 sanitized recent track records
+      updatedAt
+      legacyItemsPurgedAt (migration marker)
 
     users/{uid}/library/playlists/items/{playlistKey}
       id
@@ -80,7 +81,7 @@ Private data remains scoped under the signed-in user's UID:
       track
       sortOrder
 
-Do not store audio bytes, permanent stream URLs, provider access tokens or a full catalogue record in user documents. Playlist tracks belong in a subcollection rather than a growing array in one Firestore document.
+Do not store audio bytes, local paths, offline download URLs, signed/expiring playback or artwork URLs, provider access tokens, or a full catalogue record in user documents. A public HTTPS playback reference may be retained only for an allowlisted source when its terms permit it; OAuth-bound SoundCloud URLs and any URL with credential/expiry query parameters are stripped. Recent history is compacted into one document, capped at 100 records and 700 KiB; legacy per-track history documents are removed once during migration. Playlist tracks belong in a subcollection rather than a growing array in one Firestore document.
 
 The rules allow a signed-in user to access only documents under their own UID. Review firestore.rules before any production release. App Check and abuse controls should be evaluated without enabling paid products.
 

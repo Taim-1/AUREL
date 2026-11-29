@@ -49,6 +49,8 @@ class CloudTrackCodec {
     final persistPlaybackUrl = _mayPersistPlaybackUrl(track);
 
     json['streamUrl'] = persistPlaybackUrl ? track.streamUrl : '';
+    json['artworkUrl'] = _safePublicUrl(track.artworkUrl);
+    json['sourceUrl'] = _safePublicUrl(track.sourceUrl);
     json['downloadUrl'] = '';
     json['downloadAllowed'] = false;
     json['isDownloaded'] = false;
@@ -85,20 +87,26 @@ class CloudTrackCodec {
       return false;
     }
 
-    final uri = Uri.tryParse(track.streamUrl.trim());
+    return _safePublicUrl(track.streamUrl).isNotEmpty;
+  }
+
+  static String _safePublicUrl(String value) {
+    final normalized = value.trim();
+    if (normalized.isEmpty) return '';
+    final uri = Uri.tryParse(normalized);
     if (uri == null ||
         uri.scheme != 'https' ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         uri.hasFragment) {
-      return false;
+      return '';
     }
 
     final queryKeys = uri.queryParameters.keys
         .map((key) => key.toLowerCase())
         .toSet();
-    if (queryKeys.any(_sensitiveQueryKeys.contains)) return false;
+    if (queryKeys.any(_sensitiveQueryKeys.contains)) return '';
 
-    return true;
+    return uri.toString();
   }
 }

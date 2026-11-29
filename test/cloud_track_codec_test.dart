@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 
@@ -76,6 +75,18 @@ void main() {
         expect(json['localPath'], isNull);
         expect(json['isDownloaded'], isFalse);
       }
+    });
+
+
+    test('strips signed artwork and source URLs from cloud data', () {
+      final track = cloudTrack().copyWith(
+        artworkUrl:
+            'https://cdn.example.com/art.jpg?token=temporary-art-token',
+      );
+      final json = CloudTrackCodec.toCloudJson(track);
+
+      expect(json['artworkUrl'], isEmpty);
+      expect(json['sourceUrl'], isEmpty);
     });
 
     test('history is newest-first, bounded by count and Firestore document bytes', () {
