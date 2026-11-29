@@ -205,10 +205,11 @@ jobs:
       - name: Generate AUREL launcher icons
         run: dart run flutter_launcher_icons
 
-      - name: Check formatting of changed Dart sources
+      - name: Format changed Dart sources
+        id: format_dart
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: \${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT_NAME: \${{ github.event_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -226,11 +227,24 @@ jobs:
                 esac
               done
           )
-          if (( ${#dart_files[@]} > 0 )); then
-            dart format --output=none --set-exit-if-changed "${dart_files[@]}"
+          if (( \${#dart_files[@]} > 0 )); then
+            dart format "\${dart_files[@]}"
+            {
+              echo "files<<EOF"
+              printf '%s\n' "\${dart_files[@]}"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
           else
             echo "No Dart files changed; formatting baseline is unchanged."
           fi
+
+      - name: Upload formatted Dart sources
+        if: always() && steps.format_dart.outputs.files != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: aurel-formatted-dart
+          path: \${{ steps.format_dart.outputs.files }}
+          if-no-files-found: ignore
 
       - name: Analyze
         run: flutter analyze

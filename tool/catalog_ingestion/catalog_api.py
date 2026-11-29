@@ -190,8 +190,9 @@ def create_app(pool: ConnectionPool | None = None) -> FastAPI:
                 first_release_date, disambiguation, snapshot_id, rank_score
             FROM matched
             WHERE
-                (%s::numeric IS NULL OR
-                 (rank_score, mbid) < (%s::numeric, %s::text))
+                %s::numeric IS NULL
+                OR rank_score < %s::numeric
+                OR (rank_score = %s::numeric AND mbid > %s::text)
             ORDER BY rank_score DESC, mbid ASC
             LIMIT %s
         """
@@ -201,6 +202,7 @@ def create_app(pool: ConnectionPool | None = None) -> FastAPI:
             normalized,
             normalized.upper(),
             normalized.upper(),
+            cursor_rank,
             cursor_rank,
             cursor_rank,
             cursor_mbid,
