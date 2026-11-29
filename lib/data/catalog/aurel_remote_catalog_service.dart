@@ -62,7 +62,68 @@ class AurelRemoteCatalogService {
 
     try {
       final endpoint =
-          _baseUrl.replaceFirst(RegExp(r'/+$'), '') + '/v1/catalog/search';
+          '${_baseUrl.replaceFirst(RegExp(r'/+
+      final response = await _dio.get<Map<String, dynamic>>(
+        endpoint,
+        queryParameters: {
+          'q': normalized,
+          'limit': limit.clamp(1, 50),
+          if (cursors[page] != null) 'cursor': cursors[page],
+        },
+        cancelToken: cancelToken,
+      );
+      final body = response.data;
+      if (body == null || body['items'] is! List) {
+        throw const AurelCatalogIndexException(
+          'The AUREL catalogue returned an unreadable response.',
+        );
+      }
+
+      final items = (body['items'] as List)
+          .whereType<Map>()
+          .map(
+            (item) => Track.fromAurelCatalogIndex(
+              Map<String, dynamic>.from(item),
+            ),
+          )
+          .where((track) => track.recordingMbid.isNotEmpty)
+          .toList(growable: false);
+
+      final rawCursor = body['next_cursor'];
+      if (rawCursor is String && rawCursor.isNotEmpty) {
+        cursors[page + 1] = rawCursor;
+        _pagesWithMore.putIfAbsent(key, () => <int>{}).add(page);
+      } else {
+        cursors.remove(page + 1);
+        _pagesWithMore[key]?.remove(page);
+      }
+      return items;
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
+      throw const AurelCatalogIndexException(
+        'The remote AUREL catalogue is temporarily unavailable.',
+      );
+    }
+  }
+
+  bool hasMoreAfterPage(String query, int page) =>
+      _pagesWithMore[query.trim().toLowerCase()]?.contains(page) ?? false;
+
+  void clearCursors() {
+    _pageCursors.clear();
+    _pagesWithMore.clear();
+  }
+}
+
+class AurelCatalogIndexException implements Exception {
+  const AurelCatalogIndexException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
+}
+), '')}/v1/catalog/search';
       final response = await _dio.get<Map<String, dynamic>>(
         endpoint,
         queryParameters: {

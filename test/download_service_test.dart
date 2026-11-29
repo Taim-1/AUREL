@@ -18,7 +18,7 @@ void main() {
       final service = DownloadService(
         documentsDirectoryProvider: () async => documents,
       );
-      final track = Track(
+      const track = Track(
         id: 'stream-only-test',
         title: 'Test recording',
         artist: 'AUREL Test',
