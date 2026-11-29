@@ -155,6 +155,21 @@ void main() {
       );
     });
 
+    test('ignores malformed ISRCs instead of treating them as identity', () {
+      expect(
+        CatalogIdentity.matches(
+          recording(isrc: 'NOT-A-REAL-ISRC'),
+          recording(
+            id: 'other',
+            isrc: 'NOTAREALISRC',
+            title: 'Different Track',
+            artist: 'Different Artist',
+          ),
+        ),
+        isFalse,
+      );
+    });
+
     test('does not merge different ISRCs', () {
       expect(
         CatalogIdentity.matches(
