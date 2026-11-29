@@ -486,17 +486,53 @@ WHERE listen_date >= ((now() AT TIME ZONE 'UTC')::date - 89)
   AND listen_date <= (now() AT TIME ZONE 'UTC')::date
 GROUP BY recording_mbid;
 
+-- Roll up rolling ListenBrainz windows to the same canonical representative
+-- used for all-time popularity. Source MBIDs and recording identities remain
+-- unchanged; only the popularity evidence is combined.
+CREATE OR REPLACE VIEW aurel_listenbrainz_canonical_recording_popularity_30d AS
+SELECT
+    COALESCE(redirect.canonical_recording_mbid, raw.recording_mbid)
+        AS canonical_recording_mbid,
+    SUM(raw.listen_events_30d)::BIGINT AS community_listen_events_30d,
+    COUNT(DISTINCT raw.recording_mbid)::BIGINT AS source_recording_variants
+FROM aurel_listenbrainz_current_recording_popularity_30d AS raw
+LEFT JOIN aurel_mb_canonical_catalog_state AS state
+  ON state.state_key = 'recording-canonical'
+LEFT JOIN aurel_mb_canonical_recording_redirects AS redirect
+  ON redirect.snapshot_id = state.active_snapshot_id
+ AND redirect.recording_mbid = raw.recording_mbid
+GROUP BY COALESCE(redirect.canonical_recording_mbid, raw.recording_mbid);
+
+CREATE OR REPLACE VIEW aurel_listenbrainz_canonical_recording_popularity_90d AS
+SELECT
+    COALESCE(redirect.canonical_recording_mbid, raw.recording_mbid)
+        AS canonical_recording_mbid,
+    SUM(raw.listen_events_90d)::BIGINT AS community_listen_events_90d,
+    COUNT(DISTINCT raw.recording_mbid)::BIGINT AS source_recording_variants
+FROM aurel_listenbrainz_current_recording_popularity_90d AS raw
+LEFT JOIN aurel_mb_canonical_catalog_state AS state
+  ON state.state_key = 'recording-canonical'
+LEFT JOIN aurel_mb_canonical_recording_redirects AS redirect
+  ON redirect.snapshot_id = state.active_snapshot_id
+ AND redirect.recording_mbid = raw.recording_mbid
+GROUP BY COALESCE(redirect.canonical_recording_mbid, raw.recording_mbid);
 
 
 
--- Pre-ranked snapshots make public popularity requests inexpensive at scale.
--- The source views remain canonical; these materialized views are refreshed
--- after a ListenBrainz import. They are populated on creation so the API can
--- safely return an empty list before the first data import.
-CREATE MATERIALIZED VIEW IF NOT EXISTS
-    aurel_listenbrainz_ranked_recording_popularity AS
-SELECT recording_mbid, listen_count
-FROM aurel_listenbrainz_current_recording_popularity
+
+-- Rebuild the three ranked cache views so they always reflect the active
+-- canonical redirect snapshot. These are derived caches; their source rows
+-- remain provider-record MBIDs and are not rewritten by canonical roll-up.
+DROP MATERIALIZED VIEW IF EXISTS aurel_listenbrainz_ranked_recording_popularity_90d;
+DROP MATERIALIZED VIEW IF EXISTS aurel_listenbrainz_ranked_recording_popularity_30d;
+DROP MATERIALIZED VIEW IF EXISTS aurel_listenbrainz_ranked_recording_popularity;
+
+CREATE MATERIALIZED VIEW aurel_listenbrainz_ranked_recording_popularity AS
+SELECT
+    canonical_recording_mbid AS recording_mbid,
+    community_listen_events AS listen_count,
+    source_recording_variants
+FROM aurel_listenbrainz_canonical_recording_popularity
 ORDER BY listen_count DESC, recording_mbid ASC;
 
 CREATE UNIQUE INDEX IF NOT EXISTS
@@ -507,10 +543,12 @@ CREATE INDEX IF NOT EXISTS
     ON aurel_listenbrainz_ranked_recording_popularity
        (listen_count DESC, recording_mbid ASC);
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS
-    aurel_listenbrainz_ranked_recording_popularity_30d AS
-SELECT recording_mbid, listen_events_30d
-FROM aurel_listenbrainz_current_recording_popularity_30d
+CREATE MATERIALIZED VIEW aurel_listenbrainz_ranked_recording_popularity_30d AS
+SELECT
+    canonical_recording_mbid AS recording_mbid,
+    community_listen_events_30d AS listen_events_30d,
+    source_recording_variants
+FROM aurel_listenbrainz_canonical_recording_popularity_30d
 ORDER BY listen_events_30d DESC, recording_mbid ASC;
 
 CREATE UNIQUE INDEX IF NOT EXISTS
@@ -521,10 +559,12 @@ CREATE INDEX IF NOT EXISTS
     ON aurel_listenbrainz_ranked_recording_popularity_30d
        (listen_events_30d DESC, recording_mbid ASC);
 
-CREATE MATERIALIZED VIEW IF NOT EXISTS
-    aurel_listenbrainz_ranked_recording_popularity_90d AS
-SELECT recording_mbid, listen_events_90d
-FROM aurel_listenbrainz_current_recording_popularity_90d
+CREATE MATERIALIZED VIEW aurel_listenbrainz_ranked_recording_popularity_90d AS
+SELECT
+    canonical_recording_mbid AS recording_mbid,
+    community_listen_events_90d AS listen_events_90d,
+    source_recording_variants
+FROM aurel_listenbrainz_canonical_recording_popularity_90d
 ORDER BY listen_events_90d DESC, recording_mbid ASC;
 
 CREATE UNIQUE INDEX IF NOT EXISTS
@@ -545,7 +585,7 @@ SELECT
         AS release_track_appearances,
     (SELECT COUNT(*) FROM aurel_mb_artists_current)::BIGINT
         AS indexed_artists,
-    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity)::BIGINT
+    (SELECT COUNT(*) FROM aurel_listenbrainz_canonical_recording_popularity)::BIGINT
         AS listenbrainz_popularity_backed_recordings,
     (SELECT COUNT(DISTINCT canonical_recording_mbid)
        FROM aurel_mb_canonical_recording_redirects AS redirect
@@ -559,9 +599,9 @@ SELECT
         AS unique_currently_playable_recordings,
     (SELECT COUNT(*) FROM aurel_catalog_downloadable_recordings)::BIGINT
         AS unique_currently_downloadable_recordings,
-    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_30d)::BIGINT
+    (SELECT COUNT(*) FROM aurel_listenbrainz_canonical_recording_popularity_30d)::BIGINT
         AS listenbrainz_recent_30d_recordings,
-    (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity_90d)::BIGINT
+    (SELECT COUNT(*) FROM aurel_listenbrainz_canonical_recording_popularity_90d)::BIGINT
         AS listenbrainz_recent_90d_recordings;
 
 

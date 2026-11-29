@@ -32,6 +32,12 @@ lib/data/catalog/aurel_remote_catalog_service.dart remains an optional client fo
 
 Cloud user-library data is sanitized by `CloudTrackCodec`: it never stores audio bytes, local paths, offline download URLs, provider authorization headers, OAuth-bound SoundCloud streams, or signed/expiring URLs. Public HTTPS playback references are retained only for the explicit provider allowlist and only where the provider's terms permit it. Artwork and source-page URLs with token/expiry parameters are removed. Recent history is stored in one compact document (up to 100 records and 700 KiB), with legacy per-track documents purged once.
 
+## ListenBrainz popularity identity
+
+ListenBrainz popularity is grouped by the active MusicBrainz canonical-recording redirect snapshot for all-time, 30-day and 90-day rankings. The source recording MBIDs and recording rows are not rewritten. A canonical popularity result includes a diagnostic source-variant count, which describes how many source recording IDs contributed to that one community-popularity row; it is not an additional song count.
+
+The ranked API returns the canonical representative MBID once, then joins that representative to the active MusicBrainz metadata snapshot. If no canonical snapshot is loaded, each source MBID remains its own popularity group. The ranking is still only ListenBrainz public-community activity, not global streaming counts.
+
 ## Data layers and counters
 
 Keep separate:

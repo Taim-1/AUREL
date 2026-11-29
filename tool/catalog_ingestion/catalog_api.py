@@ -287,7 +287,8 @@ def create_app(pool: ConnectionPool | None = None) -> FastAPI:
 
         # ListenBrainz counts represent activity in its public community.
         # They are not worldwide streaming counts and are never added to song
-        # totals. Each recording is joined to the current MusicBrainz snapshot.
+        # totals. Ranked views expose canonical representative MBIDs so source
+        # variants are rolled up once without rewriting source recording IDs.
         popular_sql = f"""
             WITH popularity AS (
                 SELECT recording_mbid, {source_column} AS listen_count
@@ -302,7 +303,8 @@ def create_app(pool: ConnectionPool | None = None) -> FastAPI:
                 recording.first_release_date,
                 recording.disambiguation,
                 recording.snapshot_id,
-                popularity.listen_count
+                popularity.listen_count,
+                popularity.source_recording_variants
             FROM popularity
             JOIN aurel_mb_recordings_current AS recording
               ON recording.mbid = popularity.recording_mbid
@@ -356,6 +358,9 @@ def create_app(pool: ConnectionPool | None = None) -> FastAPI:
                 "disambiguation": row["disambiguation"],
                 "snapshot_id": row["snapshot_id"],
                 "popularity_listen_count": int(row["listen_count"]),
+                "popularity_source_recording_variants": int(
+                    row["source_recording_variants"]
+                ),
                 "popularity_window": window,
                 "popularity_source": "listenbrainz",
                 "popularity_scope": "ListenBrainz public community",

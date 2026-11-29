@@ -242,6 +242,28 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
         )
         connection.execute(
             """
+            INSERT INTO aurel_mb_canonical_catalog_state
+                (state_key, active_snapshot_id)
+            VALUES ('recording-canonical', 'canonical-test')
+            ON CONFLICT (state_key) DO UPDATE
+            SET active_snapshot_id = EXCLUDED.active_snapshot_id,
+                updated_at = now()
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_mb_canonical_recording_redirects
+                (snapshot_id, recording_mbid, canonical_recording_mbid,
+                 canonical_release_mbid)
+            VALUES ('canonical-test', %s, %s, %s)
+            ON CONFLICT (snapshot_id, recording_mbid) DO UPDATE
+            SET canonical_recording_mbid = EXCLUDED.canonical_recording_mbid,
+                canonical_release_mbid = EXCLUDED.canonical_release_mbid
+            """,
+            (RECORDING_B, RECORDING_A, RELEASE_M),
+        )
+        connection.execute(
+            """
             INSERT INTO aurel_listenbrainz_full_popularity
                 (snapshot_id, recording_mbid, listen_count)
             VALUES ('full-test', %s, 100)
@@ -255,6 +277,22 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
             VALUES ('incremental-test', 'full-test', %s, 20)
             """,
             (RECORDING_A,),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_full_popularity
+                (snapshot_id, recording_mbid, listen_count)
+            VALUES ('full-test', %s, 30)
+            """,
+            (RECORDING_B,),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_incremental_popularity
+                (incremental_snapshot_id, base_snapshot_id, recording_mbid, listen_count)
+            VALUES ('incremental-test', 'full-test', %s, 10)
+            """,
+            (RECORDING_B,),
         )
         connection.execute(
             """
@@ -272,6 +310,23 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
             VALUES ('incremental-test', 'full-test', %s, %s, 30)
             """,
             (RECORDING_A, event_day),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_full_daily_popularity
+                (snapshot_id, recording_mbid, listen_date, listen_count)
+            VALUES ('full-test', %s, %s, 25)
+            """,
+            (RECORDING_B, event_day),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_listenbrainz_incremental_daily_popularity
+                (incremental_snapshot_id, base_snapshot_id, recording_mbid,
+                 listen_date, listen_count)
+            VALUES ('incremental-test', 'full-test', %s, %s, 15)
+            """,
+            (RECORDING_B, event_day),
         )
         # An incremental from an obsolete full base must not be counted.
         connection.execute(
@@ -428,6 +483,26 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
         )
         self.assertEqual(daily_cursor.fetchone()[0], 100)
 
+        raw_popularity = connection.execute(
+            """
+            SELECT recording_mbid, listen_count
+            FROM aurel_listenbrainz_current_recording_popularity
+            ORDER BY recording_mbid
+            """
+        ).fetchall()
+        self.assertEqual(
+            raw_popularity,
+            [(RECORDING_A, 120), (RECORDING_B, 40)],
+        )
+
+        canonical_popularity = connection.execute(
+            """
+            SELECT canonical_recording_mbid, community_listen_events,
+                   source_recording_variants
+            FROM aurel_listenbrainz_canonical_recording_popularity
+            """
+        ).fetchall()
+        self.assertEqual(canonical_popularity, [(RECORDING_A, 160, 2)])
 
         # The API reads pre-ranked materialized views rather than re-running
         # large aggregations for each mobile discovery request.
@@ -441,28 +516,28 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
 
         ranked_all_time = connection.execute(
             """
-            SELECT recording_mbid, listen_count
+            SELECT recording_mbid, listen_count, source_recording_variants
             FROM aurel_listenbrainz_ranked_recording_popularity
             ORDER BY listen_count DESC, recording_mbid ASC
             """
         ).fetchall()
-        self.assertEqual(ranked_all_time, [(RECORDING_A, 120)])
+        self.assertEqual(ranked_all_time, [(RECORDING_A, 160, 2)])
 
         ranked_30d = connection.execute(
             """
-            SELECT recording_mbid, listen_events_30d
+            SELECT recording_mbid, listen_events_30d, source_recording_variants
             FROM aurel_listenbrainz_ranked_recording_popularity_30d
             """
         ).fetchall()
-        self.assertEqual(ranked_30d, [(RECORDING_A, 100)])
+        self.assertEqual(ranked_30d, [(RECORDING_A, 140, 2)])
 
         ranked_90d = connection.execute(
             """
-            SELECT recording_mbid, listen_events_90d
+            SELECT recording_mbid, listen_events_90d, source_recording_variants
             FROM aurel_listenbrainz_ranked_recording_popularity_90d
             """
         ).fetchall()
-        self.assertEqual(ranked_90d, [(RECORDING_A, 100)])
+        self.assertEqual(ranked_90d, [(RECORDING_A, 140, 2)])
 
         popularity_indexes = {
             row[0]
