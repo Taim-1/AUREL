@@ -113,3 +113,13 @@ The optional SoundCloud, Spotify and Apple Music paths are controlled by MusicCa
 - Freesound API terms: https://freesound.org/docs/api/terms_of_use.html
 - ccMixter query API: https://ccmixter.org/query-api
 - ccMixter licensing overview: https://ccmixter.org/about
+
+
+## Additional CC0 identity and popularity helpers
+
+- **MusicBrainz Canonical Data:** MetaBrainz publishes canonical recording and release mappings under CC0, updated twice monthly. This is a representative-version mapping, not a rights source or an "official recording" certification. It deliberately groups some singles/EP/live/remaster variants together, and canonical MBIDs may change between snapshots. AUREL uses it only to aggregate community popularity and preserves every original recording MBID.
+  - Documentation: https://musicbrainz.org/doc/Canonical_MusicBrainz_data
+  - Data dump: https://data.metabrainz.org/pub/musicbrainz/canonical_data/
+  - MetaBrainz license and update summary: https://metabrainz.org/datasets/derived-dumps
+
+The canonical mapping is not counted as new songs. It only groups existing MusicBrainz recording identities. The associated popularity view is named aurel_listenbrainz_canonical_recording_popularity and reports public-community listen events, not worldwide stream counts.

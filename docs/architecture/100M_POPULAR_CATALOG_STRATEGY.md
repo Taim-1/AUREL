@@ -144,3 +144,22 @@ Count a recording once, regardless of how many providers return it. Count distin
 There is no established free public API in the current AUREL integration set that grants rights to stream 100 million famous commercial recordings in a third-party app without ads, subscriptions, or licensing agreements. A 100-million metadata index and a 100-million legally playable library are different projects. Do not claim the latter unless provider contracts and track-level playback checks actually support it.
 
 The no-cost baseline remains limited to sources whose current terms permit the intended use. If a provider's terms are unclear, disable that provider until reviewed. Do not scrape, bypass DRM, extract protected streams, use leaked credentials, or ingest unlicensed copies.
+
+
+## Canonical recording mapping: optional popularity roll-up, not deletion
+
+MetaBrainz publishes a CC0 canonical mapping twice a month. It maps each
+MusicBrainz Recording MBID to a representative canonical Recording MBID and
+canonical release. The mapping is built to group representative versions for
+common uses such as recommendations. Its own documentation explicitly notes
+that it can map singles, EP appearances, live recordings and remasters to the
+same representative recording, and that canonical choices can change between
+snapshots.
+
+AUREL imports this mapping into a versioned table and uses it only to roll up
+ListenBrainz community-listen events. It must not replace original Recording
+MBIDs, erase alternate recording rows, provide playback permission, or
+automatically classify a recording as the official studio version. The raw
+unique-recording count and canonical representative-group count remain
+separate metrics. Keep source variants accessible internally for identity and
+version review.

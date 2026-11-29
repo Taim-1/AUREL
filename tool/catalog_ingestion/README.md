@@ -116,3 +116,49 @@ from ListenBrainz's public community, not a worldwide stream-count metric and
 not a unique-song counter. Unmatched listens are deliberately ignored rather
 than fuzzy-matched by title and artist.
 
+
+
+## MusicBrainz canonical recording map (optional)
+
+MetaBrainz also publishes a CC0 canonical dataset twice monthly. Its
+canonical_recording_redirect.csv maps each MusicBrainz Recording MBID to a
+representative recording MBID and canonical release MBID. The map is useful for
+rolling up ListenBrainz community popularity across alternate releases, but it
+is not a legal-rights check and it is not a definitive "official version" flag.
+The mapping may change between snapshots, and its own documentation says that
+it can group singles, EP versions, live recordings and remasters together.
+
+AUREL therefore keeps every original recording MBID. The canonical map is used
+only by the optional popularity roll-up view; it must not overwrite track
+identity, merge playback candidates or silently remove legitimate versions.
+
+The archive is distributed as a .tar.zst file with an adjacent SHA-256 sidecar.
+Verify the sidecar before import. The importer streams the CSV member directly
+from the archive and stores each batch with its checkpoint in one PostgreSQL
+transaction. It activates the new canonical snapshot only after the complete
+CSV has been read.
+
+Example:
+
+    export AUREL_CATALOG_DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DB'
+    python -m tool.catalog_ingestion.musicbrainz_canonical_importer \
+      --archive ./musicbrainz-canonical-dump-20261117-080003.tar.zst \
+      --checksum-file ./musicbrainz-canonical-dump-20261117-080003.tar.zst.sha256 \
+      --snapshot-id 20261117-080003
+
+The SHA-256 sidecar verifies file integrity against the downloaded checksum. It
+does not by itself prove the identity of the publisher; download the archive
+and sidecar only from the official MetaBrainz dataset host.
+
+The database view
+aurel_listenbrainz_canonical_recording_popularity aggregates ListenBrainz
+public-community listen events by canonical representative. It labels the
+measure as community listen events, not worldwide streams. The number of
+source recording variants remains available so the roll-up never hides how
+many distinct recording MBIDs contributed.
+
+MetaBrainz states that the dataset is CC0 and commercial use is allowed, while
+also asking commercial users to sign up and financially support the Foundation.
+AUREL has not enabled any paid support or cloud billing. Before a public
+commercial deployment, the app's use classification and any support obligation
+must be reviewed separately.

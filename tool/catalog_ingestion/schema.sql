@@ -120,3 +120,45 @@ FROM (
 ) AS combined
 GROUP BY combined.recording_mbid;
 
+
+
+-- Canonical recording redirects are a CC0 representative-version mapping.
+-- They are used for popularity roll-up only: source MBIDs remain untouched.
+CREATE TABLE IF NOT EXISTS aurel_mb_canonical_recording_redirects (
+    snapshot_id TEXT NOT NULL,
+    recording_mbid TEXT NOT NULL,
+    canonical_recording_mbid TEXT NOT NULL,
+    canonical_release_mbid TEXT,
+    PRIMARY KEY (snapshot_id, recording_mbid)
+);
+
+CREATE TABLE IF NOT EXISTS aurel_mb_canonical_import_checkpoints (
+    snapshot_id TEXT PRIMARY KEY,
+    last_line_number BIGINT NOT NULL DEFAULT 0,
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS aurel_mb_canonical_catalog_state (
+    state_key TEXT PRIMARY KEY,
+    active_snapshot_id TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS aurel_mb_canonical_recordings_canonical_idx
+    ON aurel_mb_canonical_recording_redirects
+       (snapshot_id, canonical_recording_mbid);
+
+CREATE OR REPLACE VIEW aurel_listenbrainz_canonical_recording_popularity AS
+SELECT
+    COALESCE(redirect.canonical_recording_mbid, raw.recording_mbid)
+        AS canonical_recording_mbid,
+    SUM(raw.listen_count)::BIGINT AS community_listen_events,
+    COUNT(DISTINCT raw.recording_mbid)::BIGINT AS source_recording_variants
+FROM aurel_listenbrainz_current_recording_popularity AS raw
+LEFT JOIN aurel_mb_canonical_catalog_state AS state
+  ON state.state_key = 'recording-canonical'
+LEFT JOIN aurel_mb_canonical_recording_redirects AS redirect
+  ON redirect.snapshot_id = state.active_snapshot_id
+ AND redirect.recording_mbid = raw.recording_mbid
+GROUP BY COALESCE(redirect.canonical_recording_mbid, raw.recording_mbid);
