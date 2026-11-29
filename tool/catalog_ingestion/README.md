@@ -242,3 +242,20 @@ No provider is approved by default by this schema. A provider policy must be
 reviewed and explicitly marked approved before its candidates can count as
 playable. This prevents a free API key, a preview URL, or a Creative Commons
 metadata record from being mistaken for a right to stream a full recording.
+
+
+## MusicBrainz snapshot activation and crash safety
+
+MusicBrainz JSONL rows are written to snapshot-keyed staging tables. Existing
+MBID tables act as identity registries; public catalogue reads use the
+\`aurel_mb_*_current\` views, which expose only the active complete snapshot.
+
+A snapshot becomes active only after all three entity dumps (Artist, Recording
+and Release) have committed their final checkpoints. The active pointer is
+switched in the same PostgreSQL transaction as the final Release batch. If a
+download or import process stops midway, staged rows remain invisible and the
+previous active snapshot continues to serve the catalogue. A partially imported
+newer snapshot cannot replace an older complete one, and an older snapshot
+cannot roll the active pointer backwards.
+
+Use the same \`--snapshot-id YYYYMMDD-HHMMSS\` for all three dump archives.

@@ -14,6 +14,7 @@ from typing import Any, Protocol
 
 MUSICBRAINZ_SIGNING_FINGERPRINT = "D5E63B4BDCCE195642948684B8FC2375C777580F"
 ENTITY_MEMBER_PREFIX = "mbdump/"
+SNAPSHOT_ID_PATTERN = re.compile(r"^\d{8}-\d{6}$")
 
 
 class DumpFormatError(RuntimeError):
@@ -132,10 +133,14 @@ class ImportStats:
     releases_written: int = 0
     appearances_written: int = 0
     skipped_completed: bool = False
+    activated_snapshot: bool = False
 
 
 class CatalogStore(Protocol):
     def get_checkpoint(self, snapshot_id: str, dump_kind: str) -> tuple[int, bool]:
+        ...
+
+    def get_active_snapshot(self) -> str | None:
         ...
 
     def save_batch(
@@ -145,7 +150,7 @@ class CatalogStore(Protocol):
         last_line_number: int,
         completed: bool,
         batch: Batch,
-    ) -> None:
+    ) -> bool:
         ...
 
 
@@ -324,8 +329,8 @@ def _flush(
     batch: Batch,
     completed: bool,
     stats: ImportStats,
-) -> Batch:
-    store.save_batch(
+) -> tuple[Batch, bool]:
+    active = store.save_batch(
         snapshot_id=snapshot_id,
         dump_kind=dump_kind,
         last_line_number=batch.last_line_number,
@@ -336,7 +341,7 @@ def _flush(
     stats.recordings_written += len(batch.recordings)
     stats.releases_written += len(batch.releases)
     stats.appearances_written += len(batch.appearances)
-    return Batch(last_line_number=batch.last_line_number)
+    return Batch(last_line_number=batch.last_line_number), active
 
 
 def import_entity_dump(
@@ -349,14 +354,20 @@ def import_entity_dump(
 ) -> ImportStats:
     if batch_size <= 0:
         raise ValueError("batch_size must be greater than zero.")
+    if not SNAPSHOT_ID_PATTERN.fullmatch(snapshot_id):
+        raise ValueError("snapshot_id must use YYYYMMDD-HHMMSS.")
+    if entity_name not in {"artist", "recording", "release"}:
+        raise ValueError(f"Unsupported entity dump: {entity_name}")
 
     last_line, completed = store.get_checkpoint(snapshot_id, entity_name)
     stats = ImportStats(dump_kind=entity_name, snapshot_id=snapshot_id)
     if completed:
         stats.skipped_completed = True
+        stats.activated_snapshot = store.get_active_snapshot() == snapshot_id
         return stats
 
     batch = Batch(last_line_number=last_line)
+    snapshot_is_active = False
     for line_number, payload in iter_jsonl_member(
         archive_path,
         entity_name,
@@ -368,11 +379,16 @@ def import_entity_dump(
         handler(payload, snapshot_id, batch)
 
         if batch.pending_lines >= batch_size:
-            batch = _flush(
+            batch, snapshot_is_active = _flush(
                 store, snapshot_id, entity_name, batch, False, stats
             )
 
-    _flush(store, snapshot_id, entity_name, batch, True, stats)
+    batch, snapshot_is_active = _flush(
+        store, snapshot_id, entity_name, batch, True, stats
+    )
+    stats.activated_snapshot = (
+        snapshot_is_active or store.get_active_snapshot() == snapshot_id
+    )
     return stats
 
 
@@ -527,6 +543,16 @@ class PostgresCatalogStore:
             return 0, False
         return int(row[0]), bool(row[1])
 
+    def get_active_snapshot(self) -> str | None:
+        row = self.connection.execute(
+            """
+            SELECT active_snapshot_id
+            FROM aurel_mb_catalog_state
+            WHERE state_key = 'musicbrainz-core'
+            """
+        ).fetchone()
+        return str(row[0]) if row and row[0] else None
+
     def save_batch(
         self,
         snapshot_id: str,
@@ -534,9 +560,18 @@ class PostgresCatalogStore:
         last_line_number: int,
         completed: bool,
         batch: Batch,
-    ) -> None:
+    ) -> bool:
+        active = False
         with self.connection.transaction():
             with self.connection.cursor() as cursor:
+                cursor.execute(
+                    """
+                    INSERT INTO aurel_mb_catalog_snapshots (snapshot_id)
+                    VALUES (%s)
+                    ON CONFLICT (snapshot_id) DO NOTHING
+                    """,
+                    (snapshot_id,),
+                )
                 if batch.artists:
                     cursor.executemany(
                         """
@@ -559,6 +594,23 @@ class PostgresCatalogStore:
                                 row.artist_type or None,
                                 row.disambiguation or None,
                             )
+                            for row in batch.artists.values()
+                        ],
+                    )
+                    cursor.executemany(
+                        """
+                        INSERT INTO aurel_mb_artist_snapshot_rows
+                            (snapshot_id, mbid, name, sort_name, artist_type, disambiguation)
+                        VALUES (%s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (snapshot_id, mbid) DO UPDATE SET
+                            name = EXCLUDED.name,
+                            sort_name = EXCLUDED.sort_name,
+                            artist_type = EXCLUDED.artist_type,
+                            disambiguation = EXCLUDED.disambiguation
+                        """,
+                        [
+                            (snapshot_id, row.mbid, row.name, row.sort_name,
+                             row.artist_type or None, row.disambiguation or None)
                             for row in batch.artists.values()
                         ],
                     )
@@ -599,6 +651,30 @@ class PostgresCatalogStore:
                             for row in batch.recordings.values()
                         ],
                     )
+                    cursor.executemany(
+                        """
+                        INSERT INTO aurel_mb_recording_snapshot_rows
+                            (snapshot_id, mbid, title, length_ms, artist_credit,
+                             artist_mbids, isrcs, first_release_date, disambiguation,
+                             source_license)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'CC0-1.0')
+                        ON CONFLICT (snapshot_id, mbid) DO UPDATE SET
+                            title = EXCLUDED.title,
+                            length_ms = EXCLUDED.length_ms,
+                            artist_credit = EXCLUDED.artist_credit,
+                            artist_mbids = EXCLUDED.artist_mbids,
+                            isrcs = EXCLUDED.isrcs,
+                            first_release_date = EXCLUDED.first_release_date,
+                            disambiguation = EXCLUDED.disambiguation
+                        """,
+                        [
+                            (snapshot_id, row.mbid, row.title, row.length_ms,
+                             row.artist_credit, list(row.artist_mbids),
+                             list(row.isrcs), row.first_release_date or None,
+                             row.disambiguation or None)
+                            for row in batch.recordings.values()
+                        ],
+                    )
 
                 if batch.releases:
                     cursor.executemany(
@@ -635,6 +711,29 @@ class PostgresCatalogStore:
                             for row in batch.releases.values()
                         ],
                     )
+                    cursor.executemany(
+                        """
+                        INSERT INTO aurel_mb_release_snapshot_rows
+                            (snapshot_id, mbid, title, release_date, country, status,
+                             release_group_mbid, artist_credit, artist_mbids)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT (snapshot_id, mbid) DO UPDATE SET
+                            title = EXCLUDED.title,
+                            release_date = EXCLUDED.release_date,
+                            country = EXCLUDED.country,
+                            status = EXCLUDED.status,
+                            release_group_mbid = EXCLUDED.release_group_mbid,
+                            artist_credit = EXCLUDED.artist_credit,
+                            artist_mbids = EXCLUDED.artist_mbids
+                        """,
+                        [
+                            (snapshot_id, row.mbid, row.title,
+                             row.release_date or None, row.country or None,
+                             row.status or None, row.release_group_mbid,
+                             row.artist_credit, list(row.artist_mbids))
+                            for row in batch.releases.values()
+                        ],
+                    )
 
                 if batch.appearances:
                     cursor.executemany(
@@ -666,6 +765,27 @@ class PostgresCatalogStore:
                             for row in batch.appearances.values()
                         ],
                     )
+                    cursor.executemany(
+                        """
+                        INSERT INTO aurel_mb_appearance_snapshot_rows
+                            (snapshot_id, release_mbid, medium_position, track_position,
+                             track_mbid, recording_mbid, title, length_ms)
+                        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                        ON CONFLICT
+                            (snapshot_id, release_mbid, medium_position, track_position)
+                        DO UPDATE SET
+                            track_mbid = EXCLUDED.track_mbid,
+                            recording_mbid = EXCLUDED.recording_mbid,
+                            title = EXCLUDED.title,
+                            length_ms = EXCLUDED.length_ms
+                        """,
+                        [
+                            (snapshot_id, row.release_mbid, row.medium_position,
+                             row.track_position, row.track_mbid, row.recording_mbid,
+                             row.title, row.length_ms)
+                            for row in batch.appearances.values()
+                        ],
+                    )
 
                 cursor.execute(
                     """
@@ -679,6 +799,56 @@ class PostgresCatalogStore:
                     """,
                     (snapshot_id, dump_kind, last_line_number, completed),
                 )
+
+                if completed:
+                    count = cursor.execute(
+                        """
+                        SELECT COUNT(*)
+                        FROM aurel_catalog_import_checkpoints
+                        WHERE snapshot_id = %s
+                          AND dump_kind IN ('artist', 'recording', 'release')
+                          AND completed
+                        """,
+                        (snapshot_id,),
+                    ).fetchone()[0]
+                    if count == 3:
+                        cursor.execute(
+                            """
+                            INSERT INTO aurel_mb_catalog_state
+                                (state_key, active_snapshot_id, updated_at)
+                            VALUES ('musicbrainz-core', %s, now())
+                            ON CONFLICT (state_key) DO UPDATE SET
+                                active_snapshot_id = EXCLUDED.active_snapshot_id,
+                                updated_at = now()
+                            WHERE EXCLUDED.active_snapshot_id >
+                                  aurel_mb_catalog_state.active_snapshot_id
+                            RETURNING active_snapshot_id
+                            """,
+                            (snapshot_id,),
+                        )
+                        changed = cursor.fetchone()
+                        if changed is not None:
+                            active = True
+                        else:
+                            cursor.execute(
+                                """
+                                SELECT active_snapshot_id
+                                FROM aurel_mb_catalog_state
+                                WHERE state_key = 'musicbrainz-core'
+                                """
+                            )
+                            current = cursor.fetchone()
+                            active = bool(current and str(current[0]) == snapshot_id)
+                        cursor.execute(
+                            """
+                            UPDATE aurel_mb_catalog_snapshots
+                            SET activated_at = COALESCE(activated_at, now())
+                            WHERE snapshot_id = %s
+                            """,
+                            (snapshot_id,),
+                        )
+
+        return active
 
     def close(self) -> None:
         self.connection.close()
@@ -706,6 +876,9 @@ def main() -> int:
     parser.add_argument("--release-signature", type=Path, required=True)
     parser.add_argument("--batch-size", type=int, default=1000)
     arguments = parser.parse_args()
+
+    if not SNAPSHOT_ID_PATTERN.fullmatch(arguments.snapshot_id):
+        parser.error("--snapshot-id must use YYYYMMDD-HHMMSS.")
 
     database_url = os.environ.get("AUREL_CATALOG_DATABASE_URL", "").strip()
     if not database_url:

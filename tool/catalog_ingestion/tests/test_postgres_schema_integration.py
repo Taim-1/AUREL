@@ -40,11 +40,38 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
             """,
             (ARTIST_M, "AUREL Test Artist", "AUREL Test Artist"),
         )
+        connection.execute(
+            "INSERT INTO aurel_mb_catalog_snapshots (snapshot_id) VALUES ('test-snapshot')"
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_mb_catalog_state (state_key, active_snapshot_id)
+            VALUES ('musicbrainz-core', 'test-snapshot')
+            """
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_mb_artist_snapshot_rows (snapshot_id, mbid, name, sort_name)
+            VALUES ('test-snapshot', %s, 'AUREL Test Artist', 'AUREL Test Artist')
+            """,
+            (ARTIST_M,),
+        )
         with connection.cursor() as cursor:
             cursor.executemany(
                 """
                 INSERT INTO aurel_mb_recordings (mbid, title, source_snapshot)
                 VALUES (%s, %s, 'test-snapshot')
+                """,
+                [
+                    (RECORDING_A, "Test Recording A"),
+                    (RECORDING_B, "Test Recording B"),
+                ],
+            )
+            cursor.executemany(
+                """
+                INSERT INTO aurel_mb_recording_snapshot_rows
+                    (snapshot_id, mbid, title, source_license)
+                VALUES ('test-snapshot', %s, %s, 'CC0-1.0')
                 """,
                 [
                     (RECORDING_A, "Test Recording A"),
@@ -60,10 +87,26 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
         )
         connection.execute(
             """
+            INSERT INTO aurel_mb_release_snapshot_rows (snapshot_id, mbid, title)
+            VALUES ('test-snapshot', %s, 'Test Release')
+            """,
+            (RELEASE_M,),
+        )
+        connection.execute(
+            """
             INSERT INTO aurel_mb_release_track_appearances
                 (release_mbid, medium_position, track_position, recording_mbid,
                  title, source_snapshot)
             VALUES (%s, 1, 1, %s, %s, 'test-snapshot')
+            """,
+            (RELEASE_M, RECORDING_A, "Test Recording A"),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_mb_appearance_snapshot_rows
+                (snapshot_id, release_mbid, medium_position, track_position,
+                 recording_mbid, title)
+            VALUES ('test-snapshot', %s, 1, 1, %s, %s)
             """,
             (RELEASE_M, RECORDING_A, "Test Recording A"),
         )
@@ -147,6 +190,21 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
                     ),
                 ],
             )
+        connection.execute(
+            "INSERT INTO aurel_mb_catalog_snapshots (snapshot_id) VALUES ('20261130-001001')"
+        )
+        connection.execute(
+            "INSERT INTO aurel_mb_recordings (mbid, title, source_snapshot) VALUES (%s, 'Staged track', '20261130-001001')",
+            ( "66666666-6666-4666-8666-666666666666", ),
+        )
+        connection.execute(
+            """
+            INSERT INTO aurel_mb_recording_snapshot_rows
+                (snapshot_id, mbid, title)
+            VALUES ('20261130-001001', %s, 'Staged track')
+            """,
+            ( "66666666-6666-4666-8666-666666666666", ),
+        )
         now = datetime.now(timezone.utc)
         common = {
             "source_page_url": "https://provider.example/track",
@@ -165,6 +223,10 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
             "availability_expires_at": now + timedelta(days=1),
         }
         candidate_rows = [
+            (
+                "approved-provider", "inactive-snapshot-track", "66666666-6666-4666-8666-666666666666",
+                "terms-v1", "full_recording",
+            ),
             (
                 "approved-provider", "full-a", RECORDING_A,
                 "terms-v1", "full_recording",

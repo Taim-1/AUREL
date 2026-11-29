@@ -208,3 +208,15 @@ These measures are ListenBrainz public-community listen events, not worldwide
 stream counts or commercial chart rankings. Use them as one signal for recency
 and relative community interest, never as the only basis for calling a track
 globally famous.
+
+
+## Atomic MusicBrainz snapshot publication
+
+Artist, Recording and Release dumps are imported into versioned staging tables
+keyed by a single MusicBrainz snapshot ID. AUREL's public metadata views expose
+only the active snapshot. The active pointer changes only in the same database
+transaction that marks the final Release checkpoint complete, and only after
+all three entity dump checkpoints have completed. A failed or interrupted
+import therefore cannot replace the last complete catalogue with a partial
+one. Snapshot IDs use the official sortable timestamp form and older snapshots
+cannot roll back a newer active snapshot.

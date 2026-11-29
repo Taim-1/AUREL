@@ -105,9 +105,17 @@ class MemoryStore:
         self.releases = {}
         self.appearances = {}
         self.checkpoints = {}
+        self.artist_snapshots = {}
+        self.recording_snapshots = {}
+        self.release_snapshots = {}
+        self.appearance_snapshots = {}
+        self.active_snapshot_id = None
 
     def get_checkpoint(self, snapshot_id, dump_kind):
         return self.checkpoints.get((snapshot_id, dump_kind), (0, False))
+
+    def get_active_snapshot(self):
+        return self.active_snapshot_id
 
     def save_batch(
         self, snapshot_id, dump_kind, last_line_number, completed, batch
@@ -116,10 +124,24 @@ class MemoryStore:
         self.recordings.update(batch.recordings)
         self.releases.update(batch.releases)
         self.appearances.update(batch.appearances)
-        self.checkpoints[(snapshot_id, dump_kind)] = (
-            last_line_number,
-            completed,
-        )
+        self.artist_snapshots.setdefault(snapshot_id, {}).update(batch.artists)
+        self.recording_snapshots.setdefault(snapshot_id, {}).update(batch.recordings)
+        self.release_snapshots.setdefault(snapshot_id, {}).update(batch.releases)
+        self.appearance_snapshots.setdefault(snapshot_id, {}).update(batch.appearances)
+        self.checkpoints[(snapshot_id, dump_kind)] = (last_line_number, completed)
+        done = {
+            kind
+            for (saved_snapshot, kind), (_, is_done) in self.checkpoints.items()
+            if saved_snapshot == snapshot_id and is_done
+        }
+        if done == {"artist", "recording", "release"}:
+            if self.active_snapshot_id is None or snapshot_id > self.active_snapshot_id:
+                self.active_snapshot_id = snapshot_id
+        return self.active_snapshot_id == snapshot_id
+
+    @property
+    def current_recordings(self):
+        return self.recording_snapshots.get(self.active_snapshot_id, {})
 
 
 class MusicBrainzImporterTests(unittest.TestCase):
@@ -213,6 +235,48 @@ class MusicBrainzImporterTests(unittest.TestCase):
         )
         self.assertNotEqual(original.mbid, remix.mbid)
 
+    def test_incomplete_snapshot_does_not_replace_active_catalog(self):
+        store = MemoryStore()
+        old_batch = Batch(last_line_number=1)
+        old_batch.add_recording(
+            parse_recording_entity(
+                recording(RECORDING_A, "Old Active Track"),
+                "20261127-001001",
+            )[0]
+        )
+        for kind, batch in (
+            ("artist", Batch(last_line_number=1)),
+            ("recording", old_batch),
+            ("release", Batch(last_line_number=1)),
+        ):
+            store.save_batch("20261127-001001", kind, 1, True, batch)
+        self.assertEqual(store.active_snapshot_id, "20261127-001001")
+
+        new_batch = Batch(last_line_number=1)
+        new_batch.add_recording(
+            parse_recording_entity(
+                recording(RECORDING_B, "New Staged Track"),
+                "20261128-001001",
+            )[0]
+        )
+        store.save_batch("20261128-001001", "artist", 1, True, Batch(last_line_number=1))
+        store.save_batch("20261128-001001", "recording", 1, True, new_batch)
+        self.assertEqual(store.active_snapshot_id, "20261127-001001")
+        self.assertNotIn(RECORDING_B, store.current_recordings)
+
+        store.save_batch("20261128-001001", "release", 1, True, Batch(last_line_number=1))
+        self.assertEqual(store.active_snapshot_id, "20261128-001001")
+        self.assertIn(RECORDING_B, store.current_recordings)
+        self.assertNotIn(RECORDING_A, store.current_recordings)
+
+    def test_older_snapshot_cannot_roll_active_catalog_back(self):
+        store = MemoryStore()
+        for kind in ("artist", "recording", "release"):
+            store.save_batch("20261128-001001", kind, 1, True, Batch(last_line_number=1))
+        for kind in ("artist", "recording", "release"):
+            store.save_batch("20261127-001001", kind, 1, True, Batch(last_line_number=1))
+        self.assertEqual(store.active_snapshot_id, "20261128-001001")
+
     def test_checkpoint_makes_import_idempotent(self):
         with tempfile.TemporaryDirectory() as temporary:
             archive = Path(temporary) / "artist.tar.xz"
@@ -229,10 +293,10 @@ class MusicBrainzImporterTests(unittest.TestCase):
             )
             store = MemoryStore()
             first = import_entity_dump(
-                store, archive, "artist", "snapshot", 1, handle_artist
+                store, archive, "artist", "20261128-001001", 1, handle_artist
             )
             second = import_entity_dump(
-                store, archive, "artist", "snapshot", 1, handle_artist
+                store, archive, "artist", "20261128-001001", 1, handle_artist
             )
 
             self.assertEqual(first.lines_processed, 1)

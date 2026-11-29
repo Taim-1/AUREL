@@ -64,6 +64,89 @@ CREATE INDEX IF NOT EXISTS aurel_mb_releases_title_idx
     ON aurel_mb_releases (lower(title));
 
 
+-- Versioned MusicBrainz rows stay isolated until a complete three-file snapshot
+-- has loaded. Existing MBID tables remain identity registries for FKs.
+CREATE TABLE IF NOT EXISTS aurel_mb_catalog_snapshots (
+    snapshot_id TEXT PRIMARY KEY,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    activated_at TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS aurel_mb_catalog_state (
+    state_key TEXT PRIMARY KEY,
+    active_snapshot_id TEXT NOT NULL REFERENCES aurel_mb_catalog_snapshots(snapshot_id),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS aurel_mb_artist_snapshot_rows (
+    snapshot_id TEXT NOT NULL REFERENCES aurel_mb_catalog_snapshots(snapshot_id),
+    mbid TEXT NOT NULL REFERENCES aurel_mb_artists(mbid),
+    name TEXT NOT NULL,
+    sort_name TEXT NOT NULL,
+    artist_type TEXT,
+    disambiguation TEXT,
+    PRIMARY KEY (snapshot_id, mbid)
+);
+CREATE TABLE IF NOT EXISTS aurel_mb_recording_snapshot_rows (
+    snapshot_id TEXT NOT NULL REFERENCES aurel_mb_catalog_snapshots(snapshot_id),
+    mbid TEXT NOT NULL REFERENCES aurel_mb_recordings(mbid),
+    title TEXT NOT NULL,
+    length_ms BIGINT,
+    artist_credit TEXT NOT NULL DEFAULT '',
+    artist_mbids TEXT[] NOT NULL DEFAULT '{}',
+    isrcs TEXT[] NOT NULL DEFAULT '{}',
+    first_release_date TEXT,
+    disambiguation TEXT,
+    source_license TEXT NOT NULL DEFAULT 'CC0-1.0',
+    PRIMARY KEY (snapshot_id, mbid)
+);
+CREATE TABLE IF NOT EXISTS aurel_mb_release_snapshot_rows (
+    snapshot_id TEXT NOT NULL REFERENCES aurel_mb_catalog_snapshots(snapshot_id),
+    mbid TEXT NOT NULL REFERENCES aurel_mb_releases(mbid),
+    title TEXT NOT NULL,
+    release_date TEXT,
+    country TEXT,
+    status TEXT,
+    release_group_mbid TEXT,
+    artist_credit TEXT NOT NULL DEFAULT '',
+    artist_mbids TEXT[] NOT NULL DEFAULT '{}',
+    PRIMARY KEY (snapshot_id, mbid)
+);
+CREATE TABLE IF NOT EXISTS aurel_mb_appearance_snapshot_rows (
+    snapshot_id TEXT NOT NULL REFERENCES aurel_mb_catalog_snapshots(snapshot_id),
+    release_mbid TEXT NOT NULL,
+    medium_position INTEGER NOT NULL,
+    track_position INTEGER NOT NULL,
+    track_mbid TEXT,
+    recording_mbid TEXT NOT NULL,
+    title TEXT NOT NULL,
+    length_ms BIGINT,
+    PRIMARY KEY (snapshot_id, release_mbid, medium_position, track_position),
+    FOREIGN KEY (snapshot_id, release_mbid)
+        REFERENCES aurel_mb_release_snapshot_rows(snapshot_id, mbid),
+    FOREIGN KEY (snapshot_id, recording_mbid)
+        REFERENCES aurel_mb_recording_snapshot_rows(snapshot_id, mbid)
+);
+CREATE OR REPLACE VIEW aurel_mb_artists_current AS
+SELECT rows.* FROM aurel_mb_artist_snapshot_rows AS rows
+JOIN aurel_mb_catalog_state AS state
+  ON state.state_key = 'musicbrainz-core'
+ AND state.active_snapshot_id = rows.snapshot_id;
+CREATE OR REPLACE VIEW aurel_mb_recordings_current AS
+SELECT rows.* FROM aurel_mb_recording_snapshot_rows AS rows
+JOIN aurel_mb_catalog_state AS state
+  ON state.state_key = 'musicbrainz-core'
+ AND state.active_snapshot_id = rows.snapshot_id;
+CREATE OR REPLACE VIEW aurel_mb_releases_current AS
+SELECT rows.* FROM aurel_mb_release_snapshot_rows AS rows
+JOIN aurel_mb_catalog_state AS state
+  ON state.state_key = 'musicbrainz-core'
+ AND state.active_snapshot_id = rows.snapshot_id;
+CREATE OR REPLACE VIEW aurel_mb_release_track_appearances_current AS
+SELECT rows.* FROM aurel_mb_appearance_snapshot_rows AS rows
+JOIN aurel_mb_catalog_state AS state
+  ON state.state_key = 'musicbrainz-core'
+ AND state.active_snapshot_id = rows.snapshot_id;
+
+
 
 -- ListenBrainz public-listen popularity is stored only as aggregate counts.
 -- No usernames, user IDs, timestamps or raw listen payloads are persisted.
@@ -243,6 +326,8 @@ SELECT DISTINCT candidate.recording_mbid
 FROM aurel_catalog_playback_candidates AS candidate
 JOIN aurel_catalog_provider_policies AS policy
   ON policy.provider_id = candidate.provider_id
+JOIN aurel_mb_recordings_current AS recording
+  ON recording.mbid = candidate.recording_mbid
 WHERE policy.review_status = 'approved'
   AND policy.reviewed_at >= now() - INTERVAL '90 days'
   AND policy.public_app_playback_allowed
@@ -262,6 +347,8 @@ SELECT DISTINCT candidate.recording_mbid
 FROM aurel_catalog_playback_candidates AS candidate
 JOIN aurel_catalog_provider_policies AS policy
   ON policy.provider_id = candidate.provider_id
+JOIN aurel_mb_recordings_current AS recording
+  ON recording.mbid = candidate.recording_mbid
 WHERE policy.review_status = 'approved'
   AND policy.reviewed_at >= now() - INTERVAL '90 days'
   AND policy.public_app_playback_allowed
@@ -357,11 +444,11 @@ GROUP BY recording_mbid;
 -- Re-create the progress view only after the 30-day and 90-day views exist.
 CREATE OR REPLACE VIEW aurel_catalog_target_progress AS
 SELECT
-    (SELECT COUNT(*) FROM aurel_mb_recordings)::BIGINT
+    (SELECT COUNT(*) FROM aurel_mb_recordings_current)::BIGINT
         AS unique_metadata_recordings,
-    (SELECT COUNT(*) FROM aurel_mb_release_track_appearances)::BIGINT
+    (SELECT COUNT(*) FROM aurel_mb_release_track_appearances_current)::BIGINT
         AS release_track_appearances,
-    (SELECT COUNT(*) FROM aurel_mb_artists)::BIGINT
+    (SELECT COUNT(*) FROM aurel_mb_artists_current)::BIGINT
         AS indexed_artists,
     (SELECT COUNT(*) FROM aurel_listenbrainz_current_recording_popularity)::BIGINT
         AS listenbrainz_popularity_backed_recordings,
