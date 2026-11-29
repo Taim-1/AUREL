@@ -117,13 +117,13 @@ class CatalogIdentity {
   static String keyOf(Track track) {
     final versionKey = _versionKey(track);
     final mbid = _normalizeMbid(track.recordingMbid);
-    if (mbid.isNotEmpty) return 'mbid:' + mbid + versionKey;
+    if (mbid.isNotEmpty) return 'mbid:$mbid$versionKey';
 
     final isrc = _normalizeIsrc(track.recordingId);
-    if (isrc.isNotEmpty) return 'isrc:' + isrc + versionKey;
+    if (isrc.isNotEmpty) return 'isrc:$isrc$versionKey';
 
     if (track.id.trim().isNotEmpty) {
-      return track.providerId + ':' + track.id.trim();
+      return '${track.providerId}:${track.id.trim()}';
     }
 
     return [
@@ -139,7 +139,7 @@ class CatalogIdentity {
   /// Unlike [keyOf], this deliberately keeps same-recording providers apart.
   static String providerKeyOf(Track track) {
     final id = track.id.trim();
-    if (id.isNotEmpty) return track.providerId + ':' + id;
+    if (id.isNotEmpty) return '${track.providerId}:$id';
 
     final isrcs = _normalizedIsrcs(track).toList()..sort();
     return [
@@ -260,7 +260,7 @@ class CatalogIdentity {
   ].map(_normalizeIsrc).where((value) => value.isNotEmpty).toSet();
 
   static Set<String> _versionQualifiers(Track track) {
-    final text = track.title + '\n' + track.album;
+    final text = '${track.title}\n${track.album}';
     return {
       for (final entry in _alternateVersionPatterns.entries)
         if (entry.value.hasMatch(text)) entry.key,
@@ -277,7 +277,7 @@ class CatalogIdentity {
 
   static String _versionKey(Track track) {
     final versions = _versionQualifiers(track).toList()..sort();
-    return versions.isEmpty ? '' : ':version:' + versions.join('+');
+    return versions.isEmpty ? '' : ':version:${versions.join('+')}';
   }
 
   static String _normalizeMbid(String value) {
