@@ -7,8 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'cloud_track_codec.dart';
 import '../catalog/catalog_identity.dart';
+import 'cloud_track_codec.dart';
 import '../models/music_playlist.dart';
 import '../models/track.dart';
 
@@ -459,7 +459,8 @@ class AurelAccountService {
       for (final raw in values) {
         if (raw is! Map) continue;
         try {
-          tracks.add(Track.fromJson(Map<String, dynamic>.from(raw)));
+          final restored = Track.fromJson(Map<String, dynamic>.from(raw));
+          tracks.add(Track.fromJson(CloudTrackCodec.toCloudJson(restored)));
         } catch (_) {
           // Ignore one malformed cloud record without losing the library.
         }

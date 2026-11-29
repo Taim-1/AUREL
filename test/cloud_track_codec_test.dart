@@ -82,6 +82,8 @@ void main() {
       final track = cloudTrack().copyWith(
         artworkUrl:
             'https://cdn.example.com/art.jpg?token=temporary-art-token',
+        sourceUrl:
+            'https://catalog.example.com/track/42?expires=123&signature=temporary',
       );
       final json = CloudTrackCodec.toCloudJson(track);
 
