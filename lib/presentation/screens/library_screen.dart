@@ -996,8 +996,8 @@ class PlaylistDetailScreen extends StatelessWidget {
         );
     if (firstPlayable == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
+        const SnackBar(
+          content: Text(
             'No tracks in this playlist are currently playable from an authorized source.',
           ),
         ),
