@@ -124,7 +124,7 @@ class AurelRemoteCatalogService {
       return const [];
     }
 
-    final key = 'popular:' + window;
+    final key = 'popular:$window';
     if (page == 0) {
       _pageCursors.remove(key);
       _pagesWithMore.remove(key);
@@ -186,7 +186,7 @@ class AurelRemoteCatalogService {
   }
 
   bool hasMoreAfterPopularPage(String window, int page) =>
-      _pagesWithMore['popular:' + window]?.contains(page) ?? false;
+      _pagesWithMore['popular:$window']?.contains(page) ?? false;
 
 
   bool hasMoreAfterPage(String query, int page) =>

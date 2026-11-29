@@ -510,7 +510,7 @@ class Track {
       popularityRank: hasPopularity ? popularityRank : 0,
       popularitySource: hasPopularity ? popularitySource : '',
       popularityChart: hasPopularity
-          ? 'ListenBrainz ' + popularityWindow + ' public listens'
+          ? 'ListenBrainz $popularityWindow public listens'
           : '',
       popularityScope: hasPopularity ? popularityScope : '',
       isPlayable: false,
