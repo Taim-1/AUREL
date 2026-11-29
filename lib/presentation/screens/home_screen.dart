@@ -392,7 +392,7 @@ class _FeaturedMusicCard extends StatelessWidget {
                           Spacer(),
                           Text(
                             'Good Vibes\nOnly',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: Colors.white,
                               fontSize: 23,
                               height: 1.02,
@@ -403,7 +403,7 @@ class _FeaturedMusicCard extends StatelessWidget {
                           SizedBox(height: 7),
                           Text(
                             'The perfect playlist\nfor your mood',
-                            style: const TextStyle(
+                            style: TextStyle(
                               color: Color(0xFFE1D6E8),
                               fontSize: 10,
                               height: 1.3,
