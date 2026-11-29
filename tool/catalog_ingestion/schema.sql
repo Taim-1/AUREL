@@ -63,3 +63,60 @@ CREATE INDEX IF NOT EXISTS aurel_mb_appearances_recording_idx
 CREATE INDEX IF NOT EXISTS aurel_mb_releases_title_idx
     ON aurel_mb_releases (lower(title));
 
+
+
+-- ListenBrainz public-listen popularity is stored only as aggregate counts.
+-- No usernames, user IDs, timestamps or raw listen payloads are persisted.
+CREATE TABLE IF NOT EXISTS aurel_listenbrainz_full_popularity (
+    snapshot_id TEXT NOT NULL,
+    recording_mbid TEXT NOT NULL,
+    listen_count BIGINT NOT NULL CHECK (listen_count >= 0),
+    PRIMARY KEY (snapshot_id, recording_mbid)
+);
+
+CREATE TABLE IF NOT EXISTS aurel_listenbrainz_incremental_popularity (
+    incremental_snapshot_id TEXT NOT NULL,
+    base_snapshot_id TEXT NOT NULL,
+    recording_mbid TEXT NOT NULL,
+    listen_count BIGINT NOT NULL CHECK (listen_count >= 0),
+    PRIMARY KEY (incremental_snapshot_id, recording_mbid)
+);
+
+CREATE TABLE IF NOT EXISTS aurel_listenbrainz_import_checkpoints (
+    snapshot_id TEXT NOT NULL,
+    dump_kind TEXT NOT NULL CHECK (dump_kind IN ('full', 'incremental')),
+    base_snapshot_id TEXT,
+    last_line_number BIGINT NOT NULL DEFAULT 0,
+    completed BOOLEAN NOT NULL DEFAULT FALSE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (snapshot_id, dump_kind)
+);
+
+CREATE TABLE IF NOT EXISTS aurel_listenbrainz_catalog_state (
+    state_key TEXT PRIMARY KEY,
+    active_full_snapshot_id TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS aurel_listenbrainz_full_recording_idx
+    ON aurel_listenbrainz_full_popularity (recording_mbid);
+CREATE INDEX IF NOT EXISTS aurel_listenbrainz_incremental_recording_idx
+    ON aurel_listenbrainz_incremental_popularity (recording_mbid);
+
+CREATE OR REPLACE VIEW aurel_listenbrainz_current_recording_popularity AS
+SELECT combined.recording_mbid, SUM(combined.listen_count)::BIGINT AS listen_count
+FROM (
+    SELECT full.recording_mbid, full.listen_count
+    FROM aurel_listenbrainz_full_popularity AS full
+    JOIN aurel_listenbrainz_catalog_state AS state
+      ON state.state_key = 'public-listens'
+     AND state.active_full_snapshot_id = full.snapshot_id
+    UNION ALL
+    SELECT incremental.recording_mbid, incremental.listen_count
+    FROM aurel_listenbrainz_incremental_popularity AS incremental
+    JOIN aurel_listenbrainz_catalog_state AS state
+      ON state.state_key = 'public-listens'
+     AND state.active_full_snapshot_id = incremental.base_snapshot_id
+) AS combined
+GROUP BY combined.recording_mbid;
+

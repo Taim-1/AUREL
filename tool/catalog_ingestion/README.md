@@ -75,3 +75,44 @@ This importer is a self-hosted ingestion foundation. It does not claim that the
 storage, indexing, backups or network capacity needed for a production-scale
 catalogue.
 
+
+
+## ListenBrainz aggregate popularity (optional)
+
+A separate importer can add a public-community popularity signal by
+MusicBrainz Recording MBID. It reads only the matched MBID from each listen and
+stores counts grouped by recording. It does not persist usernames, user IDs,
+timestamps, artist text, track titles or raw listen events.
+
+Full dumps establish a new base snapshot. Daily incremental dumps are attached
+to that base. A newer full snapshot replaces the active base for the view, so
+old increments are no longer included. This matters because incremental dumps
+do not carry deleted listens; a full snapshot is required to correct those
+counts.
+
+Install the optional Zstandard reader (it is included in requirements.txt):
+
+    python -m pip install -r tool/catalog_ingestion/requirements.txt
+
+Import a full public-listens snapshot:
+
+    export AUREL_CATALOG_DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DB'
+    python -m tool.catalog_ingestion.listenbrainz_popularity_importer \
+      --archive ./listenbrainz-listens-dump.tar.zst \
+      --snapshot-id 20261115-full \
+      --kind full
+
+Then import each subsequent daily incremental dump against that active base:
+
+    python -m tool.catalog_ingestion.listenbrainz_popularity_importer \
+      --archive ./listenbrainz-listens-incremental.tar.zst \
+      --snapshot-id 20261116-incremental \
+      --base-snapshot-id 20261115-full \
+      --kind incremental
+
+The aggregate view is named
+aurel_listenbrainz_current_recording_popularity. This is a popularity signal
+from ListenBrainz's public community, not a worldwide stream-count metric and
+not a unique-song counter. Unmatched listens are deliberately ignored rather
+than fuzzy-matched by title and artist.
+
