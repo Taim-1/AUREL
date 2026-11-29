@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../models/track.dart';
 import 'catalog_identity.dart';
+import 'discovery_pagination.dart';
 import 'catalog_ranking.dart';
 import 'providers/apple_music_catalog_service.dart';
 import 'providers/audius_service.dart';
@@ -69,14 +70,18 @@ class MusicCatalogService {
   // documented per-request limits.
   static const pageSize = 50;
 
-  // Only these discovery feeds can supply playable audio. Metadata-only
-  // charts must not keep the Home feed paginating after playable sources end.
-  static const _playableDiscoverySources = {
-    'Jamendo',
-    'Audius',
-    'Jamendo genre discovery',
-    'SoundCloud',
-  };
+  // Track unique playable recordings per source across sequential discovery
+  // pages. This prevents a provider repeating a full page from creating an
+  // endless Home feed.
+  late final DiscoveryPagination _discoveryPagination =
+      DiscoveryPagination(
+    pageSize: pageSize,
+    playableSources: const {
+      'Jamendo',
+      'Audius',
+      'Jamendo genre discovery',
+    },
+  );
 
   // Jamendo documents these as featured genre families for music discovery.
   static const _discoveryGenres = [
@@ -115,8 +120,11 @@ class MusicCatalogService {
     return entry.page;
   }
 
-  /// Drops cached pages after credentials or provider configuration change.
-  void clearCache() => _pageCache.clear();
+  /// Drops cached pages and resets the in-memory discovery cursor state.
+  void clearCache() {
+    _pageCache.clear();
+    _discoveryPagination.reset();
+  }
 
   void _writeCache(String key, CatalogPage page) {
     // Last.fm's API licence sets a strict data-storage cap and requires
@@ -275,6 +283,8 @@ class MusicCatalogService {
     final cached = _readCache(cacheKey, cancelToken);
     if (cached != null) return cached;
 
+    if (page == 0) _discoveryPagination.reset();
+
     final offset = page * pageSize;
     // Default discovery is intentionally popularity-first. Broad open-audio
     // indexes remain available for exact user searches, but are not allowed
@@ -339,10 +349,12 @@ class MusicCatalogService {
         .toList(growable: false);
     final result = CatalogPage(
       tracks: popularityRanked,
-      hasMore: pageResult.sourceCounts.entries.any(
-        (entry) =>
-            _playableDiscoverySources.contains(entry.key) &&
-            entry.value >= pageSize,
+      hasMore: _discoveryPagination.hasMore(
+        {
+          for (final entry in collected.sources.entries)
+            entry.key: entry.value.tracks,
+        },
+        page: page,
       ),
       sourceCounts: pageResult.sourceCounts,
       sourceErrors: pageResult.sourceErrors,

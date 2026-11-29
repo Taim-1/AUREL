@@ -2,6 +2,28 @@
 
 ## Product target
 
+## Verified metadata-scale baseline (2026-11-29)
+
+MusicBrainz's official statistics page reported **41,174,737 recording entities** and **59,310,516 release-track appearances**. These numbers must not be conflated: one recording can appear on multiple releases, and a release track is not automatically a unique recording identity. MusicBrainz alone therefore does not meet the 100-million unique-recording target.
+
+The official `mbdump.tar.bz2` core database snapshot contains Artist, Release and Recording entities and is released under CC0. It is the strongest reviewed candidate for a large metadata seed, but it has **not** been imported into AUREL yet. The derived-data dump, statistics and live replication feed have separate CC BY-NC-SA licensing; do not include them in the core import without a separate license decision.
+
+The public MusicBrainz web API is rate-limited to one request per second per application/IP. It is suitable for targeted matching and lookup, not for harvesting tens of millions of entities. A scalable import requires a dedicated backend database, resumable import jobs, incremental updates, deduplication and a reviewed storage/egress plan. Do not enable paid billing or create paid infrastructure without explicit approval.
+
+Openverse's audio-search API is valuable for live discovery and per-item license/attribution checks, but each query is bounded to the top 10,000 relevant/recent results. It must not be treated as an exhaustive bulk catalogue export.
+
+ccMixter remains a candidate because it publishes a public query API for third-party/mobile apps. It stays disabled until AUREL verifies an actual response end-to-end: direct audio media endpoint, stable item identity, creator attribution, exact per-upload CC license and permitted playback. Never infer a stream URL from a metadata page.
+
+Official references:
+
+- MusicBrainz statistics: https://musicbrainz.org/statistics
+- MusicBrainz database download and per-file licenses: https://musicbrainz.org/doc/MusicBrainz_Database/Download
+- MusicBrainz data license: https://musicbrainz.org/doc/About/Data_License
+- MusicBrainz API rate limits: https://musicbrainz.org/doc/MusicBrainz_API/Rate_Limiting
+- Openverse API: https://api.openverse.org/v1/
+- ccMixter Query API: https://license.ccmixter.org/query-api
+
+
 AUREL's long-term ambition is to index up to 100 million distinct recording identities, with famous and demonstrably popular music ranked before obscure long-tail material.
 
 This is an ambition, not a current catalogue-size claim or a promise that 100 million tracks can all be played in AUREL. Every screen and metric must distinguish:

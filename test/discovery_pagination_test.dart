@@ -1,0 +1,153 @@
+import 'package:aurel/data/catalog/discovery_pagination.dart';
+import 'package:aurel/data/models/track.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Track track({
+  required String id,
+  String mbid = '',
+  bool playable = true,
+  bool metadataOnly = false,
+  int popularityTier = 2,
+}) {
+  return Track(
+    id: id,
+    title: 'Track $id',
+    artist: 'AUREL Test Artist',
+    providerId: 'audius',
+    providerName: 'Audius',
+    recordingMbid: mbid,
+    streamUrl: playable ? 'https://audio.example/$id.mp3' : '',
+    isPlayable: playable,
+    isMetadataOnly: metadataOnly,
+    popularityTier: popularityTier,
+  );
+}
+
+void main() {
+  group('DiscoveryPagination', () {
+    late DiscoveryPagination pagination;
+
+    setUp(() {
+      pagination = DiscoveryPagination(
+        pageSize: 2,
+        playableSources: const {'Audius'},
+      );
+    });
+
+    test('continues across full pages with new recording identities', () {
+      expect(
+        pagination.hasMore({
+          'Audius': [track(id: 'a1'), track(id: 'a2')],
+        }, page: 0),
+        isTrue,
+      );
+      expect(
+        pagination.hasMore({
+          'Audius': [track(id: 'a3'), track(id: 'a4')],
+        }, page: 1),
+        isTrue,
+      );
+      expect(
+        pagination.hasMore({
+          'Audius': const [],
+        }, page: 2),
+        isFalse,
+      );
+    });
+
+    test('stops when the provider repeats an earlier full page', () {
+      final firstPage = [track(id: 'a1'), track(id: 'a2')];
+
+      expect(pagination.hasMore({'Audius': firstPage}, page: 0), isTrue);
+      expect(pagination.hasMore({'Audius': firstPage}, page: 1), isFalse);
+      expect(pagination.hasMore({'Audius': firstPage}, page: 2), isFalse);
+    });
+
+    test('does not count the same MBID as a new recording', () {
+      expect(
+        pagination.hasMore({
+          'Audius': [
+            track(id: 'provider-1', mbid: 'recording-uuid-1'),
+            track(id: 'provider-2', mbid: 'recording-uuid-2'),
+          ],
+        }, page: 0),
+        isTrue,
+      );
+      expect(
+        pagination.hasMore({
+          'Audius': [
+            track(id: 'new-provider-id-1', mbid: 'recording-uuid-1'),
+            track(id: 'new-provider-id-2', mbid: 'recording-uuid-2'),
+          ],
+        }, page: 1),
+        isFalse,
+      );
+    });
+
+    test('metadata-only, unplayable and unranked entries do not continue', () {
+      expect(
+        pagination.hasMore({
+          'Audius': [
+            track(id: 'metadata', playable: false, metadataOnly: true),
+            track(id: 'unplayable', playable: false),
+          ],
+        }, page: 0),
+        isFalse,
+      );
+      expect(
+        pagination.hasMore({
+          'Audius': [
+            track(id: 'unranked-1', popularityTier: 0),
+            track(id: 'unranked-2', popularityTier: 0),
+          ],
+        }, page: 1),
+        isFalse,
+      );
+    });
+
+    test('an underfilled final page ends pagination', () {
+      expect(
+        pagination.hasMore({
+          'Audius': [track(id: 'only-one')],
+        }, page: 0),
+        isFalse,
+      );
+    });
+
+    test('metadata providers outside the playable set cannot keep it alive', () {
+      expect(
+        pagination.hasMore({
+          'ListenBrainz': [
+            track(id: 'metadata-1'),
+            track(id: 'metadata-2'),
+          ],
+        }, page: 0),
+        isFalse,
+      );
+    });
+
+    test('re-fetching a page does not consume its progress twice', () {
+      final firstPage = [track(id: 'a1'), track(id: 'a2')];
+
+      expect(pagination.hasMore({'Audius': firstPage}, page: 0), isTrue);
+      expect(pagination.hasMore({'Audius': firstPage}, page: 0), isTrue);
+      expect(
+        pagination.hasMore({
+          'Audius': [track(id: 'a3'), track(id: 'a4')],
+        }, page: 1),
+        isTrue,
+      );
+    });
+
+    test('reset starts a clean discovery session', () {
+      final firstPage = [track(id: 'a1'), track(id: 'a2')];
+
+      expect(pagination.hasMore({'Audius': firstPage}, page: 0), isTrue);
+      expect(pagination.hasMore({'Audius': firstPage}, page: 1), isFalse);
+
+      pagination.reset();
+
+      expect(pagination.hasMore({'Audius': firstPage}, page: 0), isTrue);
+    });
+  });
+}

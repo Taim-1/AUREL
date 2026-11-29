@@ -260,10 +260,7 @@ void main() {
       );
 
       expect(
-        CatalogRanking.comparePopularityEvidence(
-          unscopedFirst,
-          unscopedSecond,
-        ),
+        CatalogRanking.comparePopularityEvidence(unscopedFirst, unscopedSecond),
         0,
       );
     });

@@ -179,9 +179,6 @@ jobs:
       - name: Generate AUREL launcher icons
         run: dart run flutter_launcher_icons
 
-      - name: Inspect canonical formatting for catalog ranking tests
-        run: dart format --output=show test/catalog_ranking_test.dart
-
       - name: Check formatting of changed Dart sources
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
