@@ -931,10 +931,14 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
 
   if (segments.length == 3 && segments[0] == 'licenses') {
     if (segments[1] == 'by') {
-      return normalizedName == 'by' || normalizedName.startsWith('cc by ');
+      return normalizedName == 'by' ||
+          normalizedName == 'cc by' ||
+          normalizedName.startsWith('cc by ');
     }
     if (segments[1] == 'by-sa') {
-      return normalizedName == 'by-sa' || normalizedName.startsWith('cc by-sa ');
+      return normalizedName == 'by-sa' ||
+          normalizedName == 'cc by-sa' ||
+          normalizedName.startsWith('cc by-sa ');
     }
     return false;
   }
