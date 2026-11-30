@@ -30,8 +30,8 @@ The permanent product constraint is **zero billing**: no credit card, no trial-c
 
 | Source | Role | Download-first decision |
 |---|---|---|
-| Audius | Independent catalogue discovery | Conditional; requires the API's per-record download flag and official download endpoint. Disabled by default until the required parent/guardian review is complete for the developer's age group. |
-| Openverse | Openly licensed audio discovery | Only CC BY, CC BY-SA, CC0 or Public Domain Mark items, after verifying the original landing page, direct audio file and host terms. Openverse metadata alone is not rights clearance. |
+| Audius | Independent catalogue metadata | Audio disabled until the current API Terms and Open Music License are reviewed for AUREL-managed offline copies, and creator/item permissions are verified. `is_downloadable=true` alone is not rights clearance. Guardian review/permission is also required for the developer's age group. |
+| Openverse | Openly licensed audio discovery metadata | Audio disabled until AUREL independently verifies the original source page and host terms. Openverse expressly does not verify the licences it indexes; its licence field alone is not rights clearance. |
 | Internet Archive | Audio discovery | Only an individual audio item with an accepted reusable licence and a validated public audio file. A public download URL alone is not permission. |
 | Wikimedia Commons | Openly licensed audio | Only an individual file with CC BY, CC BY-SA, CC0 or Public Domain Mark, after file-type and attribution checks. |
 | Jamendo | Metadata/discovery only | No Jamendo playback or downloads: its API terms prohibit applications designed for offline access. |
@@ -43,7 +43,7 @@ The permanent product constraint is **zero billing**: no credit card, no trial-c
 
 Provider names and branding do not appear as AUREL's consumer identity. Legal creator/license attribution remains visible when required.
 
-The exact provider allowlist, item-level evidence checks, download validation and private-storage rules are specified in [the Download-First Music Policy](docs/architecture/DOWNLOAD_FIRST_CATALOG_POLICY.md). This policy intentionally makes the legal playable catalogue smaller than a general stream-only search result. It cannot grant rights to mainstream commercial recordings. Those recordings can be enabled only through a licence or written permission that expressly authorizes AUREL's intended offline downloads.
+The exact provider allowlist, item-level evidence checks, download validation and private-storage rules are specified in [the Download-First Music Policy](docs/architecture/DOWNLOAD_FIRST_CATALOG_POLICY.md). At present, only individual Internet Archive and Wikimedia Commons records with an accepted file-level licence can enter the download/playback path; Audius and Openverse remain metadata-only pending additional rights clearance. This policy intentionally makes the legal playable catalogue smaller than a general stream-only search result. It cannot grant rights to mainstream commercial recordings. Those recordings can be enabled only through a licence or written permission that expressly authorizes AUREL's intended offline downloads.
 
 ## No-billing cloud architecture
 
