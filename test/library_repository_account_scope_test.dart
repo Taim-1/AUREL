@@ -115,9 +115,20 @@ void main() {
 
     test('keeps device downloads available when the signed-in account changes',
         () async {
-      final download = savedTrack('offline-song', 'Offline Song').copyWith(
+      final download = Track(
+        id: 'offline-song',
+        title: 'Offline Song',
+        artist: 'AUREL Artist',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
+        streamUrl: 'https://upload.wikimedia.org/audio/offline-song.ogg',
+        downloadUrl: 'https://upload.wikimedia.org/audio/offline-song.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:offline-song.ogg',
+        licenseName: 'CC BY-SA 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
         isDownloaded: true,
-        localPath: '/private/AUREL Downloads/offline-song.mp3',
+        localPath: '/private/AUREL Downloads/offline-song.ogg',
       );
       final repository = LibraryRepository(SharedPreferencesAsync());
 
