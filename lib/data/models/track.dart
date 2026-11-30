@@ -183,9 +183,9 @@ class Track {
       artist: (json['artist_name'] ?? 'Unknown artist').toString(),
       album: (json['album_name'] ?? '').toString(),
       artworkUrl: (json['album_image'] ?? json['image'] ?? '').toString(),
-      streamUrl: audio,
       // Keep Jamendo metadata only. Its API terms prohibit the offline
       // access AUREL requires before enabling a recording for playback.
+      streamUrl: '',
       downloadUrl: '',
       licenseUrl: (json['license_ccurl'] ?? '').toString(),
       durationMs: seconds * 1000,
@@ -194,7 +194,7 @@ class Track {
       providerName: 'Jamendo',
       sourceUrl: (json['shareurl'] ?? '').toString(),
       recordingId: (json['isrc'] ?? '').toString(),
-      isPlayable: _isSecureHttpsUrl(audio),
+      isPlayable: false,
     );
   }
 
