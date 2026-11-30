@@ -637,6 +637,13 @@ void main() {
         id: 'saved-track',
         title: 'Saved',
         artist: 'Artist',
+        providerId: 'wikimedia_commons',
+        streamUrl: 'https://upload.wikimedia.org/audio/saved.ogg',
+        downloadUrl: 'https://upload.wikimedia.org/audio/saved.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Saved.ogg',
+        licenseName: 'CC BY-SA 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
         isDownloaded: true,
         localPath: '/data/user/0/com.aurel.aurel/files/saved.mp3',
       );
@@ -680,17 +687,42 @@ void main() {
           'id': 'saved-download',
           'title': 'AUREL Song',
           'artist': 'AUREL Artist',
-          'providerId': 'jamendo',
-          'streamUrl': 'https://audio.example/song.mp3',
+          'providerId': 'wikimedia_commons',
+          'streamUrl': 'https://upload.wikimedia.org/audio/song.ogg',
+          'downloadUrl': 'https://upload.wikimedia.org/audio/song.ogg',
+          'downloadAllowed': true,
+          'sourceUrl': 'https://commons.wikimedia.org/wiki/File:Song.ogg',
+          'licenseName': 'CC BY 4.0',
+          'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/',
           'isDownloaded': true,
           'localPath':
-              '/data/user/0/com.aurel.aurel/files/AUREL Downloads/song.mp3',
+              '/data/user/0/com.aurel.aurel/files/AUREL Downloads/song.ogg',
         });
 
         expect(restored.isDownloaded, isTrue);
         expect(restored.isLocal, isTrue);
         expect(restored.localPath, endsWith('AUREL Downloads/song.mp3'));
         expect(restored.playbackUri, startsWith('file:'));
+        expect(restored.canPlay, isTrue);
+      },
+    );
+
+    test(
+      'the dedicated downloads parser rejects items without offline rights', () {
+        expect(
+          () => Track.fromDownloadedJson({
+            'id': 'unlicensed-download',
+            'title': 'Unlicensed song',
+            'artist': 'Unknown',
+            'providerId': 'jamendo',
+            'downloadUrl': 'https://example.com/song.mp3',
+            'downloadAllowed': true,
+            'isDownloaded': true,
+            'localPath':
+                '/data/user/0/com.aurel.aurel/files/AUREL Downloads/song.mp3',
+          }),
+          throwsFormatException,
+        );
       },
     );
 
