@@ -65,8 +65,8 @@ class CloudTrackCodec {
         _approvedDownloadProviders.contains(selectedSource.providerId) &&
         selectedSource.canDownloadDirectly;
     final canPersistPlayback = canPersistDownload &&
-        selectedSource!.canPlay &&
-        _safePublicUrl(selectedSource!.streamUrl).isNotEmpty &&
+        selectedSource.canPlay &&
+        _safePublicUrl(selectedSource.streamUrl).isNotEmpty &&
         _safePublicUrl(selectedSource.downloadUrl).isNotEmpty;
     final base = (selectedSource ?? track).toJson();
 
@@ -83,22 +83,22 @@ class CloudTrackCodec {
           : (selectedSource?.artworkUrl ?? ''),
     );
     base['streamUrl'] = canPersistPlayback
-        ? _safePublicUrl(selectedSource!.streamUrl)
+        ? _safePublicUrl(selectedSource.streamUrl)
         : '';
     base['downloadUrl'] = canPersistDownload
-        ? _safePublicUrl(selectedSource!.downloadUrl)
+        ? _safePublicUrl(selectedSource.downloadUrl)
         : '';
     base['downloadAllowed'] = canPersistDownload &&
-        _safePublicUrl(selectedSource!.downloadUrl).isNotEmpty;
+        _safePublicUrl(selectedSource.downloadUrl).isNotEmpty;
     base['licenseUrl'] = canPersistDownload
-        ? _safeLicenseUrl(selectedSource!.licenseUrl)
+        ? _safeLicenseUrl(selectedSource.licenseUrl)
         : '';
     base['licenseName'] =
-        canPersistDownload ? selectedSource!.licenseName : '';
+        canPersistDownload ? selectedSource.licenseName : '';
     base['attribution'] =
-        canPersistDownload ? selectedSource!.attribution : '';
+        canPersistDownload ? selectedSource.attribution : '';
     base['sourceUrl'] = canPersistDownload
-        ? _safePublicUrl(selectedSource!.sourceUrl)
+        ? _safePublicUrl(selectedSource.sourceUrl)
         : '';
     base['recordingId'] = track.recordingId.isNotEmpty
         ? track.recordingId
