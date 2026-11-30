@@ -165,11 +165,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 selected: _selectedTab == 4,
                 onTap: () => setState(() => _selectedTab = 4),
               ),
-              _LibraryTab(
-                label: 'Downloads',
-                selected: _selectedTab == 5,
-                onTap: () => controller.selectTab(3),
-              ),
             ],
           ),
         ),
@@ -273,7 +268,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
             subtitle: '${downloads.length} available offline',
             icon: Icons.download_for_offline_rounded,
             tint: const Color(0xFF4A4437),
-            onTap: () => setState(() => _selectedTab = 5),
+            onTap: () => controller.selectTab(3),
           ),
           const SizedBox(height: 13),
           if (controller.playlists.isEmpty)
