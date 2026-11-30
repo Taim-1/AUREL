@@ -120,7 +120,13 @@ jobs:
 
           set +e
           invalid_output="$(AUREL_D1_DATABASE_ID=12345678-1234-4234-8234-123456789abc \
-            AUREL_D1_DATABASE_NAME=
+            AUREL_D1_DATABASE_NAME=bad/name \
+            bash cloud/worker/scripts/deploy-free.sh 2>&1)"
+          invalid_status=$?
+          set -e
+          [[ "$invalid_status" -eq 2 ]]
+          grep -q "AUREL_D1_DATABASE_NAME" <<< "$invalid_output"
+
       - name: Test AUREL Edge Worker
         working-directory: cloud/worker
         run: npm test
