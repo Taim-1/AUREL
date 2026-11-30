@@ -2,7 +2,6 @@ import 'package:aurel/data/models/track.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-
   group('Track.fromLibraryJson legacy streaming migration', () {
     test('never restores removed AUREL downloads as playable streams', () {
       const legacy = {
@@ -11,7 +10,8 @@ void main() {
         'artist': 'AUREL Artist',
         'providerId': 'jamendo',
         'streamUrl': 'https://api.jamendo.com/v3.0/tracks/legacy.mp3',
-        'downloadUrl': 'https://api.jamendo.com/v3.0/tracks/legacy-download.mp3',
+        'downloadUrl':
+            'https://api.jamendo.com/v3.0/tracks/legacy-download.mp3',
         'downloadAllowed': true,
         'isDownloaded': true,
         'localPath':
@@ -28,25 +28,27 @@ void main() {
       expect(restored.canPlay, isFalse);
     });
 
-    test('keeps a normal online favorite streamable while removing stale paths', () {
-      final restored = Track.fromLibraryJson({
-        'id': 'online-favorite',
-        'title': 'Online favorite',
-        'artist': 'AUREL Artist',
-        'providerId': 'audius',
-        'streamUrl': 'https://api.audius.co/v1/tracks/42/stream',
-        'isDownloaded': false,
-        'localPath':
-            '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
-      });
+    test(
+      'keeps a normal online favorite streamable while removing stale paths',
+      () {
+        final restored = Track.fromLibraryJson({
+          'id': 'online-favorite',
+          'title': 'Online favorite',
+          'artist': 'AUREL Artist',
+          'providerId': 'audius',
+          'streamUrl': 'https://api.audius.co/v1/tracks/42/stream',
+          'isDownloaded': false,
+          'localPath':
+              '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
+        });
 
-      expect(restored.isDownloaded, isFalse);
-      expect(restored.localPath, isNull);
-      expect(restored.streamUrl, 'https://api.audius.co/v1/tracks/42/stream');
-      expect(restored.canPlay, isTrue);
-    });
+        expect(restored.isDownloaded, isFalse);
+        expect(restored.localPath, isNull);
+        expect(restored.streamUrl, 'https://api.audius.co/v1/tracks/42/stream');
+        expect(restored.canPlay, isTrue);
+      },
+    );
   });
-
 
   group('Track.fromJamendo', () {
     test(
@@ -418,8 +420,6 @@ void main() {
         expect(track.isMetadataOnly, isTrue);
       });
 
-
-
       test('preserves every ISRC returned by MusicBrainz', () {
         final track = Track.fromMusicBrainz({
           'id': '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
@@ -431,35 +431,36 @@ void main() {
         });
 
         expect(track.recordingId, 'USABC2600001');
-        expect(
-          track.recordingIsrcs,
-          ['USABC2600001', 'USABC2600002', 'USABC2600003'],
-        );
+        expect(track.recordingIsrcs, [
+          'USABC2600001',
+          'USABC2600002',
+          'USABC2600003',
+        ]);
       });
 
-      test('round-trips the full ISRC set and migrates legacy single ISRCs', () {
-        const original = Track(
-          id: 'aurel-track',
-          title: 'A Song',
-          artist: 'Aurel Artist',
-          recordingId: 'USABC2600001',
-          recordingIsrcs: ['USABC2600001', 'USABC2600002'],
-        );
+      test(
+        'round-trips the full ISRC set and migrates legacy single ISRCs',
+        () {
+          const original = Track(
+            id: 'aurel-track',
+            title: 'A Song',
+            artist: 'Aurel Artist',
+            recordingId: 'USABC2600001',
+            recordingIsrcs: ['USABC2600001', 'USABC2600002'],
+          );
 
-        final restored = Track.fromJson(original.toJson());
-        final legacy = Track.fromJson({
-          'id': 'legacy-track',
-          'title': 'Old Song',
-          'artist': 'Aurel Artist',
-          'recordingId': 'USABC2600003',
-        });
+          final restored = Track.fromJson(original.toJson());
+          final legacy = Track.fromJson({
+            'id': 'legacy-track',
+            'title': 'Old Song',
+            'artist': 'Aurel Artist',
+            'recordingId': 'USABC2600003',
+          });
 
-        expect(restored.recordingIsrcs, original.recordingIsrcs);
-        expect(legacy.recordingIsrcs, ['USABC2600003']);
-      });
-
-
-
+          expect(restored.recordingIsrcs, original.recordingIsrcs);
+          expect(legacy.recordingIsrcs, ['USABC2600003']);
+        },
+      );
 
       test('imports ListenBrainz popularity as metadata-only evidence', () {
         final track = Track.fromAurelCatalogIndex({
@@ -482,8 +483,6 @@ void main() {
         expect(track.canPlay, isFalse);
         expect(track.isMetadataOnly, isTrue);
       });
-
-
 
       test('rejects malformed MBIDs from the remote catalogue index', () {
         final track = Track.fromAurelCatalogIndex({

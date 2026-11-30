@@ -6,10 +6,9 @@ import 'package:path_provider/path_provider.dart';
 import '../models/track.dart';
 
 class DownloadService {
-  DownloadService({
-    Future<Directory> Function()? documentsDirectoryProvider,
-  }) : _documentsDirectoryProvider =
-           documentsDirectoryProvider ?? getApplicationDocumentsDirectory;
+  DownloadService({Future<Directory> Function()? documentsDirectoryProvider})
+    : _documentsDirectoryProvider =
+          documentsDirectoryProvider ?? getApplicationDocumentsDirectory;
 
   final Future<Directory> Function() _documentsDirectoryProvider;
 
@@ -39,9 +38,7 @@ class DownloadService {
     }
   }
 
-  Future<List<Track>> validateSavedDownloads(
-    Iterable<Track> tracks,
-  ) async {
+  Future<List<Track>> validateSavedDownloads(Iterable<Track> tracks) async {
     final root = await _documentsDirectoryProvider();
     final directory = Directory(
       '${root.path}${Platform.pathSeparator}AUREL Downloads',
@@ -63,16 +60,13 @@ class DownloadService {
       final candidate = uri.scheme == 'file'
           ? File.fromUri(uri)
           : uri.scheme.isEmpty
-              ? File(rawPath)
-              : null;
+          ? File(rawPath)
+          : null;
       if (candidate == null) continue;
 
       try {
         final resolvedPath = await candidate.resolveSymbolicLinks();
-        if (!isWithinAurelDownloadsDirectory(
-          resolvedPath,
-          resolvedDirectory,
-        )) {
+        if (!isWithinAurelDownloadsDirectory(resolvedPath, resolvedDirectory)) {
           continue;
         }
 
@@ -90,10 +84,7 @@ class DownloadService {
         if (audioFileExtensionFromSignature(header) == null) continue;
 
         validTracks.add(
-          track.copyWith(
-            isDownloaded: true,
-            localPath: resolvedPath,
-          ),
+          track.copyWith(isDownloaded: true, localPath: resolvedPath),
         );
       } on FileSystemException {
         continue;
@@ -114,8 +105,8 @@ class DownloadService {
     final file = uri.scheme == 'file'
         ? File.fromUri(uri)
         : uri.scheme.isEmpty
-            ? File(path)
-            : null;
+        ? File(path)
+        : null;
     if (file == null || !await file.exists()) return;
 
     final root = await _documentsDirectoryProvider();
@@ -127,10 +118,7 @@ class DownloadService {
     try {
       final resolvedDirectory = await downloadsDirectory.resolveSymbolicLinks();
       final resolvedFile = await file.resolveSymbolicLinks();
-      if (!isWithinAurelDownloadsDirectory(
-        resolvedFile,
-        resolvedDirectory,
-      )) {
+      if (!isWithinAurelDownloadsDirectory(resolvedFile, resolvedDirectory)) {
         return;
       }
 

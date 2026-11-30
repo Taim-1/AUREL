@@ -31,8 +31,10 @@ class _AurelSettingsSheetState extends State<AurelSettingsSheet> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_jamendoInitialized) {
-      _jamendoController.text =
-          context.read<AurelController>().jamendo.clientId;
+      _jamendoController.text = context
+          .read<AurelController>()
+          .jamendo
+          .clientId;
       _jamendoInitialized = true;
     }
   }
@@ -47,21 +49,19 @@ class _AurelSettingsSheetState extends State<AurelSettingsSheet> {
   Future<void> _saveJamendo() async {
     setState(() => _savingJamendo = true);
     try {
-      await context
-          .read<AurelController>()
-          .saveJamendoClientId(_jamendoController.text);
+      await context.read<AurelController>().saveJamendoClientId(
+        _jamendoController.text,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Music catalogue connection saved'),
-          ),
+          const SnackBar(content: Text('Music catalogue connection saved')),
         );
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
       if (mounted) setState(() => _savingJamendo = false);
@@ -71,9 +71,9 @@ class _AurelSettingsSheetState extends State<AurelSettingsSheet> {
   Future<void> _saveLyrics() async {
     setState(() => _savingLyrics = true);
     try {
-      await context
-          .read<AurelController>()
-          .saveLyricsApiKey(_lyricsController.text);
+      await context.read<AurelController>().saveLyricsApiKey(
+        _lyricsController.text,
+      );
       _lyricsController.clear();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -82,9 +82,9 @@ class _AurelSettingsSheetState extends State<AurelSettingsSheet> {
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
     } finally {
       if (mounted) setState(() => _savingLyrics = false);
@@ -143,10 +143,7 @@ class _AurelSettingsSheetState extends State<AurelSettingsSheet> {
                 ),
                 borderRadius: BorderRadius.circular(16),
                 child: const Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 13,
-                  ),
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   child: Row(
                     children: [
                       Icon(

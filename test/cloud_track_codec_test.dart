@@ -8,8 +8,7 @@ import 'package:aurel/data/services/cloud_track_codec.dart';
 Track cloudTrack({
   String id = 'audius-42',
   String provider = 'audius',
-  String streamUrl =
-      'https://api.audius.co/v1/tracks/42/stream?app_name=AUREL',
+  String streamUrl = 'https://api.audius.co/v1/tracks/42/stream?app_name=AUREL',
   String downloadUrl = 'https://example.com/download.mp3',
   bool playable = true,
   bool downloaded = false,
@@ -18,39 +17,41 @@ Track cloudTrack({
   String title = 'Cloud track',
   String artworkUrl = '',
   String sourceUrl = '',
-}) =>
-    Track(
-      id: id,
-      title: title,
-      artist: 'AUREL Artist',
-      artworkUrl: artworkUrl,
-      sourceUrl: sourceUrl,
-      providerId: provider,
-      providerName: provider,
-      streamUrl: streamUrl,
-      downloadUrl: downloadUrl,
-      downloadAllowed: true,
-      isDownloaded: downloaded,
-      localPath: localPath,
-      isPlayable: playable,
-      alternatives: alternatives,
-      playbackHeaders: const {'Authorization': 'secret-token'},
-    );
+}) => Track(
+  id: id,
+  title: title,
+  artist: 'AUREL Artist',
+  artworkUrl: artworkUrl,
+  sourceUrl: sourceUrl,
+  providerId: provider,
+  providerName: provider,
+  streamUrl: streamUrl,
+  downloadUrl: downloadUrl,
+  downloadAllowed: true,
+  isDownloaded: downloaded,
+  localPath: localPath,
+  isPlayable: playable,
+  alternatives: alternatives,
+  playbackHeaders: const {'Authorization': 'secret-token'},
+);
 
 void main() {
   group('CloudTrackCodec', () {
-    test('keeps safe public stream references but strips offline and local data', () {
-      final track = cloudTrack();
-      final json = CloudTrackCodec.toCloudJson(track);
+    test(
+      'keeps safe public stream references but strips offline and local data',
+      () {
+        final track = cloudTrack();
+        final json = CloudTrackCodec.toCloudJson(track);
 
-      expect(json['streamUrl'], track.streamUrl);
-      expect(json['downloadUrl'], isEmpty);
-      expect(json['downloadAllowed'], isFalse);
-      expect(json['isDownloaded'], isFalse);
-      expect(json['localPath'], isNull);
-      expect(json['alternatives'], isEmpty);
-      expect(json.containsKey('playbackHeaders'), isFalse);
-    });
+        expect(json['streamUrl'], track.streamUrl);
+        expect(json['downloadUrl'], isEmpty);
+        expect(json['downloadAllowed'], isFalse);
+        expect(json['isDownloaded'], isFalse);
+        expect(json['localPath'], isNull);
+        expect(json['alternatives'], isEmpty);
+        expect(json.containsKey('playbackHeaders'), isFalse);
+      },
+    );
 
     test('never persists authorization-bound provider stream URLs', () {
       final soundCloud = cloudTrack(
@@ -81,11 +82,9 @@ void main() {
       }
     });
 
-
     test('strips signed artwork and source URLs from cloud data', () {
       final track = cloudTrack(
-        artworkUrl:
-            'https://cdn.example.com/art.jpg?token=temporary-art-token',
+        artworkUrl: 'https://cdn.example.com/art.jpg?token=temporary-art-token',
         sourceUrl:
             'https://catalog.example.com/track/42?expires=123&signature=temporary',
       );
@@ -95,44 +94,50 @@ void main() {
       expect(json['sourceUrl'], isEmpty);
     });
 
+    test(
+      'rejects signed cloud artwork and source links from known URL schemes',
+      () {
+        final track = cloudTrack(
+          artworkUrl:
+              'https://cdn.example.com/art.jpg?X-Goog-Algorithm=GOOG4-RSA-SHA256',
+          sourceUrl:
+              'https://catalog.example.com/track/42?GoogleAccessId=private&Signature=temporary',
+        );
+        final json = CloudTrackCodec.toCloudJson(track);
 
-    test('rejects signed cloud artwork and source links from known URL schemes', () {
-      final track = cloudTrack(
-        artworkUrl:
-            'https://cdn.example.com/art.jpg?X-Goog-Algorithm=GOOG4-RSA-SHA256',
-        sourceUrl:
-            'https://catalog.example.com/track/42?GoogleAccessId=private&Signature=temporary',
-      );
-      final json = CloudTrackCodec.toCloudJson(track);
+        expect(json['artworkUrl'], isEmpty);
+        expect(json['sourceUrl'], isEmpty);
+      },
+    );
 
-      expect(json['artworkUrl'], isEmpty);
-      expect(json['sourceUrl'], isEmpty);
-    });
+    test(
+      'restores legacy downloaded records without reintroducing local audio',
+      () {
+        final legacy = cloudTrack(
+          id: 'jamendo-legacy-download',
+          provider: 'jamendo',
+          downloaded: true,
+          localPath:
+              '/data/user/0/com.aurel.aurel/files/AUREL Downloads/old.mp3',
+          streamUrl: 'https://api.jamendo.com/v3.0/tracks/legacy.mp3',
+        );
 
+        final restored = CloudTrackCodec.fromCloudJson(legacy.toJson());
 
-    test('restores legacy downloaded records without reintroducing local audio', () {
-      final legacy = cloudTrack(
-        id: 'jamendo-legacy-download',
-        provider: 'jamendo',
-        downloaded: true,
-        localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/old.mp3',
-        streamUrl: 'https://api.jamendo.com/v3.0/tracks/legacy.mp3',
-      );
-
-      final restored = CloudTrackCodec.fromCloudJson(legacy.toJson());
-
-      expect(restored.isDownloaded, isFalse);
-      expect(restored.localPath, isNull);
-      expect(restored.downloadUrl, isEmpty);
-      expect(restored.downloadAllowed, isFalse);
-      expect(restored.streamUrl, isEmpty);
-      expect(restored.canPlay, isFalse);
-    });
+        expect(restored.isDownloaded, isFalse);
+        expect(restored.localPath, isNull);
+        expect(restored.downloadUrl, isEmpty);
+        expect(restored.downloadAllowed, isFalse);
+        expect(restored.streamUrl, isEmpty);
+        expect(restored.canPlay, isFalse);
+      },
+    );
 
     test('restores a standard online favourite without a stale local path', () {
       final legacy = cloudTrack(
         id: 'audius-legacy-favorite',
-        localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
+        localPath:
+            '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
       );
 
       final restored = CloudTrackCodec.fromCloudJson(legacy.toJson());
@@ -143,41 +148,44 @@ void main() {
       expect(restored.streamUrl, legacy.streamUrl);
     });
 
-    test('history is newest-first, bounded by count and Firestore document bytes', () {
-      final tracks = List<Track>.generate(
-        CloudTrackCodec.maxRecentTracks + 10,
-        (index) => cloudTrack(
-          id: 'audius-$index',
-          title: 'Track $index',
-        ),
-      );
+    test(
+      'history is newest-first, bounded by count and Firestore document bytes',
+      () {
+        final tracks = List<Track>.generate(
+          CloudTrackCodec.maxRecentTracks + 10,
+          (index) => cloudTrack(id: 'audius-$index', title: 'Track $index'),
+        );
 
-      final encoded = CloudTrackCodec.encodeRecentHistory(tracks);
+        final encoded = CloudTrackCodec.encodeRecentHistory(tracks);
 
-      expect(encoded, hasLength(CloudTrackCodec.maxRecentTracks));
-      expect(encoded.first['id'], 'audius-0');
-      expect(
-        utf8.encode(jsonEncode(encoded)).length,
-        lessThanOrEqualTo(CloudTrackCodec.maxHistoryDocumentBytes),
-      );
-    });
+        expect(encoded, hasLength(CloudTrackCodec.maxRecentTracks));
+        expect(encoded.first['id'], 'audius-0');
+        expect(
+          utf8.encode(jsonEncode(encoded)).length,
+          lessThanOrEqualTo(CloudTrackCodec.maxHistoryDocumentBytes),
+        );
+      },
+    );
 
-    test('drops oldest history entries when metadata would exceed the safe size', () {
-      final tracks = List<Track>.generate(
-        100,
-        (index) => cloudTrack(
-          id: 'audius-$index',
-          title: List<String>.filled(8000, 'X').join(),
-        ),
-      );
+    test(
+      'drops oldest history entries when metadata would exceed the safe size',
+      () {
+        final tracks = List<Track>.generate(
+          100,
+          (index) => cloudTrack(
+            id: 'audius-$index',
+            title: List<String>.filled(8000, 'X').join(),
+          ),
+        );
 
-      final encoded = CloudTrackCodec.encodeRecentHistory(tracks);
+        final encoded = CloudTrackCodec.encodeRecentHistory(tracks);
 
-      expect(encoded.length, lessThan(100));
-      expect(
-        utf8.encode(jsonEncode(encoded)).length,
-        lessThanOrEqualTo(CloudTrackCodec.maxHistoryDocumentBytes),
-      );
-    });
+        expect(encoded.length, lessThan(100));
+        expect(
+          utf8.encode(jsonEncode(encoded)).length,
+          lessThanOrEqualTo(CloudTrackCodec.maxHistoryDocumentBytes),
+        );
+      },
+    );
   });
 }

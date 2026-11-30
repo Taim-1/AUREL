@@ -125,10 +125,7 @@ class _SearchScreenState extends State<SearchScreen> {
                   context.read<AurelController>().searchMusic('');
                   _searchFocus.requestFocus();
                 },
-                icon: const Icon(
-                  Icons.close_rounded,
-                  color: AurelColors.muted,
-                ),
+                icon: const Icon(Icons.close_rounded, color: AurelColors.muted),
               ),
             ),
           ),
@@ -138,9 +135,7 @@ class _SearchScreenState extends State<SearchScreen> {
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 44),
             child: Center(
-              child: CircularProgressIndicator(
-                color: AurelColors.champagne,
-              ),
+              child: CircularProgressIndicator(color: AurelColors.champagne),
             ),
           )
         else if (controller.searchError != null &&
@@ -185,20 +180,15 @@ class _SearchScreenState extends State<SearchScreen> {
             )
           else
             ...controller.searchResults.map(
-              (track) => TrackTile(
-                track: track,
-                queue: controller.searchResults,
-              ),
+              (track) =>
+                  TrackTile(track: track, queue: controller.searchResults),
             ),
           if (controller.searchMoreError != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
                 controller.searchMoreError!,
-                style: const TextStyle(
-                  color: Color(0xFFE6A0A0),
-                  fontSize: 12,
-                ),
+                style: const TextStyle(color: Color(0xFFE6A0A0), fontSize: 12),
               ),
             ),
           if (controller.hasMoreSearch)
@@ -207,9 +197,7 @@ class _SearchScreenState extends State<SearchScreen> {
               child: OutlinedButton.icon(
                 onPressed: controller.isLoadingMoreSearch
                     ? null
-                    : () => context
-                        .read<AurelController>()
-                        .loadMoreSearch(),
+                    : () => context.read<AurelController>().loadMoreSearch(),
                 icon: controller.isLoadingMoreSearch
                     ? const SizedBox(
                         width: 16,
@@ -314,9 +302,8 @@ class _SearchScreenState extends State<SearchScreen> {
                     artworkUrl: firstTrack?.artworkUrl ?? '',
                     onTap: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
-                        builder: (_) => PlaylistDetailScreen(
-                          playlistId: playlist.id,
-                        ),
+                        builder: (_) =>
+                            PlaylistDetailScreen(playlistId: playlist.id),
                       ),
                     ),
                   );
@@ -331,14 +318,11 @@ class _SearchScreenState extends State<SearchScreen> {
             onAction: () => controller.selectTab(0),
           ),
           const SizedBox(height: 6),
-          if (controller.isLoadingDiscover &&
-              controller.discoverTracks.isEmpty)
+          if (controller.isLoadingDiscover && controller.discoverTracks.isEmpty)
             const Padding(
               padding: EdgeInsets.all(30),
               child: Center(
-                child: CircularProgressIndicator(
-                  color: AurelColors.champagne,
-                ),
+                child: CircularProgressIndicator(color: AurelColors.champagne),
               ),
             )
           else if (controller.discoverError != null &&
@@ -346,19 +330,18 @@ class _SearchScreenState extends State<SearchScreen> {
             _SearchMessage(
               controller.discoverError!,
               action: 'Try again',
-              onTap: () =>
-                  context.read<AurelController>().refreshDiscover(),
+              onTap: () => context.read<AurelController>().refreshDiscover(),
             )
           else if (controller.discoverTracks.isEmpty)
             const _SearchMessage(
               'New music will appear here when the catalogue is available.',
             )
           else
-            ...controller.discoverTracks.take(5).map(
-                  (track) => TrackTile(
-                    track: track,
-                    queue: controller.discoverTracks,
-                  ),
+            ...controller.discoverTracks
+                .take(5)
+                .map(
+                  (track) =>
+                      TrackTile(track: track, queue: controller.discoverTracks),
                 ),
         ],
       ],
@@ -479,11 +462,7 @@ class _PlaylistPoster extends StatelessWidget {
                         size: 32,
                       ),
                     )
-                  : AlbumArt(
-                      imageUrl: artworkUrl,
-                      size: 94,
-                      radius: 14,
-                    ),
+                  : AlbumArt(imageUrl: artworkUrl, size: 94, radius: 14),
             ),
             const SizedBox(height: 7),
             Text(
@@ -498,10 +477,7 @@ class _PlaylistPoster extends StatelessWidget {
             ),
             Text(
               subtitle,
-              style: const TextStyle(
-                color: AurelColors.muted,
-                fontSize: 10,
-              ),
+              style: const TextStyle(color: AurelColors.muted, fontSize: 10),
             ),
           ],
         ),
@@ -561,11 +537,7 @@ class _SectionHeading extends StatelessWidget {
 }
 
 class _SearchMessage extends StatelessWidget {
-  const _SearchMessage(
-    this.message, {
-    this.action,
-    this.onTap,
-  });
+  const _SearchMessage(this.message, {this.action, this.onTap});
 
   final String message;
   final String? action;

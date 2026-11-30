@@ -8,31 +8,36 @@ void main() {
   group('AUREL remote catalogue configuration', () {
     test('stays disabled until a server URL is configured', () {
       expect(AurelRemoteCatalogService(baseUrl: '').isConfigured, isFalse);
-      expect(AurelRemoteCatalogService(baseUrl: 'not-a-url').isConfigured, isFalse);
+      expect(
+        AurelRemoteCatalogService(baseUrl: 'not-a-url').isConfigured,
+        isFalse,
+      );
     });
 
     test('accepts HTTPS production endpoints', () {
       expect(
-        AurelRemoteCatalogService(baseUrl: 'https://catalog.example.com')
-            .isConfigured,
+        AurelRemoteCatalogService(
+          baseUrl: 'https://catalog.example.com',
+        ).isConfigured,
         isTrue,
       );
     });
 
     test('allows HTTP only for local development hosts', () {
       expect(
-        AurelRemoteCatalogService(baseUrl: 'http://localhost:8000')
-            .isConfigured,
+        AurelRemoteCatalogService(
+          baseUrl: 'http://localhost:8000',
+        ).isConfigured,
         isTrue,
       );
       expect(
-        AurelRemoteCatalogService(baseUrl: 'http://catalog.example.com')
-            .isConfigured,
+        AurelRemoteCatalogService(
+          baseUrl: 'http://catalog.example.com',
+        ).isConfigured,
         isFalse,
       );
     });
   });
-
 
   test('uses server cursors to fetch only the requested search page', () async {
     final receivedCursors = <String?>[];
@@ -81,118 +86,124 @@ void main() {
     expect(service.hasMoreAfterPage('AUREL', 1), isFalse);
   });
 
+  test(
+    'uses separate ListenBrainz popularity cursors and preserves provenance',
+    () async {
+      final receivedCursors = <String?>[];
+      final receivedWindows = <String?>[];
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            receivedCursors.add(options.queryParameters['cursor'] as String?);
+            receivedWindows.add(options.queryParameters['window'] as String?);
+            final cursor = options.queryParameters['cursor'] as String?;
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'items': [
+                    {
+                      'mbid': cursor == null
+                          ? '32345678-1234-4234-8234-123456789abc'
+                          : '42345678-1234-4234-8234-123456789abc',
+                      'title': 'Popular recording',
+                      'artist_credit': 'AUREL Test Artist',
+                      'length_ms': 210000,
+                      'isrcs': ['USABC2600001'],
+                      'popularity_listen_count': 12345,
+                      'popularity_window': '30d',
+                      'popularity_source': 'listenbrainz',
+                      'popularity_scope': 'ListenBrainz public community',
+                    },
+                  ],
+                  'next_cursor': cursor == null
+                      ? 'listenbrainz-30d-cursor'
+                      : null,
+                },
+              ),
+            );
+          },
+        ),
+      );
 
+      final service = AurelRemoteCatalogService(
+        dio: dio,
+        baseUrl: 'https://catalog.example.com',
+      );
 
-  test('uses separate ListenBrainz popularity cursors and preserves provenance', () async {
-    final receivedCursors = <String?>[];
-    final receivedWindows = <String?>[];
-    final dio = Dio();
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          receivedCursors.add(options.queryParameters['cursor'] as String?);
-          receivedWindows.add(options.queryParameters['window'] as String?);
-          final cursor = options.queryParameters['cursor'] as String?;
-          handler.resolve(
-            Response<Map<String, dynamic>>(
-              requestOptions: options,
-              statusCode: 200,
-              data: {
-                'items': [
-                  {
-                    'mbid': cursor == null
-                        ? '32345678-1234-4234-8234-123456789abc'
-                        : '42345678-1234-4234-8234-123456789abc',
-                    'title': 'Popular recording',
-                    'artist_credit': 'AUREL Test Artist',
-                    'length_ms': 210000,
-                    'isrcs': ['USABC2600001'],
-                    'popularity_listen_count': 12345,
-                    'popularity_window': '30d',
-                    'popularity_source': 'listenbrainz',
-                    'popularity_scope': 'ListenBrainz public community',
-                  },
-                ],
-                'next_cursor': cursor == null ? 'listenbrainz-30d-cursor' : null,
-              },
-            ),
-          );
-        },
-      ),
-    );
+      final firstPage = await service.popular(window: '30d');
+      expect(firstPage, hasLength(1));
+      expect(firstPage.single.popularityTier, 5);
+      expect(firstPage.single.popularityRank, 1);
+      expect(firstPage.single.popularitySource, 'listenbrainz');
+      expect(
+        firstPage.single.popularityChart,
+        'ListenBrainz 30d public listens',
+      );
+      expect(firstPage.single.popularityScope, 'ListenBrainz public community');
+      expect(firstPage.single.canPlay, isFalse);
+      expect(service.hasMoreAfterPopularPage('30d', 0), isTrue);
+      expect(service.hasMoreAfterPopularPage('90d', 0), isFalse);
 
-    final service = AurelRemoteCatalogService(
-      dio: dio,
-      baseUrl: 'https://catalog.example.com',
-    );
+      final secondPage = await service.popular(window: '30d', page: 1);
+      expect(secondPage, hasLength(1));
+      expect(secondPage.single.popularityRank, 51);
+      expect(receivedCursors, [null, 'listenbrainz-30d-cursor']);
+      expect(receivedWindows, ['30d', '30d']);
+      expect(service.hasMoreAfterPopularPage('30d', 1), isFalse);
+    },
+  );
 
-    final firstPage = await service.popular(window: '30d');
-    expect(firstPage, hasLength(1));
-    expect(firstPage.single.popularityTier, 5);
-    expect(firstPage.single.popularityRank, 1);
-    expect(firstPage.single.popularitySource, 'listenbrainz');
-    expect(firstPage.single.popularityChart, 'ListenBrainz 30d public listens');
-    expect(
-      firstPage.single.popularityScope,
-      'ListenBrainz public community',
-    );
-    expect(firstPage.single.canPlay, isFalse);
-    expect(service.hasMoreAfterPopularPage('30d', 0), isTrue);
-    expect(service.hasMoreAfterPopularPage('90d', 0), isFalse);
+  test(
+    'ignores popularity records without a valid MusicBrainz recording ID',
+    () async {
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'items': [
+                    {
+                      'mbid': 'not-a-valid-mbid',
+                      'title': 'Unverified popular item',
+                      'artist_credit': 'Unknown Artist',
+                      'popularity_listen_count': 1000,
+                    },
+                    {
+                      'mbid': '52345678-1234-4234-8234-123456789abc',
+                      'title': 'Verified popular item',
+                      'artist_credit': 'AUREL Artist',
+                      'popularity_listen_count': 900,
+                    },
+                  ],
+                  'next_cursor': null,
+                },
+              ),
+            );
+          },
+        ),
+      );
 
-    final secondPage = await service.popular(window: '30d', page: 1);
-    expect(secondPage, hasLength(1));
-    expect(secondPage.single.popularityRank, 51);
-    expect(receivedCursors, [null, 'listenbrainz-30d-cursor']);
-    expect(receivedWindows, ['30d', '30d']);
-    expect(service.hasMoreAfterPopularPage('30d', 1), isFalse);
-  });
+      final service = AurelRemoteCatalogService(
+        dio: dio,
+        baseUrl: 'https://catalog.example.com',
+      );
+      final results = await service.popular();
 
-
-
-  test('ignores popularity records without a valid MusicBrainz recording ID', () async {
-    final dio = Dio();
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          handler.resolve(
-            Response<Map<String, dynamic>>(
-              requestOptions: options,
-              statusCode: 200,
-              data: {
-                'items': [
-                  {
-                    'mbid': 'not-a-valid-mbid',
-                    'title': 'Unverified popular item',
-                    'artist_credit': 'Unknown Artist',
-                    'popularity_listen_count': 1000,
-                  },
-                  {
-                    'mbid': '52345678-1234-4234-8234-123456789abc',
-                    'title': 'Verified popular item',
-                    'artist_credit': 'AUREL Artist',
-                    'popularity_listen_count': 900,
-                  },
-                ],
-                'next_cursor': null,
-              },
-            ),
-          );
-        },
-      ),
-    );
-
-    final service = AurelRemoteCatalogService(
-      dio: dio,
-      baseUrl: 'https://catalog.example.com',
-    );
-    final results = await service.popular();
-
-    expect(results, hasLength(1));
-    expect(results.single.title, 'Verified popular item');
-    expect(results.single.recordingMbid, '52345678-1234-4234-8234-123456789abc');
-  });
-
+      expect(results, hasLength(1));
+      expect(results.single.title, 'Verified popular item');
+      expect(
+        results.single.recordingMbid,
+        '52345678-1234-4234-8234-123456789abc',
+      );
+    },
+  );
 
   test('keeps search pagination cursors isolated by page size', () async {
     final received = <({int limit, String? cursor})>[];

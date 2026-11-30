@@ -29,11 +29,7 @@ class ListeningHistoryScreen extends StatelessWidget {
         const SizedBox(height: 7),
         const Text(
           'Your listening history. Audio streams directly from its authorized source.',
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 12,
-            height: 1.5,
-          ),
+          style: TextStyle(color: AurelColors.muted, fontSize: 12, height: 1.5),
         ),
         const SizedBox(height: 22),
         if (tracks.isEmpty)
@@ -94,10 +90,7 @@ class ListeningHistoryScreen extends StatelessWidget {
               ),
               Text(
                 '${tracks.length} tracks',
-                style: const TextStyle(
-                  color: AurelColors.muted,
-                  fontSize: 11,
-                ),
+                style: const TextStyle(color: AurelColors.muted, fontSize: 11),
               ),
             ],
           ),
@@ -108,11 +101,7 @@ class ListeningHistoryScreen extends StatelessWidget {
         const Text(
           'Streaming-only mode is enabled. AUREL keeps track information and playlists, not downloaded song files.',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 10,
-            height: 1.5,
-          ),
+          style: TextStyle(color: AurelColors.muted, fontSize: 10, height: 1.5),
         ),
       ],
     );

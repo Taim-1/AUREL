@@ -11,42 +11,30 @@ class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   static const _categories = <_MusicCategory>[
-    _MusicCategory(
-      'Pop',
-      'pop',
-      Icons.auto_awesome_rounded,
-      [Color(0xFFB65E52), Color(0xFF58313C)],
-    ),
-    _MusicCategory(
-      'Rock',
-      'rock',
-      Icons.album_rounded,
-      [Color(0xFF645184), Color(0xFF30263F)],
-    ),
-    _MusicCategory(
-      'Hip-Hop',
-      'hip hop',
-      Icons.graphic_eq_rounded,
-      [Color(0xFF5D4C8D), Color(0xFF292342)],
-    ),
-    _MusicCategory(
-      'Arabic',
-      'arabic',
-      Icons.nights_stay_rounded,
-      [Color(0xFF9A6847), Color(0xFF493129)],
-    ),
-    _MusicCategory(
-      'Electronic',
-      'electronic',
-      Icons.bolt_rounded,
-      [Color(0xFF426C77), Color(0xFF243A48)],
-    ),
-    _MusicCategory(
-      'Relax',
-      'chill',
-      Icons.spa_rounded,
-      [Color(0xFF76618A), Color(0xFF342B43)],
-    ),
+    _MusicCategory('Pop', 'pop', Icons.auto_awesome_rounded, [
+      Color(0xFFB65E52),
+      Color(0xFF58313C),
+    ]),
+    _MusicCategory('Rock', 'rock', Icons.album_rounded, [
+      Color(0xFF645184),
+      Color(0xFF30263F),
+    ]),
+    _MusicCategory('Hip-Hop', 'hip hop', Icons.graphic_eq_rounded, [
+      Color(0xFF5D4C8D),
+      Color(0xFF292342),
+    ]),
+    _MusicCategory('Arabic', 'arabic', Icons.nights_stay_rounded, [
+      Color(0xFF9A6847),
+      Color(0xFF493129),
+    ]),
+    _MusicCategory('Electronic', 'electronic', Icons.bolt_rounded, [
+      Color(0xFF426C77),
+      Color(0xFF243A48),
+    ]),
+    _MusicCategory('Relax', 'chill', Icons.spa_rounded, [
+      Color(0xFF76618A),
+      Color(0xFF342B43),
+    ]),
   ];
 
   @override
@@ -66,16 +54,14 @@ class HomeScreen extends StatelessWidget {
     return RefreshIndicator(
       color: AurelColors.champagne,
       backgroundColor: AurelColors.surface,
-      onRefresh: () =>
-          context.read<AurelController>().refreshDiscover(),
+      onRefresh: () => context.read<AurelController>().refreshDiscover(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
         children: [
           _HomeHeader(
             userName: controller.account.userName,
-            onSettings: () =>
-                context.read<AurelController>().selectTab(4),
+            onSettings: () => context.read<AurelController>().selectTab(4),
           ),
           const SizedBox(height: 20),
           _SearchLauncher(
@@ -86,9 +72,10 @@ class HomeScreen extends StatelessWidget {
             track: featured,
             onTap: featuredTrack == null
                 ? () => context.read<AurelController>().selectTab(1)
-                : () => context
-                    .read<AurelController>()
-                    .playTrack(featuredTrack, queue: tracks),
+                : () => context.read<AurelController>().playTrack(
+                    featuredTrack,
+                    queue: tracks,
+                  ),
           ),
           const SizedBox(height: 26),
           _SectionHeading(
@@ -136,42 +123,34 @@ class HomeScreen extends StatelessWidget {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 34),
               child: Center(
-                child: CircularProgressIndicator(
-                  color: AurelColors.champagne,
-                ),
+                child: CircularProgressIndicator(color: AurelColors.champagne),
               ),
             )
           else if (controller.discoverError != null && tracks.isEmpty)
             _MessageCard(
               message: controller.discoverError!,
               action: 'Try again',
-              onTap: () =>
-                  context.read<AurelController>().refreshDiscover(),
+              onTap: () => context.read<AurelController>().refreshDiscover(),
             )
           else if (tracks.isEmpty)
             _MessageCard(
               message:
                   'Music recommendations will appear here when the catalogue is available.',
               action: 'Refresh',
-              onTap: () =>
-                  context.read<AurelController>().refreshDiscover(),
+              onTap: () => context.read<AurelController>().refreshDiscover(),
             )
           else ...[
-            ...tracks.take(6).map(
-                  (track) => TrackTile(
-                    track: track,
-                    queue: tracks,
-                  ),
-                ),
+            ...tracks
+                .take(6)
+                .map((track) => TrackTile(track: track, queue: tracks)),
             if (controller.hasMoreDiscover)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: OutlinedButton(
                   onPressed: controller.isLoadingMoreDiscover
                       ? null
-                      : () => context
-                          .read<AurelController>()
-                          .loadMoreDiscover(),
+                      : () =>
+                            context.read<AurelController>().loadMoreDiscover(),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AurelColors.champagne,
                     side: const BorderSide(color: AurelColors.divider),
@@ -195,10 +174,7 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
-    required this.userName,
-    required this.onSettings,
-  });
+  const _HomeHeader({required this.userName, required this.onSettings});
 
   final String userName;
   final VoidCallback onSettings;
@@ -223,10 +199,7 @@ class _HomeHeader extends StatelessWidget {
               const SizedBox(height: 4),
               const Text(
                 "Let's enjoy the music",
-                style: TextStyle(
-                  color: AurelColors.muted,
-                  fontSize: 12,
-                ),
+                style: TextStyle(color: AurelColors.muted, fontSize: 12),
               ),
             ],
           ),
@@ -279,10 +252,7 @@ class _SearchLauncher extends StatelessWidget {
               const Expanded(
                 child: Text(
                   'Search for songs, artists...',
-                  style: TextStyle(
-                    color: AurelColors.muted,
-                    fontSize: 12,
-                  ),
+                  style: TextStyle(color: AurelColors.muted, fontSize: 12),
                 ),
               ),
               Icon(
@@ -299,10 +269,7 @@ class _SearchLauncher extends StatelessWidget {
 }
 
 class _FeaturedMusicCard extends StatelessWidget {
-  const _FeaturedMusicCard({
-    required this.track,
-    required this.onTap,
-  });
+  const _FeaturedMusicCard({required this.track, required this.onTap});
 
   final Track? track;
   final VoidCallback onTap;
@@ -322,11 +289,7 @@ class _FeaturedMusicCard extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color(0xFF3A3329),
-                Color(0xFF211F1B),
-                Color(0xFF111214),
-              ],
+              colors: [Color(0xFF3A3329), Color(0xFF211F1B), Color(0xFF111214)],
             ),
             border: Border.all(
               color: AurelColors.champagne.withValues(alpha: 0.18),
@@ -441,12 +404,7 @@ class _FeaturedMusicCard extends StatelessWidget {
 }
 
 class _MusicCategory {
-  const _MusicCategory(
-    this.name,
-    this.query,
-    this.icon,
-    this.colors,
-  );
+  const _MusicCategory(this.name, this.query, this.icon, this.colors);
 
   final String name;
   final String query;
@@ -455,10 +413,7 @@ class _MusicCategory {
 }
 
 class _CategoryCard extends StatelessWidget {
-  const _CategoryCard({
-    required this.category,
-    required this.onTap,
-  });
+  const _CategoryCard({required this.category, required this.onTap});
 
   final _MusicCategory category;
   final VoidCallback onTap;
@@ -479,9 +434,7 @@ class _CategoryCard extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: category.colors,
             ),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: 0.08),
-            ),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
           ),
           child: Stack(
             children: [
@@ -543,17 +496,14 @@ class _RecentTrackStrip extends StatelessWidget {
             width: 112,
             child: InkWell(
               borderRadius: BorderRadius.circular(15),
-              onTap: () => context
-                  .read<AurelController>()
-                  .playTrack(track, queue: tracks),
+              onTap: () => context.read<AurelController>().playTrack(
+                track,
+                queue: tracks,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AlbumArt(
-                    imageUrl: track.artworkUrl,
-                    size: 108,
-                    radius: 14,
-                  ),
+                  AlbumArt(imageUrl: track.artworkUrl, size: 108, radius: 14),
                   const SizedBox(height: 7),
                   Text(
                     track.title,
@@ -585,11 +535,7 @@ class _RecentTrackStrip extends StatelessWidget {
 }
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.title,
-    this.action,
-    this.onTap,
-  });
+  const _SectionHeading({required this.title, this.action, this.onTap});
 
   final String title;
   final String? action;
@@ -633,11 +579,7 @@ class _SectionHeading extends StatelessWidget {
 }
 
 class _MessageCard extends StatelessWidget {
-  const _MessageCard({
-    required this.message,
-    this.action,
-    this.onTap,
-  });
+  const _MessageCard({required this.message, this.action, this.onTap});
 
   final String message;
   final String? action;

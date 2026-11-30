@@ -58,7 +58,9 @@ class _AccountScreenState extends State<AccountScreen> {
       }
     } catch (error) {
       if (mounted) {
-        setState(() => _error = error.toString().replaceFirst('Exception: ', ''));
+        setState(
+          () => _error = error.toString().replaceFirst('Exception: ', ''),
+        );
       }
     } finally {
       if (mounted) {
@@ -72,20 +74,26 @@ class _AccountScreenState extends State<AccountScreen> {
       'invalid-email' => 'Check the email address and try again.',
       'user-disabled' => 'This account is currently disabled.',
       'user-not-found' => 'No account was found for this email.',
-      'wrong-password' || 'invalid-credential' =>
-        'The email or password is incorrect.',
-      'email-already-in-use' => 'An account already uses this email. Sign in instead.',
-      'weak-password' => 'Choose a stronger password with at least 6 characters.',
-      'network-request-failed' => 'Connection failed. Check your internet and try again.',
+      'wrong-password' ||
+      'invalid-credential' => 'The email or password is incorrect.',
+      'email-already-in-use' =>
+        'An account already uses this email. Sign in instead.',
+      'weak-password' =>
+        'Choose a stronger password with at least 6 characters.',
+      'network-request-failed' =>
+        'Connection failed. Check your internet and try again.',
       'account-exists-with-different-credential' =>
         'This email is already connected using another sign-in method.',
       'credential-already-in-use' =>
         'This Google or email login is already connected to another account.',
       'provider-already-linked' => 'This sign-in method is already connected.',
-      'no-such-provider' => 'This sign-in method is not connected to this account.',
-      'requires-recent-login' => 'Sign in again before changing this security setting.',
+      'no-such-provider' =>
+        'This sign-in method is not connected to this account.',
+      'requires-recent-login' =>
+        'Sign in again before changing this security setting.',
       'too-many-requests' => 'Too many attempts. Wait a little and try again.',
-      'operation-not-allowed' => 'This sign-in method is not enabled in Firebase yet.',
+      'operation-not-allowed' =>
+        'This sign-in method is not enabled in Firebase yet.',
       _ => error.message ?? 'Sign-in failed. Please try again.',
     };
   }
@@ -110,94 +118,97 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _signInGoogle() => _run(() async {
-        await context.read<AurelController>().account.signInWithGoogle();
-        await _afterAuthentication();
-      });
-
+    await context.read<AurelController>().account.signInWithGoogle();
+    await _afterAuthentication();
+  });
 
   Future<void> _submitEmail() => _run(() async {
-        final controller = context.read<AurelController>();
-        final email = _emailController.text.trim();
-        final password = _passwordController.text;
-        final at = email.indexOf('@');
-        final dot = email.lastIndexOf('.');
-        if (email.contains(' ') ||
-            at <= 0 ||
-            dot <= at + 1 ||
-            dot >= email.length - 1) {
-          throw const FormatException('Enter a valid email address.');
-        }
-        if (password.isEmpty) {
-          throw const FormatException('Enter your password.');
-        }
+    final controller = context.read<AurelController>();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+    final at = email.indexOf('@');
+    final dot = email.lastIndexOf('.');
+    if (email.contains(' ') ||
+        at <= 0 ||
+        dot <= at + 1 ||
+        dot >= email.length - 1) {
+      throw const FormatException('Enter a valid email address.');
+    }
+    if (password.isEmpty) {
+      throw const FormatException('Enter your password.');
+    }
 
-        if (_creatingAccount) {
-          if (password.length < 8) {
-            throw const FormatException(
-              'Choose a password with at least 8 characters.',
-            );
-          }
-          if (password != _confirmPasswordController.text) {
-            throw const FormatException('The passwords do not match.');
-          }
-          if (_usernameController.text.trim().length < 2) {
-            throw const FormatException(
-              'Choose a username with at least 2 characters.',
-            );
-          }
-          await controller.account.createEmailAccount(
-            email: email,
-            password: password,
-            username: _usernameController.text,
-          );
-          await _afterAuthentication();
-          _passwordController.clear();
-          _confirmPasswordController.clear();
-          if (mounted) {
-            setState(() {
-              _message = controller.account.emailVerificationNotice ??
-                  'Account created. Check your inbox to verify your email address.';
-            });
-          }
-        } else {
-          await controller.account.signInWithEmail(
-            email: email,
-            password: password,
-          );
-          await _afterAuthentication();
-          _passwordController.clear();
-          _confirmPasswordController.clear();
-        }
-      });
+    if (_creatingAccount) {
+      if (password.length < 8) {
+        throw const FormatException(
+          'Choose a password with at least 8 characters.',
+        );
+      }
+      if (password != _confirmPasswordController.text) {
+        throw const FormatException('The passwords do not match.');
+      }
+      if (_usernameController.text.trim().length < 2) {
+        throw const FormatException(
+          'Choose a username with at least 2 characters.',
+        );
+      }
+      await controller.account.createEmailAccount(
+        email: email,
+        password: password,
+        username: _usernameController.text,
+      );
+      await _afterAuthentication();
+      _passwordController.clear();
+      _confirmPasswordController.clear();
+      if (mounted) {
+        setState(() {
+          _message =
+              controller.account.emailVerificationNotice ??
+              'Account created. Check your inbox to verify your email address.';
+        });
+      }
+    } else {
+      await controller.account.signInWithEmail(
+        email: email,
+        password: password,
+      );
+      await _afterAuthentication();
+      _passwordController.clear();
+      _confirmPasswordController.clear();
+    }
+  });
 
   Future<void> _saveUsername() => _run(() async {
-        final controller = context.read<AurelController>();
-        await controller.account.setUserName(_usernameController.text);
-        controller.notifyAccountChanged();
-        if (mounted) {
-          setState(() => _message = 'Your username has been saved.');
-        }
-      });
+    final controller = context.read<AurelController>();
+    await controller.account.setUserName(_usernameController.text);
+    controller.notifyAccountChanged();
+    if (mounted) {
+      setState(() => _message = 'Your username has been saved.');
+    }
+  });
 
   Future<void> _syncNow() => _run(() async {
-        await context.read<AurelController>().syncCloudLibrary();
-        if (mounted) {
-          setState(() => _message = 'Your listening history and library are synced.');
-        }
-      });
+    await context.read<AurelController>().syncCloudLibrary();
+    if (mounted) {
+      setState(
+        () => _message = 'Your listening history and library are synced.',
+      );
+    }
+  });
 
   Future<void> _signOut() => _run(() async {
-        final controller = context.read<AurelController>();
-        await controller.account.signOut();
-        await controller.onAccountSignedOut();
-        controller.notifyAccountChanged();
-        if (mounted) {
-          setState(() {
-            _message = 'You have signed out. Your music saved on this device remains here.';
-            _error = null;
-          });
-        }
+    final controller = context.read<AurelController>();
+    await controller.account.signOut();
+    await controller.onAccountSignedOut();
+    controller.notifyAccountChanged();
+    if (mounted) {
+      setState(() {
+        _message =
+            'You have signed out. Your music saved on this device remains here.';
+        _error = null;
       });
+    }
+  });
 
   Future<void> _resetPassword() async {
     final email = _emailController.text.trim();
@@ -214,18 +225,18 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _refreshAccount() => _run(() async {
-        final controller = context.read<AurelController>();
-        final user = await controller.account.refreshCurrentUser();
-        _usernameController.text = await controller.account.loadUserName();
-        controller.notifyAccountChanged();
-        if (mounted) {
-          setState(() {
-            _message = user.emailVerified
-                ? 'Account refreshed. Your email address is verified.'
-                : 'Account refreshed. Your email address still needs verification.';
-          });
-        }
+    final controller = context.read<AurelController>();
+    final user = await controller.account.refreshCurrentUser();
+    _usernameController.text = await controller.account.loadUserName();
+    controller.notifyAccountChanged();
+    if (mounted) {
+      setState(() {
+        _message = user.emailVerified
+            ? 'Account refreshed. Your email address is verified.'
+            : 'Account refreshed. Your email address still needs verification.';
       });
+    }
+  });
 
   Future<void> _changePassword() async {
     final account = context.read<AurelController>().account;
@@ -248,25 +259,34 @@ class _AccountScreenState extends State<AccountScreen> {
                 TextField(
                   controller: current,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Current password'),
+                  decoration: const InputDecoration(
+                    labelText: 'Current password',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: next,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'New password (8+ characters)'),
+                  decoration: const InputDecoration(
+                    labelText: 'New password (8+ characters)',
+                  ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: confirmation,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Confirm new password'),
+                  decoration: const InputDecoration(
+                    labelText: 'Confirm new password',
+                  ),
                 ),
                 if (dialogError != null) ...[
                   const SizedBox(height: 10),
                   Text(
                     dialogError!,
-                    style: const TextStyle(color: Color(0xFFE7A0A0), fontSize: 12),
+                    style: const TextStyle(
+                      color: Color(0xFFE7A0A0),
+                      fontSize: 12,
+                    ),
                   ),
                 ],
               ],
@@ -282,12 +302,16 @@ class _AccountScreenState extends State<AccountScreen> {
                   ? null
                   : () async {
                       if (next.text.length < 8) {
-                        setDialogState(() => dialogError =
-                            'Choose a new password with at least 8 characters.');
+                        setDialogState(
+                          () => dialogError =
+                              'Choose a new password with at least 8 characters.',
+                        );
                         return;
                       }
                       if (next.text != confirmation.text) {
-                        setDialogState(() => dialogError = 'The new passwords do not match.');
+                        setDialogState(
+                          () => dialogError = 'The new passwords do not match.',
+                        );
                         return;
                       }
                       setDialogState(() {
@@ -311,13 +335,20 @@ class _AccountScreenState extends State<AccountScreen> {
                         });
                       } catch (error) {
                         setDialogState(() {
-                          dialogError = error.toString().replaceFirst('Exception: ', '');
+                          dialogError = error.toString().replaceFirst(
+                            'Exception: ',
+                            '',
+                          );
                           saving = false;
                         });
                       }
                     },
               child: saving
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Text('Update password'),
             ),
           ],
@@ -349,21 +380,28 @@ class _AccountScreenState extends State<AccountScreen> {
                 controller: email,
                 keyboardType: TextInputType.emailAddress,
                 autocorrect: false,
-                decoration: const InputDecoration(labelText: 'New email address'),
+                decoration: const InputDecoration(
+                  labelText: 'New email address',
+                ),
               ),
               if (passwordLinked) ...[
                 const SizedBox(height: 10),
                 TextField(
                   controller: password,
                   obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Current password'),
+                  decoration: const InputDecoration(
+                    labelText: 'Current password',
+                  ),
                 ),
               ],
               if (dialogError != null) ...[
                 const SizedBox(height: 10),
                 Text(
                   dialogError!,
-                  style: const TextStyle(color: Color(0xFFE7A0A0), fontSize: 12),
+                  style: const TextStyle(
+                    color: Color(0xFFE7A0A0),
+                    fontSize: 12,
+                  ),
                 ),
               ],
             ],
@@ -384,7 +422,9 @@ class _AccountScreenState extends State<AccountScreen> {
                       try {
                         await account.requestEmailChange(
                           newEmail: email.text,
-                          currentPassword: passwordLinked ? password.text : null,
+                          currentPassword: passwordLinked
+                              ? password.text
+                              : null,
                         );
                         if (!dialogContext.mounted || !mounted) return;
                         Navigator.pop(dialogContext);
@@ -399,13 +439,20 @@ class _AccountScreenState extends State<AccountScreen> {
                         });
                       } catch (error) {
                         setDialogState(() {
-                          dialogError = error.toString().replaceFirst('Exception: ', '');
+                          dialogError = error.toString().replaceFirst(
+                            'Exception: ',
+                            '',
+                          );
                           saving = false;
                         });
                       }
                     },
               child: saving
-                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
                   : const Text('Send verification'),
             ),
           ],
@@ -424,7 +471,11 @@ class _AccountScreenState extends State<AccountScreen> {
         title: Text('Disconnect $label?'),
         content: const Text(
           'This removes this sign-in method from your AUREL account. At least one other sign-in method must remain connected.',
-          style: TextStyle(color: AurelColors.muted, fontSize: 12, height: 1.45),
+          style: TextStyle(
+            color: AurelColors.muted,
+            fontSize: 12,
+            height: 1.45,
+          ),
         ),
         actions: [
           TextButton(
@@ -454,15 +505,15 @@ class _AccountScreenState extends State<AccountScreen> {
   }
 
   Future<void> _linkGoogle() => _run(() async {
-        final controller = context.read<AurelController>();
-        await controller.account.linkGoogle();
-        controller.notifyAccountChanged();
-        if (mounted) {
-          setState(() {
-            _message = 'Google is now linked to your AUREL account.';
-          });
-        }
+    final controller = context.read<AurelController>();
+    await controller.account.linkGoogle();
+    controller.notifyAccountChanged();
+    if (mounted) {
+      setState(() {
+        _message = 'Google is now linked to your AUREL account.';
       });
+    }
+  });
 
   Future<void> _linkEmail() async {
     final email = TextEditingController();
@@ -525,7 +576,8 @@ class _AccountScreenState extends State<AccountScreen> {
                         if (!dialogContext.mounted || !mounted) return;
                         Navigator.pop(dialogContext);
                         setState(() {
-                          _message = controller.account.emailVerificationNotice ??
+                          _message =
+                              controller.account.emailVerificationNotice ??
                               'Email sign-in is now linked. Verify the address to finish setup.';
                         });
                       } on FirebaseAuthException catch (error) {
@@ -579,7 +631,10 @@ class _AccountScreenState extends State<AccountScreen> {
                 await account.setUserName(_usernameController.text);
                 controller.notifyAccountChanged();
                 if (mounted) {
-                  setState(() => _message = 'Your username has been saved on this device.');
+                  setState(
+                    () => _message =
+                        'Your username has been saved on this device.',
+                  );
                 }
               }),
               busy: _busy,
@@ -617,16 +672,15 @@ class _AccountScreenState extends State<AccountScreen> {
               onLinkEmail: _linkEmail,
               onSync: _syncNow,
               onSignOut: _signOut,
-              onVerifyEmail: () => _run(
-                () => account.sendVerificationEmail(),
-              ),
+              onVerifyEmail: () => _run(() => account.sendVerificationEmail()),
               onRefreshAccount: _refreshAccount,
               onChangePassword: _changePassword,
               onChangeEmail: () => _changeEmail(
                 passwordLinked: account.linkedProviders.contains('password'),
               ),
               onUnlinkGoogle: () => _unlinkProvider('google.com', 'Google'),
-              onUnlinkEmail: () => _unlinkProvider('password', 'Email & password'),
+              onUnlinkEmail: () =>
+                  _unlinkProvider('password', 'Email & password'),
             ),
           if (_error != null) ...[
             const SizedBox(height: 13),
@@ -658,7 +712,8 @@ class _AccountScreenState extends State<AccountScreen> {
           const _SyncFeature(
             icon: Icons.history_rounded,
             title: 'Listening history',
-            description: 'Your recently played songs return when you sign in again.',
+            description:
+                'Your recently played songs return when you sign in again.',
           ),
           const _SyncFeature(
             icon: Icons.favorite_border_rounded,
@@ -894,7 +949,9 @@ class _SignedOutCard extends StatelessWidget {
                       height: 19,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(creatingAccount ? 'Create account' : 'Sign in with email'),
+                  : Text(
+                      creatingAccount ? 'Create account' : 'Sign in with email',
+                    ),
             ),
           ),
           if (!creatingAccount)
@@ -928,7 +985,9 @@ class _SignedOutCard extends StatelessWidget {
             onPressed: busy ? null : onGoogle,
             icon: const Icon(Icons.g_mobiledata_rounded, size: 25),
             label: Text(
-              googleAvailable ? 'Continue with Google' : 'Google setup required',
+              googleAvailable
+                  ? 'Continue with Google'
+                  : 'Google setup required',
             ),
             style: OutlinedButton.styleFrom(
               foregroundColor: Colors.white,
@@ -1010,8 +1069,9 @@ class _SignedInCard extends StatelessWidget {
           CircleAvatar(
             radius: 35,
             backgroundColor: const Color(0xFF3B3025),
-            backgroundImage:
-                user.photoURL == null ? null : NetworkImage(user.photoURL!),
+            backgroundImage: user.photoURL == null
+                ? null
+                : NetworkImage(user.photoURL!),
             child: user.photoURL == null
                 ? const Icon(
                     Icons.person_rounded,
@@ -1042,15 +1102,21 @@ class _SignedInCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  user.emailVerified ? Icons.verified_rounded : Icons.info_outline_rounded,
-                  color: user.emailVerified ? AurelColors.champagneLight : const Color(0xFFE5B879),
+                  user.emailVerified
+                      ? Icons.verified_rounded
+                      : Icons.info_outline_rounded,
+                  color: user.emailVerified
+                      ? AurelColors.champagneLight
+                      : const Color(0xFFE5B879),
                   size: 16,
                 ),
                 const SizedBox(width: 7),
                 Text(
                   user.emailVerified ? 'Email verified' : 'Email not verified',
                   style: TextStyle(
-                    color: user.emailVerified ? AurelColors.champagneLight : const Color(0xFFE5B879),
+                    color: user.emailVerified
+                        ? AurelColors.champagneLight
+                        : const Color(0xFFE5B879),
                     fontSize: 11,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1223,10 +1289,7 @@ class _ProviderStatus extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             connected ? 'Connected' : 'Not linked',
-            style: const TextStyle(
-              color: AurelColors.muted,
-              fontSize: 10,
-            ),
+            style: const TextStyle(color: AurelColors.muted, fontSize: 10),
           ),
         ],
       ),
@@ -1285,10 +1348,7 @@ class _SyncFeature extends StatelessWidget {
 }
 
 class _StatusMessage extends StatelessWidget {
-  const _StatusMessage({
-    required this.message,
-    required this.isError,
-  });
+  const _StatusMessage({required this.message, required this.isError});
 
   final String message;
   final bool isError;

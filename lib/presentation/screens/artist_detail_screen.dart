@@ -44,8 +44,8 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
     final artwork = widget.artworkUrl.isNotEmpty
         ? widget.artworkUrl
         : tracks
-            .map((track) => track.artworkUrl)
-            .firstWhere((url) => url.isNotEmpty, orElse: () => '');
+              .map((track) => track.artworkUrl)
+              .firstWhere((url) => url.isNotEmpty, orElse: () => '');
 
     return Scaffold(
       backgroundColor: AurelColors.background,
@@ -82,10 +82,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
             ),
             const SizedBox(height: 27),
             if (albums.isNotEmpty) ...[
-              _SectionHeading(
-                title: 'Albums',
-                count: '${albums.length}',
-              ),
+              _SectionHeading(title: 'Albums', count: '${albums.length}'),
               const SizedBox(height: 13),
               SizedBox(
                 height: 174,
@@ -140,12 +137,7 @@ class _ArtistDetailScreenState extends State<ArtistDetailScreen> {
                     'Artist recordings will appear here when matching catalogue information is available.',
               )
             else
-              ...tracks.map(
-                (track) => TrackTile(
-                  track: track,
-                  queue: tracks,
-                ),
-              ),
+              ...tracks.map((track) => TrackTile(track: track, queue: tracks)),
             if (controller.searchMoreError != null) ...[
               const SizedBox(height: 12),
               _ArtistMessage(
@@ -247,13 +239,7 @@ class ArtistAlbumDetailScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
         children: [
-          Center(
-            child: AlbumArt(
-              imageUrl: artwork,
-              size: 218,
-              radius: 22,
-            ),
-          ),
+          Center(child: AlbumArt(imageUrl: artwork, size: 218, radius: 22)),
           const SizedBox(height: 22),
           Text(
             album,
@@ -271,10 +257,7 @@ class ArtistAlbumDetailScreen extends StatelessWidget {
           Text(
             artist,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: AurelColors.muted,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: AurelColors.muted, fontSize: 13),
           ),
           const SizedBox(height: 17),
           Text(
@@ -304,12 +287,7 @@ class ArtistAlbumDetailScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 25),
-          ...tracks.map(
-            (track) => TrackTile(
-              track: track,
-              queue: tracks,
-            ),
-          ),
+          ...tracks.map((track) => TrackTile(track: track, queue: tracks)),
         ],
       ),
     );
@@ -346,11 +324,7 @@ class _ArtistHero extends StatelessWidget {
       ),
       child: Column(
         children: [
-          AlbumArt(
-            imageUrl: artworkUrl,
-            size: 154,
-            radius: 77,
-          ),
+          AlbumArt(imageUrl: artworkUrl, size: 154, radius: 77),
           const SizedBox(height: 17),
           const Text(
             'ARTIST',
@@ -377,10 +351,7 @@ class _ArtistHero extends StatelessWidget {
           const SizedBox(height: 6),
           Text(
             '$trackCount ${trackCount == 1 ? 'track' : 'tracks'} in AUREL catalogue',
-            style: const TextStyle(
-              color: AurelColors.muted,
-              fontSize: 11,
-            ),
+            style: const TextStyle(color: AurelColors.muted, fontSize: 11),
           ),
           const SizedBox(height: 17),
           FilledButton.icon(
@@ -390,10 +361,7 @@ class _ArtistHero extends StatelessWidget {
             style: FilledButton.styleFrom(
               backgroundColor: AurelColors.champagne,
               foregroundColor: AurelColors.background,
-              padding: const EdgeInsets.symmetric(
-                horizontal: 25,
-                vertical: 12,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 25, vertical: 12),
             ),
           ),
         ],
@@ -403,10 +371,7 @@ class _ArtistHero extends StatelessWidget {
 }
 
 class _SectionHeading extends StatelessWidget {
-  const _SectionHeading({
-    required this.title,
-    this.count,
-  });
+  const _SectionHeading({required this.title, this.count});
 
   final String title;
   final String? count;
@@ -428,10 +393,7 @@ class _SectionHeading extends StatelessWidget {
         if (count != null)
           Text(
             count!,
-            style: const TextStyle(
-              color: AurelColors.muted,
-              fontSize: 11,
-            ),
+            style: const TextStyle(color: AurelColors.muted, fontSize: 11),
           ),
       ],
     );
@@ -461,11 +423,7 @@ class _AlbumCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AlbumArt(
-              imageUrl: artworkUrl,
-              size: 124,
-              radius: 15,
-            ),
+            AlbumArt(imageUrl: artworkUrl, size: 124, radius: 15),
             const SizedBox(height: 8),
             Text(
               title,
@@ -480,10 +438,7 @@ class _AlbumCard extends StatelessWidget {
             const SizedBox(height: 3),
             Text(
               '$trackCount ${trackCount == 1 ? 'track' : 'tracks'}',
-              style: const TextStyle(
-                color: AurelColors.muted,
-                fontSize: 10,
-              ),
+              style: const TextStyle(color: AurelColors.muted, fontSize: 10),
             ),
           ],
         ),
@@ -497,27 +452,23 @@ Future<void> _playTrackCollection(
   AurelController controller,
   List<Track> tracks,
 ) async {
-  final playable = tracks.where(controller.hasPlayableSource).toList(
-    growable: false,
-  );
+  final playable = tracks
+      .where(controller.hasPlayableSource)
+      .toList(growable: false);
   if (playable.isEmpty) return;
 
   try {
     await controller.playTrack(playable.first, queue: tracks);
   } catch (error) {
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(error.toString())),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(error.toString())));
   }
 }
 
 class _ArtistMessage extends StatelessWidget {
-  const _ArtistMessage({
-    required this.message,
-    this.action,
-    this.onTap,
-  });
+  const _ArtistMessage({required this.message, this.action, this.onTap});
 
   final String message;
   final String? action;
@@ -546,10 +497,7 @@ class _ArtistMessage extends StatelessWidget {
           ),
           if (action != null && onTap != null) ...[
             const SizedBox(height: 13),
-            OutlinedButton(
-              onPressed: onTap,
-              child: Text(action!),
-            ),
+            OutlinedButton(onPressed: onTap, child: Text(action!)),
           ],
         ],
       ),

@@ -62,8 +62,14 @@ void main() {
       expect(
         pagination.hasMore({
           'Audius': [
-            track(id: 'provider-1', mbid: '00000001-0000-4000-8000-000000000001'),
-            track(id: 'provider-2', mbid: '00000002-0000-4000-8000-000000000002'),
+            track(
+              id: 'provider-1',
+              mbid: '00000001-0000-4000-8000-000000000001',
+            ),
+            track(
+              id: 'provider-2',
+              mbid: '00000002-0000-4000-8000-000000000002',
+            ),
           ],
         }, page: 0),
         isTrue,
@@ -71,8 +77,14 @@ void main() {
       expect(
         pagination.hasMore({
           'Audius': [
-            track(id: 'new-provider-id-1', mbid: '00000001-0000-4000-8000-000000000001'),
-            track(id: 'new-provider-id-2', mbid: '00000002-0000-4000-8000-000000000002'),
+            track(
+              id: 'new-provider-id-1',
+              mbid: '00000001-0000-4000-8000-000000000001',
+            ),
+            track(
+              id: 'new-provider-id-2',
+              mbid: '00000002-0000-4000-8000-000000000002',
+            ),
           ],
         }, page: 1),
         isFalse,

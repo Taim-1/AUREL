@@ -39,11 +39,7 @@ class TrackTile extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AurelColors.surfaceRaised,
-        title: Text(
-          track.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -129,9 +125,9 @@ class TrackTile extends StatelessWidget {
         }
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error.toString())),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString())));
         }
       }
       return;
@@ -176,9 +172,9 @@ class TrackTile extends StatelessWidget {
 
     await controller.addTrackToPlaylist(value, track);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Added to playlist')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Added to playlist')));
     }
   }
 
@@ -205,9 +201,9 @@ class TrackTile extends StatelessWidget {
           await context.read<AurelController>().playTrack(track, queue: queue);
         } catch (error) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(error.toString())),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(error.toString())));
           }
         }
       },
@@ -250,9 +246,12 @@ class TrackTile extends StatelessWidget {
             ),
             IconButton(
               tooltip: favorite ? 'Remove from favorites' : 'Add to favorites',
-              onPressed: () => context.read<AurelController>().toggleFavorite(track),
+              onPressed: () =>
+                  context.read<AurelController>().toggleFavorite(track),
               icon: Icon(
-                favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                favorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
                 color: favorite ? const Color(0xFFE58A9C) : AurelColors.muted,
                 size: 20,
               ),
@@ -286,8 +285,7 @@ class TrackTile extends StatelessWidget {
                   value: '__track_info__',
                   child: Text('Track information'),
                 ),
-                if (controller.playlists.isNotEmpty)
-                  const PopupMenuDivider(),
+                if (controller.playlists.isNotEmpty) const PopupMenuDivider(),
                 ...controller.playlists.map(
                   (playlist) => PopupMenuItem<String>(
                     value: playlist.id,
@@ -300,10 +298,7 @@ class TrackTile extends StatelessWidget {
                 ),
               ],
             ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              color: AurelColors.muted,
-            ),
+            const Icon(Icons.chevron_right_rounded, color: AurelColors.muted),
           ],
         ),
       ),

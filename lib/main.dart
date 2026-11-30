@@ -83,10 +83,7 @@ Future<void> main() async {
   );
 
   runApp(
-    ChangeNotifierProvider.value(
-      value: controller,
-      child: const AurelApp(),
-    ),
+    ChangeNotifierProvider.value(value: controller, child: const AurelApp()),
   );
   unawaited(controller.initialize());
 }

@@ -38,10 +38,12 @@ class AurelAccountService {
   static const _apiKey = String.fromEnvironment('AUREL_FIREBASE_API_KEY');
   static const _appId = String.fromEnvironment('AUREL_FIREBASE_APP_ID');
   static const _projectId = String.fromEnvironment('AUREL_FIREBASE_PROJECT_ID');
-  static const _senderId =
-      String.fromEnvironment('AUREL_FIREBASE_MESSAGING_SENDER_ID');
-  static const _googleServerClientId =
-      String.fromEnvironment('AUREL_GOOGLE_SERVER_CLIENT_ID');
+  static const _senderId = String.fromEnvironment(
+    'AUREL_FIREBASE_MESSAGING_SENDER_ID',
+  );
+  static const _googleServerClientId = String.fromEnvironment(
+    'AUREL_GOOGLE_SERVER_CLIENT_ID',
+  );
 
   final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
   final Set<String> _recentHistoryCleanupComplete = <String>{};
@@ -58,13 +60,15 @@ class AurelAccountService {
   String? emailVerificationNotice;
   String userName = 'Music Lover';
 
-  bool get isConfigured => _firebaseReady && _auth != null && _firestore != null;
+  bool get isConfigured =>
+      _firebaseReady && _auth != null && _firestore != null;
   bool get isGoogleAvailable => isConfigured && _googleReady;
   String? get firebaseProjectId => _firestore?.app.options.projectId;
   User? get currentUser => _auth?.currentUser;
   bool get isSignedIn => currentUser != null;
 
-  List<String> get linkedProviders => currentUser?.providerData
+  List<String> get linkedProviders =>
+      currentUser?.providerData
           .map((provider) => provider.providerId)
           .toSet()
           .toList(growable: false) ??
@@ -135,7 +139,9 @@ class AurelAccountService {
 
   Future<AuthCredential> _googleCredential() async {
     if (!isGoogleAvailable || _googleSignIn == null) {
-      throw StateError('Google Sign-In is not configured for this AUREL build.');
+      throw StateError(
+        'Google Sign-In is not configured for this AUREL build.',
+      );
     }
 
     final googleUser = await _googleSignIn!.authenticate();
@@ -190,10 +196,7 @@ class AurelAccountService {
     // Record the selected name locally immediately. A temporary Firestore
     // outage must not turn a successfully-created Auth account into a
     // misleading sign-up failure.
-    await _preferences.setString(
-      _usernameStorageKey(user),
-      normalizedName,
-    );
+    await _preferences.setString(_usernameStorageKey(user), normalizedName);
     userName = normalizedName;
 
     try {
@@ -299,7 +302,6 @@ class AurelAccountService {
     await user.reload();
   }
 
-
   /// Sends a verification link to a new email address after a recent login.
   /// The account keeps its current email until the new address is verified.
   Future<void> requestEmailChange({
@@ -347,7 +349,9 @@ class AurelAccountService {
     _requireSignedIn();
     const supported = {'google.com', 'password'};
     if (!supported.contains(providerId)) {
-      throw const FormatException('This sign-in method cannot be removed here.');
+      throw const FormatException(
+        'This sign-in method cannot be removed here.',
+      );
     }
     final providers = linkedProviders;
     if (!providers.contains(providerId)) return;
@@ -376,27 +380,20 @@ class AurelAccountService {
     if (user != null && firestore != null) {
       // Commit the cloud profile first. If Firestore is unavailable, keep the
       // previous username instead of reporting a partial local-only save.
-      await firestore.collection('users').doc(user.uid).set(
-        {
-          'username': normalized,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      await firestore.collection('users').doc(user.uid).set({
+        'username': normalized,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
       await user.updateDisplayName(normalized);
     }
 
-    await _preferences.setString(
-      _usernameStorageKey(user),
-      normalized,
-    );
+    await _preferences.setString(_usernameStorageKey(user), normalized);
     userName = normalized;
   }
 
   Future<String> loadUserName() async {
     final user = currentUser;
-    final storedName =
-        await _preferences.getString(_usernameStorageKey(user));
+    final storedName = await _preferences.getString(_usernameStorageKey(user));
     if (storedName != null && storedName.trim().isNotEmpty) {
       userName = storedName.trim();
     } else if (user == null) {
@@ -414,10 +411,7 @@ class AurelAccountService {
         final cloudName = profile.data()?['username']?.toString().trim();
         if (cloudName != null && cloudName.isNotEmpty) {
           userName = cloudName;
-          await _preferences.setString(
-            _usernameStorageKey(user),
-            cloudName,
-          );
+          await _preferences.setString(_usernameStorageKey(user), cloudName);
           return userName;
         }
       } catch (error) {
@@ -429,10 +423,7 @@ class AurelAccountService {
           displayName != null &&
           displayName.isNotEmpty) {
         userName = displayName;
-        await _preferences.setString(
-          _usernameStorageKey(user),
-          displayName,
-        );
+        await _preferences.setString(_usernameStorageKey(user), displayName);
       }
     }
     return userName;
@@ -471,16 +462,17 @@ class AurelAccountService {
 
     List<Track> readTracks(QuerySnapshot<Map<String, dynamic>> snapshot) {
       final ordered = snapshot.docs.toList()
-        ..sort((a, b) =>
-            (a.data()['sortOrder'] as num? ?? 0)
-                .compareTo(b.data()['sortOrder'] as num? ?? 0));
+        ..sort(
+          (a, b) => (a.data()['sortOrder'] as num? ?? 0).compareTo(
+            b.data()['sortOrder'] as num? ?? 0,
+          ),
+        );
       return readTrackValues(
         ordered.map((document) => document.data()['track']),
       );
     }
 
-    final recentDocument =
-        results[1] as DocumentSnapshot<Map<String, dynamic>>;
+    final recentDocument = results[1] as DocumentSnapshot<Map<String, dynamic>>;
     final recentData = recentDocument.data();
     final recentValues = recentData?['tracks'];
     final List<Track> recentlyPlayed;
@@ -497,10 +489,11 @@ class AurelAccountService {
     }
 
     final playlistDocs =
-        (results[2] as QuerySnapshot<Map<String, dynamic>>).docs
-          ..sort((a, b) =>
-              (a.data()['sortOrder'] as num? ?? 0)
-                  .compareTo(b.data()['sortOrder'] as num? ?? 0));
+        (results[2] as QuerySnapshot<Map<String, dynamic>>).docs..sort(
+          (a, b) => (a.data()['sortOrder'] as num? ?? 0).compareTo(
+            b.data()['sortOrder'] as num? ?? 0,
+          ),
+        );
 
     // Version 2 stores playlist tracks in their own subcollection. This keeps
     // large playlists below Firestore's per-document size limit. The legacy
@@ -531,8 +524,9 @@ class AurelAccountService {
         if (id.isEmpty || name.isEmpty) return null;
 
         try {
-          final trackSnapshot =
-              await document.reference.collection('tracks').get();
+          final trackSnapshot = await document.reference
+              .collection('tracks')
+              .get();
           final tracks = readTracks(trackSnapshot);
           return MusicPlaylist(
             id: id,
@@ -550,9 +544,7 @@ class AurelAccountService {
     );
     final playlists = loadedPlaylists.whereType<MusicPlaylist>().toList();
     return CloudLibrarySnapshot(
-      favorites: readTracks(
-        results[0] as QuerySnapshot<Map<String, dynamic>>,
-      ),
+      favorites: readTracks(results[0] as QuerySnapshot<Map<String, dynamic>>),
       recentlyPlayed: recentlyPlayed,
       playlists: playlists,
       downloadHistory: const [],
@@ -575,8 +567,9 @@ class AurelAccountService {
         .collection('library');
 
     final remoteFavorites = List<Track>.unmodifiable(favorites);
-    final remotePlaylists =
-        playlists.map(_toCloudPlaylist).toList(growable: false);
+    final remotePlaylists = playlists
+        .map(_toCloudPlaylist)
+        .toList(growable: false);
 
     await _replaceTrackCollection(
       library.doc('favorites').collection('items'),
@@ -599,15 +592,11 @@ class AurelAccountService {
       remotePlaylists,
     );
 
-    await firestore.collection('users').doc(user.uid).set(
-      {
-        'username': userName,
-        'lastLibrarySyncAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await firestore.collection('users').doc(user.uid).set({
+      'username': userName,
+      'lastLibrarySyncAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
-
 
   /// Writes only the favourites collection. Called for a favourites change,
   /// rather than re-uploading every playlist and the listening history.
@@ -661,12 +650,10 @@ class AurelAccountService {
   }
 
   MusicPlaylist _toCloudPlaylist(MusicPlaylist playlist) => MusicPlaylist(
-        id: playlist.id,
-        name: playlist.name,
-        tracks: List<Track>.unmodifiable(
-          playlist.tracks.map(_trackForCloudModel),
-        ),
-      );
+    id: playlist.id,
+    name: playlist.name,
+    tracks: List<Track>.unmodifiable(playlist.tracks.map(_trackForCloudModel)),
+  );
 
   Future<void> _writePlaylist(
     CollectionReference<Map<String, dynamic>> collection,
@@ -674,18 +661,15 @@ class AurelAccountService {
     int sortOrder,
   ) async {
     final reference = collection.doc(_documentId(playlist.id));
-    await reference.set(
-      {
-        'id': playlist.id,
-        'name': playlist.name,
-        'playlist': FieldValue.delete(),
-        'trackCount': playlist.tracks.length,
-        'sortOrder': sortOrder,
-        'schemaVersion': 2,
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    await reference.set({
+      'id': playlist.id,
+      'name': playlist.name,
+      'playlist': FieldValue.delete(),
+      'trackCount': playlist.tracks.length,
+      'sortOrder': sortOrder,
+      'schemaVersion': 2,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
     await _replaceTrackCollection(
       reference.collection('tracks'),
       playlist.tracks,
@@ -702,10 +686,9 @@ class AurelAccountService {
     final syncState = await syncDocument.get();
     if (syncState.data()?['legacyDownloadsPurgedAt'] == null) {
       await _deleteCollectionDocuments(legacyDownloads);
-      await syncDocument.set(
-        {'legacyDownloadsPurgedAt': FieldValue.serverTimestamp()},
-        SetOptions(merge: true),
-      );
+      await syncDocument.set({
+        'legacyDownloadsPurgedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
     }
     _legacyDownloadCleanupComplete.add(userId);
   }
@@ -720,11 +703,7 @@ class AurelAccountService {
         .doc(user.uid)
         .collection('library')
         .doc('recentlyPlayed');
-    await _writeCloudRecentlyPlayed(
-      document,
-      tracks,
-      userId: user.uid,
-    );
+    await _writeCloudRecentlyPlayed(document, tracks, userId: user.uid);
   }
 
   Future<void> _writeCloudRecentlyPlayed(
@@ -768,8 +747,13 @@ class AurelAccountService {
       for (final document in existing.docs) document.id: document,
     };
     final desiredIds = <String>{};
-    final changed = <({DocumentReference<Map<String, dynamic>> ref,
-        Map<String, dynamic> data})>[];
+    final changed =
+        <
+          ({
+            DocumentReference<Map<String, dynamic>> ref,
+            Map<String, dynamic> data,
+          })
+        >[];
 
     for (var index = 0; index < tracks.length; index++) {
       final track = tracks[index];
@@ -777,7 +761,8 @@ class AurelAccountService {
       desiredIds.add(id);
       final serialized = _trackForCloud(track);
       final current = existingById[id]?.data();
-      final unchanged = current != null &&
+      final unchanged =
+          current != null &&
           current['sortOrder'] == index &&
           current['track'] is Map &&
           jsonEncode(current['track']) == jsonEncode(serialized);
@@ -821,9 +806,7 @@ class AurelAccountService {
     // Firestore does not cascade deletes into subcollections. Remove children
     // explicitly before deleting a playlist that no longer exists.
     for (final document in stale) {
-      await _deleteCollectionDocuments(
-        document.reference.collection('tracks'),
-      );
+      await _deleteCollectionDocuments(document.reference.collection('tracks'));
       await document.reference.delete();
     }
 

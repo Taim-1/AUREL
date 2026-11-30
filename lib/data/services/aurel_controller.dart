@@ -55,14 +55,12 @@ class AurelController extends ChangeNotifier {
 
   List<MusicPlaylist> _sanitizeLibraryPlaylists(
     Iterable<MusicPlaylist> source,
-  ) =>
-      List<MusicPlaylist>.unmodifiable(
-        source.map(
-          (playlist) => playlist.copyWith(
-            tracks: _sanitizeLibraryTracks(playlist.tracks),
-          ),
-        ),
-      );
+  ) => List<MusicPlaylist>.unmodifiable(
+    source.map(
+      (playlist) =>
+          playlist.copyWith(tracks: _sanitizeLibraryTracks(playlist.tracks)),
+    ),
+  );
 
   void _onPlaybackChanged() {
     if (_disposed) return;
@@ -233,16 +231,12 @@ class AurelController extends ChangeNotifier {
     // signing in on the same device never inherit one another's library.
     if (_activeLibraryUid != userId) {
       await repository.setAccountScope(userId);
-      favoriteTracks = _sanitizeLibraryTracks(
-        await repository.loadFavorites(),
-      );
+      favoriteTracks = _sanitizeLibraryTracks(await repository.loadFavorites());
       recentlyPlayed = _sanitizeLibraryTracks(
         await repository.loadRecentlyPlayed(),
       );
       previouslyDownloadedTracks = const [];
-      playlists = _sanitizeLibraryPlaylists(
-        await repository.loadPlaylists(),
-      );
+      playlists = _sanitizeLibraryPlaylists(await repository.loadPlaylists());
       await repository.saveFavorites(favoriteTracks);
       await repository.saveRecentlyPlayed(recentlyPlayed);
       await repository.savePlaylists(playlists);
@@ -316,10 +310,7 @@ class AurelController extends ChangeNotifier {
         (playlist) => playlist.id == playlistId,
       );
       if (index < 0) return account.deleteCloudPlaylist(playlistId);
-      return account.saveCloudPlaylist(
-        playlists[index],
-        sortOrder: index,
-      );
+      return account.saveCloudPlaylist(playlists[index], sortOrder: index);
     });
   }
 
@@ -629,8 +620,9 @@ class AurelController extends ChangeNotifier {
             ranked,
             primaryIsrc: selected.recordingId,
           );
-          final recordingId =
-              recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
+          final recordingId = recordingIsrcs.isEmpty
+              ? ''
+              : recordingIsrcs.first;
           final recordingMbid = ranked
               .firstWhere(
                 (track) => track.recordingMbid.trim().isNotEmpty,

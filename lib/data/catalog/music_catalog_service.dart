@@ -293,7 +293,8 @@ class MusicCatalogService {
     final mergedPage = _buildPage(collected);
     final result = CatalogPage(
       tracks: mergedPage.tracks,
-      hasMore: mergedPage.hasMore ||
+      hasMore:
+          mergedPage.hasMore ||
           (remoteCatalog?.hasMoreAfterPage(normalized, page) ?? false),
       sourceCounts: mergedPage.sourceCounts,
       sourceErrors: mergedPage.sourceErrors,
@@ -383,7 +384,8 @@ class MusicCatalogService {
         .toList(growable: false);
     final result = CatalogPage(
       tracks: popularityRanked,
-      hasMore: _discoveryPagination.hasMore({
+      hasMore:
+          _discoveryPagination.hasMore({
             for (final entry in collected.sources.entries)
               entry.key: entry.value.tracks,
           }, page: page) ||
@@ -583,8 +585,7 @@ class MusicCatalogService {
         best,
         primaryIsrc: selected.recordingId,
       );
-      final recordingId =
-          recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
+      final recordingId = recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
       final recordingMbid = best
           .firstWhere(
             (track) => track.recordingMbid.trim().isNotEmpty,

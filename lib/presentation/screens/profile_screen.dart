@@ -29,11 +29,7 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Appearance'),
         content: const Text(
           'AUREL uses its approved Champagne Noir identity: deep black surfaces, champagne highlights, warm silver details and the ribbon-A mark.',
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 13,
-            height: 1.5,
-          ),
+          style: TextStyle(color: AurelColors.muted, fontSize: 13, height: 1.5),
         ),
         actions: [
           TextButton(
@@ -53,11 +49,7 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Notifications'),
         content: const Text(
           'AUREL uses Android media notifications for the current song, artwork and playback controls. You can also manage notification permission in Android settings.',
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 13,
-            height: 1.5,
-          ),
+          style: TextStyle(color: AurelColors.muted, fontSize: 13, height: 1.5),
         ),
         actions: [
           TextButton(
@@ -77,11 +69,7 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Free Listening'),
         content: const Text(
           'AUREL is free to use. Stream from authorized music sources, keep favourites and playlists, sync your listening history, and use licensed lyrics when available. AUREL does not save permanent audio files or require a subscription.',
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 13,
-            height: 1.5,
-          ),
+          style: TextStyle(color: AurelColors.muted, fontSize: 13, height: 1.5),
         ),
         actions: [
           TextButton(
@@ -139,8 +127,9 @@ class ProfileScreen extends StatelessWidget {
               CircleAvatar(
                 radius: 39,
                 backgroundColor: const Color(0xFF3B3025),
-                backgroundImage:
-                    user?.photoURL == null ? null : NetworkImage(user!.photoURL!),
+                backgroundImage: user?.photoURL == null
+                    ? null
+                    : NetworkImage(user!.photoURL!),
                 child: user?.photoURL == null
                     ? const Icon(
                         Icons.person_rounded,
@@ -177,9 +166,7 @@ class ProfileScreen extends StatelessWidget {
               ? 'Connect Google or email and save your library'
               : 'Signed in as ${controller.account.userName}',
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const AccountScreen(),
-            ),
+            MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
           ),
         ),
         _ProfileMenuItem(
@@ -233,10 +220,7 @@ class ProfileScreen extends StatelessWidget {
               ),
               Text(
                 '${controller.favoriteTracks.length} liked • ${controller.recentlyPlayed.length} played',
-                style: const TextStyle(
-                  color: AurelColors.muted,
-                  fontSize: 10,
-                ),
+                style: const TextStyle(color: AurelColors.muted, fontSize: 10),
               ),
             ],
           ),
@@ -270,10 +254,7 @@ class _ProfileMenuItem extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(15),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 13,
-              vertical: 13,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
             child: Row(
               children: [
                 Icon(icon, color: AurelColors.champagne, size: 21),

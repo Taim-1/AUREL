@@ -314,8 +314,8 @@ class CatalogIdentity {
     final normalized = value.trim().toLowerCase();
     if (normalized.length != 36) return '';
     return RegExp(
-      r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
-    ).hasMatch(normalized)
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+        ).hasMatch(normalized)
         ? normalized
         : '';
   }

@@ -485,14 +485,15 @@ class Track {
         ? rawLength.round()
         : int.tryParse(rawLength?.toString() ?? '') ?? 0;
     final artistCredit = (json['artist_credit'] ?? '').toString().trim();
-    final popularityCount = (json['popularity_listen_count'] as num?)
-        ?.toInt() ?? 0;
-    final popularityWindow =
-        (json['popularity_window'] ?? '').toString().trim();
-    final popularitySource =
-        (json['popularity_source'] ?? '').toString().trim();
-    final popularityScope =
-        (json['popularity_scope'] ?? '').toString().trim();
+    final popularityCount =
+        (json['popularity_listen_count'] as num?)?.toInt() ?? 0;
+    final popularityWindow = (json['popularity_window'] ?? '')
+        .toString()
+        .trim();
+    final popularitySource = (json['popularity_source'] ?? '')
+        .toString()
+        .trim();
+    final popularityScope = (json['popularity_scope'] ?? '').toString().trim();
     final hasPopularity = popularityCount > 0 && popularityRank > 0;
 
     return Track(

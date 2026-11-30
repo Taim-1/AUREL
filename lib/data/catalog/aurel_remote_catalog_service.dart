@@ -6,21 +6,21 @@ import '../models/track.dart';
 /// phone. The index never supplies audio URLs; playback must come from an
 /// independently authorized provider adapter.
 class AurelRemoteCatalogService {
-  AurelRemoteCatalogService({
-    Dio? dio,
-    String? baseUrl,
-  }) : _baseUrl = (baseUrl ??
-            const String.fromEnvironment('AUREL_CATALOG_API_BASE_URL'))
-          .trim(),
-       _dio = dio ??
-           Dio(
-             BaseOptions(
-               connectTimeout: const Duration(seconds: 12),
-               receiveTimeout: const Duration(seconds: 20),
-               sendTimeout: const Duration(seconds: 12),
-               responseType: ResponseType.json,
-             ),
-           );
+  AurelRemoteCatalogService({Dio? dio, String? baseUrl})
+    : _baseUrl =
+          (baseUrl ??
+                  const String.fromEnvironment('AUREL_CATALOG_API_BASE_URL'))
+              .trim(),
+      _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 20),
+              sendTimeout: const Duration(seconds: 12),
+              responseType: ResponseType.json,
+            ),
+          );
 
   final String _baseUrl;
   final Dio _dio;
@@ -59,8 +59,9 @@ class AurelRemoteCatalogService {
     _trimPaginationState();
 
     try {
-      final endpoint =
-          Uri.parse(_baseUrl).resolve('/v1/catalog/search').toString();
+      final endpoint = Uri.parse(
+        _baseUrl,
+      ).resolve('/v1/catalog/search').toString();
       final response = await _dio.get<Map<String, dynamic>>(
         endpoint,
         queryParameters: {
@@ -80,9 +81,8 @@ class AurelRemoteCatalogService {
       final items = (body['items'] as List)
           .whereType<Map>()
           .map(
-            (item) => Track.fromAurelCatalogIndex(
-              Map<String, dynamic>.from(item),
-            ),
+            (item) =>
+                Track.fromAurelCatalogIndex(Map<String, dynamic>.from(item)),
           )
           .where((track) => track.recordingMbid.isNotEmpty)
           .toList(growable: false);
@@ -104,8 +104,6 @@ class AurelRemoteCatalogService {
     }
   }
 
-
-
   /// Fetches metadata ranked by ListenBrainz public-community activity.
   /// The response remains metadata-only until another provider authorizes
   /// playback of the same recording.
@@ -116,9 +114,7 @@ class AurelRemoteCatalogService {
     CancelToken? cancelToken,
   }) async {
     const supportedWindows = {'all_time', '30d', '90d'};
-    if (!isConfigured ||
-        !supportedWindows.contains(window) ||
-        page < 0) {
+    if (!isConfigured || !supportedWindows.contains(window) || page < 0) {
       return const [];
     }
 
@@ -133,8 +129,9 @@ class AurelRemoteCatalogService {
     _trimPaginationState();
 
     try {
-      final endpoint =
-          Uri.parse(_baseUrl).resolve('/v1/catalog/popular').toString();
+      final endpoint = Uri.parse(
+        _baseUrl,
+      ).resolve('/v1/catalog/popular').toString();
       final response = await _dio.get<Map<String, dynamic>>(
         endpoint,
         queryParameters: {
@@ -151,9 +148,9 @@ class AurelRemoteCatalogService {
         );
       }
 
-      final items = (body['items'] as List)
-          .whereType<Map>()
-          .toList(growable: false);
+      final items = (body['items'] as List).whereType<Map>().toList(
+        growable: false,
+      );
       final tracks = <Track>[];
       for (var index = 0; index < items.length; index++) {
         tracks.add(
@@ -183,21 +180,12 @@ class AurelRemoteCatalogService {
     }
   }
 
-  bool hasMoreAfterPopularPage(
-    String window,
-    int page, {
-    int limit = 50,
-  }) {
+  bool hasMoreAfterPopularPage(String window, int page, {int limit = 50}) {
     final pageSize = limit.clamp(1, 50);
-    return _pagesWithMore['popular:$window:$pageSize']?.contains(page) ??
-        false;
+    return _pagesWithMore['popular:$window:$pageSize']?.contains(page) ?? false;
   }
 
-  bool hasMoreAfterPage(
-    String query,
-    int page, {
-    int limit = 50,
-  }) {
+  bool hasMoreAfterPage(String query, int page, {int limit = 50}) {
     final pageSize = limit.clamp(1, 50);
     final key = 'search:${query.trim().toLowerCase()}:$pageSize';
     return _pagesWithMore[key]?.contains(page) ?? false;

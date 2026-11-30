@@ -11,18 +11,17 @@ Track recording({
   String mbid = '',
   String provider = 'jamendo',
   int duration = 200000,
-}) =>
-    Track(
-      id: id,
-      title: title,
-      artist: artist,
-      recordingId: isrc,
-      recordingIsrcs: isrcs,
-      recordingMbid: mbid,
-      providerId: provider,
-      durationMs: duration,
-      streamUrl: 'https://example.com/audio.mp3',
-    );
+}) => Track(
+  id: id,
+  title: title,
+  artist: artist,
+  recordingId: isrc,
+  recordingIsrcs: isrcs,
+  recordingMbid: mbid,
+  providerId: provider,
+  durationMs: duration,
+  streamUrl: 'https://example.com/audio.mp3',
+);
 
 void main() {
   group('CatalogIdentity ISRC aggregation', () {
@@ -41,16 +40,11 @@ void main() {
       );
 
       expect(
-        CatalogIdentity.mergeIsrcs(
-          [first, second],
-          primaryIsrc: 'GB-XYZ-25-00009',
-        ),
-        [
-          'GBXYZ2500009',
-          'USABC2600001',
-          'USABC2600002',
-          'USABC2600003',
-        ],
+        CatalogIdentity.mergeIsrcs([
+          first,
+          second,
+        ], primaryIsrc: 'GB-XYZ-25-00009'),
+        ['GBXYZ2500009', 'USABC2600001', 'USABC2600002', 'USABC2600003'],
       );
     });
 
@@ -64,16 +58,18 @@ void main() {
       expect(() => result.add('USABC2600001'), throwsUnsupportedError);
     });
 
-    test('deduplicates identifiers after punctuation and case normalization', () {
-      final result = CatalogIdentity.mergeIsrcs([
-        recording(isrc: 'US-ABC-26-00001'),
-        recording(id: 'another', isrc: 'usabc2600001'),
-      ]);
+    test(
+      'deduplicates identifiers after punctuation and case normalization',
+      () {
+        final result = CatalogIdentity.mergeIsrcs([
+          recording(isrc: 'US-ABC-26-00001'),
+          recording(id: 'another', isrc: 'usabc2600001'),
+        ]);
 
-      expect(result, ['USABC2600001']);
-    });
+        expect(result, ['USABC2600001']);
+      },
+    );
   });
-
 
   group('CatalogIdentity keys', () {
     test('canonical key is shared across providers for a verified MBID', () {
@@ -95,15 +91,18 @@ void main() {
       );
     });
 
-    test('provider key distinguishes empty-ID records from different providers', () {
-      final first = recording(id: '', provider: 'audius');
-      final second = recording(id: '', provider: 'jamendo');
+    test(
+      'provider key distinguishes empty-ID records from different providers',
+      () {
+        final first = recording(id: '', provider: 'audius');
+        final second = recording(id: '', provider: 'jamendo');
 
-      expect(
-        CatalogIdentity.providerKeyOf(first),
-        isNot(CatalogIdentity.providerKeyOf(second)),
-      );
-    });
+        expect(
+          CatalogIdentity.providerKeyOf(first),
+          isNot(CatalogIdentity.providerKeyOf(second)),
+        );
+      },
+    );
 
     test('provider key remains stable for one no-ID catalogue result', () {
       final first = recording(id: '', provider: 'jamendo');
@@ -147,64 +146,67 @@ void main() {
       );
     });
 
+    test(
+      'keeps explicit alternate versions separate even with a shared ISRC',
+      () {
+        final original = recording(title: 'Blue Hour', isrc: 'USABC2600001');
+        final remix = recording(
+          id: 'remix',
+          title: 'Blue Hour (Official Remix)',
+          isrc: 'USABC2600001',
+          provider: 'audius',
+        );
 
+        expect(CatalogIdentity.matches(original, remix), isFalse);
+        expect(
+          CatalogIdentity.keyOf(original),
+          isNot(CatalogIdentity.keyOf(remix)),
+        );
+        expect(CatalogIdentity.group([original, remix]), hasLength(2));
+      },
+    );
 
-    test('keeps explicit alternate versions separate even with a shared ISRC', () {
-      final original = recording(
-        title: 'Blue Hour',
-        isrc: 'USABC2600001',
-      );
-      final remix = recording(
-        id: 'remix',
-        title: 'Blue Hour (Official Remix)',
-        isrc: 'USABC2600001',
-        provider: 'audius',
-      );
+    test(
+      'keeps live and acoustic versions separate even with a shared MBID',
+      () {
+        const mbid = '13dd61c7-ce73-4e97-9f0c-9f0e53144411';
+        final studio = recording(mbid: mbid);
+        final live = recording(
+          id: 'live',
+          title: 'Blue Hour (Live at Wembley)',
+          mbid: mbid,
+          provider: 'audius',
+        );
+        final acoustic = recording(
+          id: 'acoustic',
+          title: 'Blue Hour - Acoustic',
+          mbid: mbid,
+          provider: 'wikimedia_commons',
+        );
 
-      expect(CatalogIdentity.matches(original, remix), isFalse);
-      expect(CatalogIdentity.keyOf(original), isNot(CatalogIdentity.keyOf(remix)));
-      expect(CatalogIdentity.group([original, remix]), hasLength(2));
-    });
+        expect(CatalogIdentity.matches(studio, live), isFalse);
+        expect(CatalogIdentity.matches(studio, acoustic), isFalse);
+        expect(CatalogIdentity.matches(live, acoustic), isFalse);
+        expect(CatalogIdentity.group([studio, live, acoustic]), hasLength(3));
+      },
+    );
 
-    test('keeps live and acoustic versions separate even with a shared MBID', () {
-      const mbid = '13dd61c7-ce73-4e97-9f0c-9f0e53144411';
-      final studio = recording(mbid: mbid);
-      final live = recording(
-        id: 'live',
-        title: 'Blue Hour (Live at Wembley)',
-        mbid: mbid,
-        provider: 'audius',
-      );
-      final acoustic = recording(
-        id: 'acoustic',
-        title: 'Blue Hour - Acoustic',
-        mbid: mbid,
-        provider: 'wikimedia_commons',
-      );
+    test(
+      'does not treat an ordinary title containing live as a live version',
+      () {
+        final first = recording(title: 'Live Your Life');
+        final second = recording(
+          id: 'same-song',
+          title: 'Live Your Life',
+          provider: 'audius',
+        );
 
-      expect(CatalogIdentity.matches(studio, live), isFalse);
-      expect(CatalogIdentity.matches(studio, acoustic), isFalse);
-      expect(CatalogIdentity.matches(live, acoustic), isFalse);
-      expect(CatalogIdentity.group([studio, live, acoustic]), hasLength(3));
-    });
-
-    test('does not treat an ordinary title containing live as a live version', () {
-      final first = recording(title: 'Live Your Life');
-      final second = recording(
-        id: 'same-song',
-        title: 'Live Your Life',
-        provider: 'audius',
-      );
-
-      expect(CatalogIdentity.matches(first, second), isTrue);
-    });
-
+        expect(CatalogIdentity.matches(first, second), isTrue);
+      },
+    );
 
     test('detects alternate markers anywhere inside a bracketed title', () {
-      final original = recording(
-        title: 'Blue Hour',
-        isrc: 'USABC2600001',
-      );
+      final original = recording(title: 'Blue Hour', isrc: 'USABC2600001');
       final remix = recording(
         id: 'official-remix',
         title: 'Blue Hour (Official Remix)',
@@ -230,8 +232,6 @@ void main() {
       );
     });
 
-
-
     test('matches any shared ISRC from a multi-ISRC recording', () {
       expect(
         CatalogIdentity.matches(
@@ -253,9 +253,7 @@ void main() {
     test('does not merge disjoint multi-ISRC sets', () {
       expect(
         CatalogIdentity.matches(
-          recording(
-            isrcs: ['USABC2600001', 'USABC2600002'],
-          ),
+          recording(isrcs: ['USABC2600001', 'USABC2600002']),
           recording(
             id: 'different-recording',
             isrcs: ['USABC2600003', 'USABC2600004'],
@@ -283,7 +281,6 @@ void main() {
       expect(groups, hasLength(1));
       expect(groups.single, [metadata, provider]);
     });
-
 
     test('matches fallback title, artist and close duration', () {
       expect(
@@ -380,10 +377,7 @@ void main() {
         isrc: 'USABC2600002',
         duration: 204000,
       );
-      final ambiguous = recording(
-        id: 'ambiguous',
-        duration: 202000,
-      );
+      final ambiguous = recording(id: 'ambiguous', duration: 202000);
 
       final groups = CatalogIdentity.group([ambiguous, first, second]);
 
@@ -431,21 +425,24 @@ void main() {
       );
     });
 
-    test('same provider track ID remains authoritative despite metadata conflicts', () {
-      final first = recording(
-        id: 'jamendo-42',
-        provider: 'jamendo',
-        isrc: 'USABC2600001',
-      );
-      final duplicate = recording(
-        id: 'jamendo-42',
-        provider: 'jamendo',
-        isrc: 'USABC2600002',
-      );
+    test(
+      'same provider track ID remains authoritative despite metadata conflicts',
+      () {
+        final first = recording(
+          id: 'jamendo-42',
+          provider: 'jamendo',
+          isrc: 'USABC2600001',
+        );
+        final duplicate = recording(
+          id: 'jamendo-42',
+          provider: 'jamendo',
+          isrc: 'USABC2600002',
+        );
 
-      expect(CatalogIdentity.matches(first, duplicate), isTrue);
-      expect(CatalogIdentity.group([first, duplicate]), hasLength(1));
-    });
+        expect(CatalogIdentity.matches(first, duplicate), isTrue);
+        expect(CatalogIdentity.group([first, duplicate]), hasLength(1));
+      },
+    );
 
     test('matches the same provider track ID without metadata', () {
       final first = recording(
@@ -462,10 +459,7 @@ void main() {
       );
 
       expect(CatalogIdentity.matches(first, duplicate), isTrue);
-      expect(
-        CatalogIdentity.group([first, duplicate]),
-        hasLength(1),
-      );
+      expect(CatalogIdentity.group([first, duplicate]), hasLength(1));
     });
 
     test('matches exact MusicBrainz recording MBID across catalogues', () {
@@ -483,22 +477,25 @@ void main() {
       );
     });
 
-    test('uses exact ISRC when duplicate catalogue entries have different MBIDs', () {
-      expect(
-        CatalogIdentity.matches(
-          recording(
-            mbid: '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
-            isrc: 'USABC2600001',
+    test(
+      'uses exact ISRC when duplicate catalogue entries have different MBIDs',
+      () {
+        expect(
+          CatalogIdentity.matches(
+            recording(
+              mbid: '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
+              isrc: 'USABC2600001',
+            ),
+            recording(
+              id: 'duplicate-recording-entity',
+              mbid: 'ba8701ba-dc7c-4bca-9c83-846ee8c3d576',
+              isrc: 'USABC2600001',
+            ),
           ),
-          recording(
-            id: 'duplicate-recording-entity',
-            mbid: 'ba8701ba-dc7c-4bca-9c83-846ee8c3d576',
-            isrc: 'USABC2600001',
-          ),
-        ),
-        isTrue,
-      );
-    });
+          isTrue,
+        );
+      },
+    );
 
     test('does not merge conflicting verified recording MBIDs', () {
       expect(

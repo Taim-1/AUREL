@@ -60,10 +60,9 @@ void main() {
     );
 
     test('selects an AUREL download ahead of an online stream', () {
-      final selected = LocalTrackPriority.preferLocalCopy(
-        onlineJamendo,
-        [savedDownload],
-      );
+      final selected = LocalTrackPriority.preferLocalCopy(onlineJamendo, [
+        savedDownload,
+      ]);
 
       expect(selected.id, 'download-51');
       expect(selected.isDownloaded, isTrue);
@@ -72,10 +71,9 @@ void main() {
     });
 
     test('retains the online recording as an automatic recovery source', () {
-      final selected = LocalTrackPriority.preferLocalCopy(
-        onlineJamendo,
-        [savedDownload],
-      );
+      final selected = LocalTrackPriority.preferLocalCopy(onlineJamendo, [
+        savedDownload,
+      ]);
 
       expect(selected.alternatives, hasLength(1));
       expect(selected.alternatives.single.id, 'jamendo-21');
@@ -100,10 +98,9 @@ void main() {
         'download-51',
       );
 
-      final selected = LocalTrackPriority.preferLocalCopy(
-        metadata,
-        [savedDownload],
-      );
+      final selected = LocalTrackPriority.preferLocalCopy(metadata, [
+        savedDownload,
+      ]);
 
       expect(selected.id, 'download-51');
       expect(selected.alternatives.single.id, 'jamendo-21');
@@ -125,10 +122,7 @@ void main() {
         isNull,
       );
       expect(
-        LocalTrackPriority.preferLocalCopy(
-          onlineJamendo,
-          [brokenDownload],
-        ).id,
+        LocalTrackPriority.preferLocalCopy(onlineJamendo, [brokenDownload]).id,
         'jamendo-21',
       );
     });
@@ -149,10 +143,7 @@ void main() {
         isNull,
       );
       expect(
-        LocalTrackPriority.preferLocalCopy(
-          onlineJamendo,
-          [externalFile],
-        ).id,
+        LocalTrackPriority.preferLocalCopy(onlineJamendo, [externalFile]).id,
         'jamendo-21',
       );
     });
@@ -180,10 +171,7 @@ void main() {
       );
 
       expect(
-        LocalTrackPriority.findLocalCopy(
-          onlineWithoutId,
-          [unrelatedLocal],
-        ),
+        LocalTrackPriority.findLocalCopy(onlineWithoutId, [unrelatedLocal]),
         isNull,
       );
     });
@@ -236,10 +224,11 @@ void main() {
       );
 
       expect(selected.isLocal, isTrue);
-      expect(
-        selected.alternatives.map((item) => item.providerId).toSet(),
-        {'jamendo', 'audius', 'soundcloud'},
-      );
+      expect(selected.alternatives.map((item) => item.providerId).toSet(), {
+        'jamendo',
+        'audius',
+        'soundcloud',
+      });
       expect(selected.alternatives, hasLength(3));
     });
 
@@ -250,7 +239,8 @@ void main() {
         providerName: 'Jamendo',
         title: 'Midnight Avenue (Live)',
         artist: 'Aurel Ensemble',
-        localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/live.mp3',
+        localPath:
+            '/data/user/0/com.aurel.aurel/files/AUREL Downloads/live.mp3',
         isDownloaded: true,
       );
 
@@ -260,33 +250,35 @@ void main() {
       );
     });
 
-    test('local download metadata fills gaps without changing its identity', () {
-      final sparseDownload = recording(
-        id: 'download-53',
-        providerId: 'jamendo',
-        providerName: 'Jamendo',
-        title: 'Midnight Avenue',
-        artist: 'Aurel Ensemble',
-        localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/53.mp3',
-        isDownloaded: true,
-        durationMs: 0,
-        recordingId: 'USABC2600001',
-      );
+    test(
+      'local download metadata fills gaps without changing its identity',
+      () {
+        final sparseDownload = recording(
+          id: 'download-53',
+          providerId: 'jamendo',
+          providerName: 'Jamendo',
+          title: 'Midnight Avenue',
+          artist: 'Aurel Ensemble',
+          localPath:
+              '/data/user/0/com.aurel.aurel/files/AUREL Downloads/53.mp3',
+          isDownloaded: true,
+          durationMs: 0,
+          recordingId: 'USABC2600001',
+        );
 
-      final selected = LocalTrackPriority.preferLocalCopy(
-        onlineJamendo,
-        [sparseDownload],
-      );
+        final selected = LocalTrackPriority.preferLocalCopy(onlineJamendo, [
+          sparseDownload,
+        ]);
 
-      expect(selected.id, 'download-53');
-      expect(selected.isLocal, isTrue);
-      expect(selected.title, 'Midnight Avenue');
-      expect(selected.artist, 'Aurel Ensemble');
-      expect(selected.durationMs, 180000);
-      expect(selected.recordingId, 'USABC2600001');
-      expect(selected.matchedSources, contains('Jamendo'));
-    });
-
+        expect(selected.id, 'download-53');
+        expect(selected.isLocal, isTrue);
+        expect(selected.title, 'Midnight Avenue');
+        expect(selected.artist, 'Aurel Ensemble');
+        expect(selected.durationMs, 180000);
+        expect(selected.recordingId, 'USABC2600001');
+        expect(selected.matchedSources, contains('Jamendo'));
+      },
+    );
 
     test('keeps ISRCs from both local and online fallback alternatives', () {
       final localAlternative = recording(
@@ -305,20 +297,16 @@ void main() {
         recordingIsrcs: ['USABC2600004'],
       );
 
-      final selected = LocalTrackPriority.preferLocalCopy(
-        onlineWithIsrc,
-        [savedWithAlternative],
-      );
+      final selected = LocalTrackPriority.preferLocalCopy(onlineWithIsrc, [
+        savedWithAlternative,
+      ]);
 
-      expect(
-        selected.recordingIsrcs,
-        [
-          'USABC2600001',
-          'USABC2600002',
-          'USABC2600003',
-          'USABC2600004',
-        ],
-      );
+      expect(selected.recordingIsrcs, [
+        'USABC2600001',
+        'USABC2600002',
+        'USABC2600003',
+        'USABC2600004',
+      ]);
       expect(selected.recordingId, 'USABC2600001');
     });
 
@@ -346,10 +334,11 @@ void main() {
         [savedDownload],
       );
 
-      expect(
-        selected.alternatives.map((track) => track.providerId).toList(),
-        ['audius', 'jamendo', 'soundcloud'],
-      );
+      expect(selected.alternatives.map((track) => track.providerId).toList(), [
+        'audius',
+        'jamendo',
+        'soundcloud',
+      ]);
     });
   });
 }

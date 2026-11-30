@@ -80,7 +80,8 @@ class LibraryRepository {
       _preferences.setBool(_offlineModeKey, enabled);
 
   Future<List<MusicPlaylist>> loadPlaylists() async {
-    final raw = await _preferences.getStringList(_collectionKey(_playlistsKey)) ??
+    final raw =
+        await _preferences.getStringList(_collectionKey(_playlistsKey)) ??
         const <String>[];
     final playlists = <MusicPlaylist>[];
     for (final item in raw) {

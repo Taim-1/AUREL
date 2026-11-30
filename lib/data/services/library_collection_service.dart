@@ -3,12 +3,7 @@ import '../models/music_playlist.dart';
 import '../models/track.dart';
 
 /// Deterministic sorting modes for the user's private AUREL library.
-enum LibrarySort {
-  savedOrder,
-  titleAscending,
-  artistAscending,
-  albumAscending,
-}
+enum LibrarySort { savedOrder, titleAscending, artistAscending, albumAscending }
 
 /// Pure filtering and ordering operations for AUREL-owned library data.
 ///
@@ -27,24 +22,18 @@ class LibraryCollectionService {
   static bool isFavorite(Iterable<Track> favorites, Track track) =>
       containsTrack(favorites, track);
 
-  static List<Track> toggleFavorite(
-    Iterable<Track> favorites,
-    Track track,
-  ) {
+  static List<Track> toggleFavorite(Iterable<Track> favorites, Track track) {
     final current = favorites.toList(growable: false);
     final alreadySaved = containsTrack(current, track);
     final updated = alreadySaved
         ? current
-            .where((item) => !CatalogIdentity.matches(item, track))
-            .toList(growable: false)
+              .where((item) => !CatalogIdentity.matches(item, track))
+              .toList(growable: false)
         : [...current, track];
     return List<Track>.unmodifiable(updated);
   }
 
-  static MusicPlaylist addTrackToPlaylist(
-    MusicPlaylist playlist,
-    Track track,
-  ) {
+  static MusicPlaylist addTrackToPlaylist(MusicPlaylist playlist, Track track) {
     if (containsTrack(playlist.tracks, track)) return playlist;
     return playlist.copyWith(
       tracks: List<Track>.unmodifiable([...playlist.tracks, track]),
@@ -56,11 +45,13 @@ class LibraryCollectionService {
     String trackId, {
     String? providerId,
   }) {
-    final updated = playlist.tracks.where((track) {
-      if (track.id != trackId) return true;
-      if (providerId == null) return false;
-      return track.providerId != providerId;
-    }).toList(growable: false);
+    final updated = playlist.tracks
+        .where((track) {
+          if (track.id != trackId) return true;
+          if (providerId == null) return false;
+          return track.providerId != providerId;
+        })
+        .toList(growable: false);
     if (updated.length == playlist.tracks.length) return playlist;
     return playlist.copyWith(tracks: List<Track>.unmodifiable(updated));
   }
@@ -99,16 +90,18 @@ class LibraryCollectionService {
     String query = '',
   }) {
     final terms = _searchTerms(query);
-    final result = playlists.where((playlist) {
-      if (terms.isEmpty) return true;
-      final metadata = [
-        playlist.name,
-        ...playlist.tracks.expand(
-          (track) => [track.title, track.artist, track.album],
-        ),
-      ].join(' ').toLowerCase();
-      return terms.every(metadata.contains);
-    }).toList(growable: false);
+    final result = playlists
+        .where((playlist) {
+          if (terms.isEmpty) return true;
+          final metadata = [
+            playlist.name,
+            ...playlist.tracks.expand(
+              (track) => [track.title, track.artist, track.album],
+            ),
+          ].join(' ').toLowerCase();
+          return terms.every(metadata.contains);
+        })
+        .toList(growable: false);
     return List<MusicPlaylist>.unmodifiable(result);
   }
 
@@ -120,11 +113,7 @@ class LibraryCollectionService {
       );
 
   static List<LibraryTrackGroup> groupByArtist(Iterable<Track> tracks) =>
-      _groupTracks(
-        tracks,
-        (track) => track.artist,
-        includeEmpty: false,
-      );
+      _groupTracks(tracks, (track) => track.artist, includeEmpty: false);
 
   static List<LibraryTrackGroup> _groupTracks(
     Iterable<Track> tracks,
@@ -136,9 +125,7 @@ class LibraryCollectionService {
       final label = labelFor(track).trim();
       if (label.isEmpty && !includeEmpty) continue;
       final visibleLabel = label.isEmpty ? 'Unknown' : label;
-      final key = visibleLabel
-          .toLowerCase()
-          .replaceAll(RegExp(r'\s+'), ' ');
+      final key = visibleLabel.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
       final group = groups.putIfAbsent(
         key,
         () => _MutableLibraryTrackGroup(visibleLabel),
@@ -152,17 +139,18 @@ class LibraryCollectionService {
       if (!alreadyGrouped) group.tracks.add(track);
     }
 
-    final result = groups.values
-        .map(
-          (group) => LibraryTrackGroup(
-            name: group.name,
-            tracks: List<Track>.unmodifiable(group.tracks),
-          ),
-        )
-        .toList()
-      ..sort(
-        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
-      );
+    final result =
+        groups.values
+            .map(
+              (group) => LibraryTrackGroup(
+                name: group.name,
+                tracks: List<Track>.unmodifiable(group.tracks),
+              ),
+            )
+            .toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
     return List<LibraryTrackGroup>.unmodifiable(result);
   }
 
@@ -208,10 +196,7 @@ class LibraryCollectionService {
 }
 
 class LibraryTrackGroup {
-  const LibraryTrackGroup({
-    required this.name,
-    required this.tracks,
-  });
+  const LibraryTrackGroup({required this.name, required this.tracks});
 
   final String name;
   final List<Track> tracks;
