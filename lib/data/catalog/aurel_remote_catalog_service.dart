@@ -48,17 +48,15 @@ class AurelRemoteCatalogService {
       return const [];
     }
 
-    final key = normalized.toLowerCase();
+    final pageSize = limit.clamp(1, 50);
+    final key = 'search:${normalized.toLowerCase()}:$pageSize';
     if (page == 0) {
       _pageCursors.remove(key);
       _pagesWithMore.remove(key);
     }
     final cursors = _pageCursors.putIfAbsent(key, () => {0: null});
     if (!cursors.containsKey(page)) return const [];
-
-    while (_pageCursors.length > 80) {
-      _pageCursors.remove(_pageCursors.keys.first);
-    }
+    _trimPaginationState();
 
     try {
       final endpoint =
@@ -67,7 +65,7 @@ class AurelRemoteCatalogService {
         endpoint,
         queryParameters: {
           'q': normalized,
-          'limit': limit.clamp(1, 50),
+          'limit': pageSize,
           if (cursors[page] != null) 'cursor': cursors[page],
         },
         cancelToken: cancelToken,
@@ -124,17 +122,15 @@ class AurelRemoteCatalogService {
       return const [];
     }
 
-    final key = 'popular:$window';
+    final pageSize = limit.clamp(1, 50);
+    final key = 'popular:$window:$pageSize';
     if (page == 0) {
       _pageCursors.remove(key);
       _pagesWithMore.remove(key);
     }
     final cursors = _pageCursors.putIfAbsent(key, () => {0: null});
     if (!cursors.containsKey(page)) return const [];
-
-    while (_pageCursors.length > 80) {
-      _pageCursors.remove(_pageCursors.keys.first);
-    }
+    _trimPaginationState();
 
     try {
       final endpoint =
@@ -143,7 +139,7 @@ class AurelRemoteCatalogService {
         endpoint,
         queryParameters: {
           'window': window,
-          'limit': limit.clamp(1, 50),
+          'limit': pageSize,
           if (cursors[page] != null) 'cursor': cursors[page],
         },
         cancelToken: cancelToken,
@@ -163,7 +159,7 @@ class AurelRemoteCatalogService {
         tracks.add(
           Track.fromAurelCatalogIndex(
             Map<String, dynamic>.from(items[index]),
-            popularityRank: page * limit.clamp(1, 50) + index + 1,
+            popularityRank: page * pageSize + index + 1,
           ),
         );
       }
@@ -187,12 +183,33 @@ class AurelRemoteCatalogService {
     }
   }
 
-  bool hasMoreAfterPopularPage(String window, int page) =>
-      _pagesWithMore['popular:$window']?.contains(page) ?? false;
+  bool hasMoreAfterPopularPage(
+    String window,
+    int page, {
+    int limit = 50,
+  }) {
+    final pageSize = limit.clamp(1, 50);
+    return _pagesWithMore['popular:$window:$pageSize']?.contains(page) ??
+        false;
+  }
 
+  bool hasMoreAfterPage(
+    String query,
+    int page, {
+    int limit = 50,
+  }) {
+    final pageSize = limit.clamp(1, 50);
+    final key = 'search:${query.trim().toLowerCase()}:$pageSize';
+    return _pagesWithMore[key]?.contains(page) ?? false;
+  }
 
-  bool hasMoreAfterPage(String query, int page) =>
-      _pagesWithMore[query.trim().toLowerCase()]?.contains(page) ?? false;
+  void _trimPaginationState() {
+    while (_pageCursors.length > 80) {
+      final oldestKey = _pageCursors.keys.first;
+      _pageCursors.remove(oldestKey);
+      _pagesWithMore.remove(oldestKey);
+    }
+  }
 
   void clearCursors() {
     _pageCursors.clear();
