@@ -18,11 +18,13 @@ The free-tier cloud is not the music catalogue itself. Provider catalogues remai
    - Uses bounded metadata/artwork cache.
    - Never stores streamed audio permanently.
 2. **Cloudflare Workers Free — AUREL edge gateway**
-   - Reserved for AUREL-owned endpoints such as health, safe configuration, request validation and future small metadata orchestration.
+   - Provides AUREL-owned health and manifest endpoints, plus optional read-only D1-backed catalogue stats, search and community-popularity endpoints.
+   - The optional D1 binding is a bounded CC0 MusicBrainz metadata subset with aggregate ListenBrainz popularity; it is not the global catalogue.
    - Does not proxy protected audio or pretend to own source catalogues.
    - Must not become a fan-out point for every provider if doing so would breach subrequest, CPU or rate limits. Direct provider adapters remain available for sources whose terms and request policy allow client access.
 3. **Cloudflare D1 Free — optional small operational index/cache**
-   - May store small AUREL-owned operational records, compact source-health snapshots or bounded query-cache metadata.
+   - May hold a bounded CC0 MusicBrainz recording metadata subset and aggregate ListenBrainz popularity rows for the Worker read-only endpoints.
+   - The schema and API are implemented, but no D1 ingestion pipeline currently populates the index. Applying the migration alone creates an empty database.
    - Must not be represented as storage for 100 million complete recording records.
    - Current free account limit: 10 databases, 500 MB per database and 5 GB total account storage. Free D1 is intended for prototyping and experimentation; it is not a 100-million-record production database.
 4. **Firebase Spark — user accounts and personal data**
@@ -85,7 +87,8 @@ The product can still offer a useful and growing multi-source catalogue under th
 
 - Implemented in Flutter: provider adapters, multi-source collection, conservative recording deduplication, popularity evidence, remote-catalogue client, per-source failure isolation and paginated results.
 - Implemented as portable tools: MusicBrainz/ListenBrainz importers, PostgreSQL schema and read-only FastAPI metadata API; CI builds/tests these components.
-- Implemented but not deployed: stateless Cloudflare Worker control plane in cloud/worker/, with /healthz, /v1/manifest, CORS/security headers, conditional caching, Node tests and CI verification. It deliberately has no storage bindings or audio proxy.
+- Implemented but not deployed: Cloudflare Worker control plane in cloud/worker/, with /healthz, /v1/manifest, optional D1-backed /v1/catalog/stats, /search and /popular endpoints, CORS/security headers, conditional caching, Node tests and CI verification. The D1 binding is supplied only through a temporary deployment config; it is not committed to Git.
+- Not implemented: a safe, bounded D1 ingestion pipeline. Deploying the migration alone leaves the index empty; provider federation in the Flutter app remains the active discovery path. The Worker never proxies audio.
 - Not implemented/deployed: production Cloudflare D1 operational cache, production cloud database, complete 100-million index and global unique-count proof.
 - Not enabled in the free-only baseline: Firebase Functions token broker and token-backed commercial catalogue integrations.
 - Not claimed: production-scale capacity, 100 million imported recordings, or 100 million playable recordings.
