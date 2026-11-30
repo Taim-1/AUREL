@@ -6,18 +6,19 @@ import 'package:aurel/data/models/track.dart';
 import 'package:aurel/data/services/cloud_track_codec.dart';
 
 Track cloudTrack({
-  String id = 'audius-42',
-  String provider = 'audius',
-  String streamUrl = 'https://api.audius.co/v1/tracks/42/stream?app_name=AUREL',
-  String downloadUrl =
-      'https://api.audius.co/v1/tracks/42/download?app_name=AUREL',
+  String id = 'commons-42',
+  String provider = 'wikimedia_commons',
+  String streamUrl = 'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
+  String downloadUrl = 'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
   bool playable = true,
   bool downloaded = false,
   String? localPath = '/private/local/audio.mp3',
   List<Track> alternatives = const [],
   String title = 'Cloud track',
   String artworkUrl = '',
-  String sourceUrl = 'https://audius.co/artist/track',
+  String sourceUrl = 'https://commons.wikimedia.org/wiki/File:Audio.ogg',
+  String licenseName = 'CC BY-SA 4.0',
+  String licenseUrl = 'https://creativecommons.org/licenses/by-sa/4.0/',
 }) => Track(
   id: id,
   title: title,
@@ -29,6 +30,8 @@ Track cloudTrack({
   streamUrl: streamUrl,
   downloadUrl: downloadUrl,
   downloadAllowed: true,
+  licenseName: licenseName,
+  licenseUrl: licenseUrl,
   isDownloaded: downloaded,
   localPath: localPath,
   isPlayable: playable,
@@ -141,7 +144,7 @@ void main() {
 
     test('restores a standard online favourite without a stale local path', () {
       final legacy = cloudTrack(
-        id: 'audius-legacy-favorite',
+        id: 'commons-legacy-favorite',
         localPath:
             '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
       );
@@ -179,7 +182,7 @@ void main() {
         final tracks = List<Track>.generate(
           100,
           (index) => cloudTrack(
-            id: 'audius-$index',
+            id: 'commons-$index',
             title: List<String>.filled(8000, 'X').join(),
           ),
         );
