@@ -184,8 +184,8 @@ class Track {
       album: (json['album_name'] ?? '').toString(),
       artworkUrl: (json['album_image'] ?? json['image'] ?? '').toString(),
       streamUrl: audio,
-      // Jamendo API terms prohibit designing the application for offline
-      // access. AUREL uses the Jamendo stream endpoint only.
+      // Keep Jamendo metadata only. Its API terms prohibit the offline
+      // access AUREL requires before enabling a recording for playback.
       downloadUrl: '',
       licenseUrl: (json['license_ccurl'] ?? '').toString(),
       durationMs: seconds * 1000,
@@ -255,9 +255,6 @@ class Track {
         ? (user['username'] ?? 'Unknown artist').toString()
         : 'Unknown artist';
     final artwork = (json['artwork_url'] ?? '').toString();
-    final downloadable = json['downloadable'] == true;
-    final downloadUrl = (json['download_url'] ?? '').toString();
-    final access = (json['access'] ?? '').toString().toLowerCase();
 
     return Track(
       id: 'soundcloud-$id',
