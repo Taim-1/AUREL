@@ -117,7 +117,7 @@ class TrackTile extends StatelessWidget {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              error == null ? 'Downloaded to AUREL' : error,
+              error ?? 'Downloaded to AUREL',
             ),
           ),
         );
