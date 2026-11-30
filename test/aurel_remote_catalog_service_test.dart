@@ -193,6 +193,107 @@ void main() {
     expect(results.single.recordingMbid, '52345678-1234-4234-8234-123456789abc');
   });
 
+
+  test('keeps search pagination cursors isolated by page size', () async {
+    final received = <({int limit, String? cursor})>[];
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final limit = options.queryParameters['limit'] as int;
+          final cursor = options.queryParameters['cursor'] as String?;
+          received.add((limit: limit, cursor: cursor));
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'items': [
+                  {
+                    'mbid': '12345678-1234-4234-8234-123456789abc',
+                    'title': 'Recording',
+                    'artist_credit': 'AUREL Test Artist',
+                    'length_ms': 180000,
+                    'isrcs': <String>[],
+                  },
+                ],
+                'next_cursor': 'cursor-$limit',
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    final service = AurelRemoteCatalogService(
+      dio: dio,
+      baseUrl: 'https://catalog.example.com',
+    );
+
+    await service.search('AUREL', limit: 2);
+    expect(service.hasMoreAfterPage('AUREL', 0, limit: 2), isTrue);
+    expect(service.hasMoreAfterPage('AUREL', 0, limit: 3), isFalse);
+
+    // Page 1 for a new page size cannot accidentally reuse the old cursor.
+    expect(await service.search('AUREL', page: 1, limit: 3), isEmpty);
+    await service.search('AUREL', limit: 3);
+    await service.search('AUREL', page: 1, limit: 2);
+
+    expect(received, [
+      (limit: 2, cursor: null),
+      (limit: 3, cursor: null),
+      (limit: 2, cursor: 'cursor-2'),
+    ]);
+  });
+
+  test('uses the requested page size when ranking popular results', () async {
+    final receivedCursors = <String?>[];
+    final dio = Dio();
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          final cursor = options.queryParameters['cursor'] as String?;
+          receivedCursors.add(cursor);
+          handler.resolve(
+            Response<Map<String, dynamic>>(
+              requestOptions: options,
+              statusCode: 200,
+              data: {
+                'items': [
+                  {
+                    'mbid': '32345678-1234-4234-8234-123456789abc',
+                    'title': 'Popular recording',
+                    'artist_credit': 'AUREL Test Artist',
+                    'length_ms': 210000,
+                    'isrcs': <String>[],
+                    'popularity_listen_count': 12345,
+                    'popularity_window': '30d',
+                    'popularity_source': 'listenbrainz',
+                    'popularity_scope': 'ListenBrainz public community',
+                  },
+                ],
+                'next_cursor': cursor == null ? 'small-page-cursor' : null,
+              },
+            ),
+          );
+        },
+      ),
+    );
+
+    final service = AurelRemoteCatalogService(
+      dio: dio,
+      baseUrl: 'https://catalog.example.com',
+    );
+    final first = await service.popular(window: '30d', limit: 1);
+    final second = await service.popular(window: '30d', page: 1, limit: 1);
+
+    expect(first.single.popularityRank, 1);
+    expect(second.single.popularityRank, 2);
+    expect(receivedCursors, [null, 'small-page-cursor']);
+    expect(service.hasMoreAfterPopularPage('30d', 0, limit: 1), isTrue);
+    expect(service.hasMoreAfterPopularPage('30d', 0), isFalse);
+  });
+
   test('remote index results are metadata-only and never playable', () {
     final track = Track.fromAurelCatalogIndex({
       'mbid': '12345678-1234-4234-8234-123456789abc',
