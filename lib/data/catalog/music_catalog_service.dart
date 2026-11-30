@@ -456,8 +456,8 @@ class MusicCatalogService {
       try {
         final prepared = candidate.isLocal && candidate.canPlay
             ? candidate
-            : candidate.providerId == 'soundcloud'
-            ? await soundcloud.prepareForPlayback(candidate)
+            : candidate.providerId == 'audius'
+            ? await audius.prepareForPlayback(candidate)
             : candidate;
         final preparedSourceKey = CatalogIdentity.providerKeyOf(prepared);
 
@@ -506,8 +506,8 @@ class MusicCatalogService {
       final sourceKey = CatalogIdentity.providerKeyOf(candidate);
       if (!attemptedSources.add(sourceKey)) continue;
       try {
-        final prepared = candidate.providerId == 'soundcloud'
-            ? await soundcloud.prepareForDownload(candidate)
+        final prepared = candidate.providerId == 'audius'
+            ? await audius.prepareForDownload(candidate)
             : candidate;
         final preparedSourceKey = CatalogIdentity.providerKeyOf(prepared);
         final remaining = track.alternatives
