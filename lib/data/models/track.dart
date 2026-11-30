@@ -231,12 +231,12 @@ class Track {
           : user is Map
           ? (user['avatar_url'] ?? '').toString()
           : '',
-      streamUrl: access == 'blocked' || id.isEmpty
-          ? ''
-          : 'https://api.soundcloud.com/tracks/$id/stream',
-      downloadUrl: downloadable ? downloadUrl : '',
+      // SoundCloud's API Terms prohibit the persistent offline copies that
+      // AUREL requires before enabling playback.
+      streamUrl: '',
+      downloadUrl: '',
       durationMs: (json['duration'] as num?)?.round() ?? 0,
-      downloadAllowed: downloadable && _isSecureHttpsUrl(downloadUrl),
+      downloadAllowed: false,
       providerId: 'soundcloud',
       providerName: 'SoundCloud',
       sourceUrl: (json['permalink_url'] ?? '').toString(),
@@ -249,9 +249,7 @@ class Track {
                   ? (json['publisher_metadata']['isrc'] ?? '')
                   : '')
               .toString(),
-      isPlayable:
-          access == 'playable' ||
-          (access.isEmpty && json['streamable'] == true),
+      isPlayable: false,
       playbackHeaders: accessToken.isEmpty
           ? const {}
           : {'Authorization': 'OAuth $accessToken'},
