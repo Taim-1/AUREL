@@ -31,8 +31,11 @@ class TrackTile extends StatelessWidget {
       if (track.providerId == 'lastfm') 'Catalogue source: Last.fm',
       if (track.sourceUrl.isNotEmpty && track.attribution.isNotEmpty)
         'Source page: ${track.sourceUrl}',
-      'Playback: Streaming when an authorized source is available',
-      'Audio storage: Not saved on this device',
+      'Playback: Available only after a permitted full recording is downloaded',
+      'Audio storage: AUREL private app storage',
+      if (track.downloadUrl.isNotEmpty)
+        'Download permission: Verified for this source; rechecked before saving',
+      if (track.sourceUrl.isNotEmpty) 'Original source: ${track.sourceUrl}',
     ];
 
     showDialog<void>(
@@ -103,6 +106,28 @@ class TrackTile extends StatelessWidget {
 
     if (value == '__track_info__') {
       _showTrackInformation(context);
+      return;
+    }
+    if (value == '__download__') {
+      final error = await controller.downloadTrack(track);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error == null ? 'Downloaded to AUREL' : error,
+            ),
+          ),
+        );
+      }
+      return;
+    }
+    if (value == '__remove_download__') {
+      await controller.removeDownload(track);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Removed from AUREL Downloads')),
+        );
+      }
       return;
     }
     if (value == '__play_next__' || value == '__queue__') {
@@ -281,6 +306,16 @@ class TrackTile extends StatelessWidget {
                   child: Text('Create new playlist'),
                 ),
                 const PopupMenuDivider(),
+                if (controller.hasDownloadedCopy(track))
+                  const PopupMenuItem<String>(
+                    value: '__remove_download__',
+                    child: Text('Remove download'),
+                  )
+                else if (controller.hasDownloadableSource(track))
+                  const PopupMenuItem<String>(
+                    value: '__download__',
+                    child: Text('Download for offline'),
+                  ),
                 const PopupMenuItem<String>(
                   value: '__track_info__',
                   child: Text('Track information'),
