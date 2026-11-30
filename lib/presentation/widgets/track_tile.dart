@@ -21,6 +21,8 @@ class TrackTile extends StatelessWidget {
 
   void _showTrackInformation(BuildContext context) {
     final details = <String>[
+      if (track.providerId == 'openverse')
+        'Metadata provided by Openverse. AUREL is independent and is not endorsed or certified by Openverse.',
       'Artist: ${track.artist}',
       if (track.album.isNotEmpty) 'Album: ${track.album}',
       if (track.durationMs > 0)
