@@ -42,8 +42,9 @@ if [[ -n "$BASE_URL" ]]; then
   }
 fi
 
-cd "$SCRIPT_DIR"
-TMP_CONFIG="$(mktemp "$SCRIPT_DIR/.wrangler.deploy.XXXXXX.toml")"
+WORKER_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+cd "$WORKER_DIR"
+TMP_CONFIG="$(mktemp "$WORKER_DIR/.wrangler.deploy.XXXXXX.toml")"
 cleanup() {
   rm -f "$TMP_CONFIG"
 }
