@@ -390,8 +390,11 @@ class MusicCatalogService {
         ),
     ]);
     final pageResult = _buildPage(collected);
+    // A metadata-ranked canonical record can still have an independently
+    // verified, downloadable Commons/Archive copy in its alternatives.
+    // Keep that record discoverable without allowing unsupported audio.
     final popularityRanked = pageResult.tracks
-        .where((track) => track.canPlay)
+        .where(hasPlayableSource)
         .toList(growable: false);
     final result = CatalogPage(
       tracks: popularityRanked,
