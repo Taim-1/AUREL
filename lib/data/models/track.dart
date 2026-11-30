@@ -4125,7 +4125,8 @@ bool _isSecureHttpsUrl(String value) {
   if (cc0) return normalizedName == 'cc0';
   if (pdm) {
     return normalizedName == 'pdm' ||
-        normalizedName == 'public domain mark';
+        normalizedName == 'public domain mark' ||
+        normalizedName == 'public domain';
   }
   return false;
 }
