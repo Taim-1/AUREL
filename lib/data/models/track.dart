@@ -147,7 +147,7 @@ class Track {
 
     // A validated private AUREL file stays playable even when the source no
     // longer offers streaming. An invalid local item never falls back online.
-    if (isDownloaded) return hasLocalPlaybackUri;
+    if (isDownloaded) return hasLocalPlaybackUri && canDownloadDirectly;
     if (!isPlayable) return false;
 
     // The stream and offline permission must belong to this same provider
@@ -757,6 +757,11 @@ class Track {
     }
 
     final track = Track.fromJson(json);
+    if (!track.canDownloadDirectly) {
+      throw const FormatException(
+        'The saved recording has no verified offline-download permission.',
+      );
+    }
     final path = (json['localPath'] ?? '').toString().trim();
     if (path.isEmpty) {
       throw const FormatException(
