@@ -47,7 +47,6 @@ class AurelAccountService {
 
   final SharedPreferencesAsync _preferences = SharedPreferencesAsync();
   final Set<String> _recentHistoryCleanupComplete = <String>{};
-  final Set<String> _legacyDownloadCleanupComplete = <String>{};
 
   FirebaseAuth? _auth;
   FirebaseFirestore? _firestore;
@@ -443,6 +442,7 @@ class AurelAccountService {
       library.doc('favorites').collection('items').get(),
       library.doc('recentlyPlayed').get(),
       library.doc('playlists').collection('items').get(),
+      library.doc('downloadHistory').get(),
     ]);
 
     List<Track> readTrackValues(Iterable<dynamic> values) {
@@ -543,11 +543,18 @@ class AurelAccountService {
       }),
     );
     final playlists = loadedPlaylists.whereType<MusicPlaylist>().toList();
+    final downloadHistoryDocument =
+        results[3] as DocumentSnapshot<Map<String, dynamic>>;
+    final downloadHistoryValues = downloadHistoryDocument.data()?['tracks'];
+    final downloadHistory = downloadHistoryValues is List
+        ? readTrackValues(downloadHistoryValues)
+        : const <Track>[];
+
     return CloudLibrarySnapshot(
       favorites: readTracks(results[0] as QuerySnapshot<Map<String, dynamic>>),
       recentlyPlayed: recentlyPlayed,
       playlists: playlists,
-      downloadHistory: const [],
+      downloadHistory: downloadHistory,
     );
   }
 
@@ -575,16 +582,16 @@ class AurelAccountService {
       library.doc('favorites').collection('items'),
       remoteFavorites,
     );
-    await _purgeLegacyDownloadHistory(
-      library.doc('_sync'),
-      library.doc('downloads').collection('items'),
-      user.uid,
-    );
     await _writeCloudRecentlyPlayed(
       library.doc('recentlyPlayed'),
       recentlyPlayed,
       userId: user.uid,
     );
+    await library.doc('downloadHistory').set({
+      'schemaVersion': 1,
+      'tracks': CloudTrackCodec.encodeRecentHistory(downloadHistory),
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
     // Migrate the previous per-track history collection after the compact
     // history document has been written successfully.
     await _replacePlaylistCollection(
@@ -674,23 +681,6 @@ class AurelAccountService {
       reference.collection('tracks'),
       playlist.tracks,
     );
-  }
-
-  Future<void> _purgeLegacyDownloadHistory(
-    DocumentReference<Map<String, dynamic>> syncDocument,
-    CollectionReference<Map<String, dynamic>> legacyDownloads,
-    String userId,
-  ) async {
-    if (_legacyDownloadCleanupComplete.contains(userId)) return;
-
-    final syncState = await syncDocument.get();
-    if (syncState.data()?['legacyDownloadsPurgedAt'] == null) {
-      await _deleteCollectionDocuments(legacyDownloads);
-      await syncDocument.set({
-        'legacyDownloadsPurgedAt': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
-    }
-    _legacyDownloadCleanupComplete.add(userId);
   }
 
   Future<void> saveCloudRecentlyPlayed(List<Track> tracks) async {
