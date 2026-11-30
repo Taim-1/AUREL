@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: aurel-verify-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
@@ -47,6 +47,8 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v5
         with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
           fetch-depth: 0
 
       - name: Set up Node for Firebase Functions
@@ -265,13 +267,26 @@ jobs:
             echo "No Dart files changed; formatting baseline is unchanged."
           fi
 
-      - name: Upload formatted Dart sources
-        if: always() && steps.format_dart.outputs.files != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: aurel-formatted-dart
-          path: ${{ steps.format_dart.outputs.files }}
-          if-no-files-found: ignore
+      - name: Commit Dart formatting corrections
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.format_dart.outputs.files != ''
+        env:
+          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- lib test; then
+            echo "Dart sources are already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- lib test
+          if git diff --cached --quiet; then
+            echo "No formatting changes to commit."
+            exit 0
+          fi
+          git commit -m "chore: apply Dart formatting"
+          git push origin "HEAD:${PR_HEAD_REF}"
 
       - name: Analyze
         run: flutter analyze
