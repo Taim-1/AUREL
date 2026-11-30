@@ -9,14 +9,15 @@ Track cloudTrack({
   String id = 'audius-42',
   String provider = 'audius',
   String streamUrl = 'https://api.audius.co/v1/tracks/42/stream?app_name=AUREL',
-  String downloadUrl = 'https://example.com/download.mp3',
+  String downloadUrl =
+      'https://api.audius.co/v1/tracks/42/download?app_name=AUREL',
   bool playable = true,
   bool downloaded = false,
   String? localPath = '/private/local/audio.mp3',
   List<Track> alternatives = const [],
   String title = 'Cloud track',
   String artworkUrl = '',
-  String sourceUrl = '',
+  String sourceUrl = 'https://audius.co/artist/track',
 }) => Track(
   id: id,
   title: title,
@@ -38,14 +39,14 @@ Track cloudTrack({
 void main() {
   group('CloudTrackCodec', () {
     test(
-      'keeps safe public stream references but strips offline and local data',
+      'persists only verified public download rights and strips local files',
       () {
         final track = cloudTrack();
         final json = CloudTrackCodec.toCloudJson(track);
 
         expect(json['streamUrl'], track.streamUrl);
-        expect(json['downloadUrl'], isEmpty);
-        expect(json['downloadAllowed'], isFalse);
+        expect(json['downloadUrl'], track.downloadUrl);
+        expect(json['downloadAllowed'], isTrue);
         expect(json['isDownloaded'], isFalse);
         expect(json['localPath'], isNull);
         expect(json['alternatives'], isEmpty);
@@ -68,18 +69,23 @@ void main() {
       expect(CloudTrackCodec.toCloudJson(signed)['streamUrl'], isEmpty);
     });
 
-    test('does not persist metadata-only, insecure or downloaded playback', () {
+    test('does not persist metadata-only or insecure playback and never uploads local files', () {
       final metadata = cloudTrack(playable: false);
       final insecure = cloudTrack(streamUrl: 'http://example.com/audio.mp3');
       final local = cloudTrack(downloaded: true);
 
-      for (final track in [metadata, insecure, local]) {
-        final json = CloudTrackCodec.toCloudJson(track);
-        expect(json['streamUrl'], isEmpty);
-        expect(json['isPlayable'], isFalse);
-        expect(json['localPath'], isNull);
-        expect(json['isDownloaded'], isFalse);
-      }
+      final metadataJson = CloudTrackCodec.toCloudJson(metadata);
+      final insecureJson = CloudTrackCodec.toCloudJson(insecure);
+      final localJson = CloudTrackCodec.toCloudJson(local);
+
+      expect(metadataJson['streamUrl'], isEmpty);
+      expect(metadataJson['isPlayable'], isFalse);
+      expect(insecureJson['streamUrl'], isEmpty);
+      expect(insecureJson['isPlayable'], isFalse);
+      expect(localJson['localPath'], isNull);
+      expect(localJson['isDownloaded'], isFalse);
+      expect(localJson['streamUrl'], local.streamUrl);
+      expect(localJson['downloadAllowed'], isTrue);
     });
 
     test('strips signed artwork and source URLs from cloud data', () {
