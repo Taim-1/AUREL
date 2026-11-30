@@ -54,12 +54,28 @@ manual; AUREL must not enable billing or add a payment method.
 
        npx --yes wrangler@latest d1 execute aurel-catalog-free --remote --file=migrations/0001_catalog.sql
 
-4. Authenticate Wrangler and deploy from cloud/worker:
+4. Authenticate Wrangler:
 
        npx --yes wrangler@latest login
-       npx --yes wrangler@latest deploy
 
-5. Verify the Worker:
+5. Deploy through the guarded helper from the repository root. Supply the D1
+   database ID returned by Cloudflare; it is an identifier, not an access token:
+
+       AUREL_D1_DATABASE_ID="<DATABASE_ID_FROM_CLOUDFLARE>" \
+         bash cloud/worker/scripts/deploy-free.sh
+
+   The helper creates a temporary Wrangler config containing the D1 binding,
+   applies the migration, deploys the Worker, and deletes the temporary config.
+   It never creates a paid resource, attaches billing, or stores the database
+   ID in Git. To run post-deployment smoke checks as part of the same command,
+   also set AUREL_WORKER_BASE_URL to the HTTPS workers.dev URL printed by
+   Wrangler:
+
+       AUREL_D1_DATABASE_ID="<DATABASE_ID_FROM_CLOUDFLARE>" \
+       AUREL_WORKER_BASE_URL="https://<worker>.<account>.workers.dev" \
+         bash cloud/worker/scripts/deploy-free.sh
+
+6. Verify the Worker manually if you did not set AUREL_WORKER_BASE_URL:
 
        curl https://aurel-edge.<your-account-subdomain>.workers.dev/healthz
        curl https://aurel-edge.<your-account-subdomain>.workers.dev/v1/manifest

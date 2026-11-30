@@ -107,6 +107,9 @@ jobs:
             echo "::warning title=Jamendo is not configured::Add JAMENDO_CLIENT_ID to repository Actions secrets."
           fi
 
+      - name: Validate zero-billing Cloudflare deployment script
+        run: bash -n cloud/worker/scripts/deploy-free.sh
+
       - name: Test AUREL Edge Worker
         working-directory: cloud/worker
         run: npm test
