@@ -112,7 +112,12 @@ class Track {
 
     final download = Uri.tryParse(downloadUrl);
     final source = Uri.tryParse(sourceUrl);
-    if (download == null || source == null || source.scheme != 'https') {
+    if (download == null ||
+        source == null ||
+        source.scheme != 'https' ||
+        source.host.isEmpty ||
+        source.userInfo.isNotEmpty ||
+        (source.hasPort && source.port != 443)) {
       return false;
     }
 
@@ -879,7 +884,8 @@ bool _isSecureHttpsUrl(String value) {
   return uri != null &&
       uri.scheme == 'https' &&
       uri.host.isNotEmpty &&
-      uri.userInfo.isEmpty;
+      uri.userInfo.isEmpty &&
+      (!uri.hasPort || uri.port == 443);
 }
 
 /// Licences that permit redistribution when their attribution/share-alike
@@ -889,7 +895,10 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
   if (uri == null ||
       uri.scheme != 'https' ||
       uri.host.toLowerCase() != 'creativecommons.org' ||
-      uri.userInfo.isNotEmpty) {
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      (uri.hasPort && uri.port != 443)) {
     return false;
   }
 
