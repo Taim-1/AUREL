@@ -931,13 +931,15 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
       alternatives.any((candidate) => candidate.canDownloadDirectly);
 
   bool get canPlay {
-    // Previews and metadata-only records are never full playable recordings.
-    if (isPreviewOnly || isMetadataOnly || !isPlayable) return false;
+    if (isPreviewOnly || isMetadataOnly) return false;
 
-    // A saved recording must use its validated AUREL-private local file.
+    // A validated local copy remains playable even if its source has disabled
+    // streaming. Never fall back to the network for an incomplete local item.
     if (isDownloaded) return hasLocalPlaybackUri;
 
-    // Online listening is permitted only when that same recording also has
+    if (!isPlayable) return false;
+
+    // Online listening is permitted only when this same recording also has
     // an eligible offline-download source. Stream-only sources never play.
     return _isSecureHttpsUrl(streamUrl) && hasDownloadableSource;
   }
