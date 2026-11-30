@@ -54,14 +54,18 @@ void main() {
       addTearDown(() => dio.close(force: true));
 
       const track = Track(
-        id: 'audius-download-test',
+        id: 'commons-download-test',
         title: 'Test recording',
         artist: 'AUREL Test',
-        providerId: 'audius',
-        sourceUrl: 'https://audius.co/artist/test-recording',
-        streamUrl: 'https://api.audius.co/v1/tracks/42/stream',
+        providerId: 'wikimedia_commons',
+        sourceUrl:
+            'https://commons.wikimedia.org/wiki/File:Test_recording.ogg',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/test.ogg',
         downloadUrl:
-            'https://api.audius.co/v1/tracks/42/download?app_name=AUREL',
+            'https://upload.wikimedia.org/wikipedia/commons/test.ogg',
+        licenseName: 'CC BY-SA 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
         downloadAllowed: true,
         playbackHeaders: {'x-api-key': 'temporary-key'},
       );
@@ -462,7 +466,7 @@ class _AudioRedirectAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    if (options.uri.host == 'api.audius.co') {
+    if (options.uri.host == 'upload.wikimedia.org') {
       return ResponseBody.fromBytes(
         const <int>[],
         302,
