@@ -163,19 +163,31 @@ function mapRecording(row) {
   };
 }
 
-function manifestResponse(request) {
+function manifestResponse(request, env) {
+  const manifestEtag = env.CATALOG_DB
+    ? 'W/"aurel-edge-manifest-v2-d1-configured"'
+    : MANIFEST_ETAG;
+  const payload = {
+    ...MANIFEST,
+    catalogue: {
+      ...MANIFEST.catalogue,
+      current_index_status: env.CATALOG_DB
+        ? "configured_unverified"
+        : "not_deployed",
+    },
+  };
   const headers = responseHeaders({
     "content-type": "application/json; charset=utf-8",
     "cache-control": "public, max-age=60, s-maxage=300, stale-while-revalidate=60",
-    etag: MANIFEST_ETAG,
+    etag: manifestEtag,
   });
   const supplied = request.headers.get("if-none-match") ?? "";
-  if (supplied.split(",").map((tag) => tag.trim()).includes(MANIFEST_ETAG)) {
+  if (supplied.split(",").map((tag) => tag.trim()).includes(manifestEtag)) {
     return new Response(null, { status: 304, headers });
   }
   return request.method === "HEAD"
     ? new Response(null, { status: 200, headers })
-    : new Response(JSON.stringify(MANIFEST), { status: 200, headers });
+    : new Response(JSON.stringify(payload), { status: 200, headers });
 }
 
 
@@ -419,7 +431,7 @@ export default {
         status: "ok", service: "aurel-edge", release: "v2",
       }, 200, { "cache-control": "no-store" });
     }
-    if (path === "/v1/manifest") return manifestResponse(request);
+    if (path === "/v1/manifest") return manifestResponse(request, env);
     if (path === "/v1/catalog/stats") return catalogueStats(request, env);
     if (path === "/v1/catalog/search") return searchCatalogue(request, url, env);
     if (path === "/v1/catalog/popular") return popularCatalogue(request, url, env);
