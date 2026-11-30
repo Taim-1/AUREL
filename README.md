@@ -17,28 +17,33 @@ The permanent product constraint is **zero billing**: no credit card, no trial-c
 - Count distinct sound recordings, not provider copies or release-track appearances.
 - Deduplicate conservatively using recording MBIDs, valid ISRCs, provider-native IDs and a cautious metadata fallback.
 - Keep meaningful alternate recordings separate, including genuine live performances, remixes, acoustic versions and remasters.
-- Stream only from a provider that authorizes the exact recording/version and the intended in-app playback method.
-- Metadata-only results are never playable.
-- Permanent offline audio saving is disabled. AUREL may retain short playback buffers and bounded artwork/metadata caches, but does not persist stream audio.
+- **Download-first playback is mandatory:** AUREL must not play a recording online unless the exact same recording has an independently verified, permitted offline-download route from the same provider.
+- The player, autoplay, radio, queue and background audio all use the same eligibility gate. Stream-only, preview-only, metadata-only and unknown-provider audio is never sent to the player.
+- Users explicitly choose downloads. AUREL validates the HTTPS redirect chain, audio content type and file signature before moving a file into its private app storage.
+- Offline mode plays only validated AUREL-managed files. Missing or corrupt local files never fall back to a network stream while Offline mode is enabled.
+- Audio bytes and local paths are never uploaded to Firebase, Cloudflare or the catalogue index. Account sync stores only limited metadata needed to re-download an eligible recording on another device.
+- A title may remain visible as catalogue metadata even when AUREL cannot legally offer its recording. Metadata does not grant playback or download rights.
 - Favourites, playlists, account profile and a compact listening history are personal data, not music catalogue storage.
 - Preserve the AUREL visual reference; do not add theme selection or replace the established brand.
 
 ## Catalogue source roles
 
-| Source | Role | Playback |
+| Source | Role | Download-first decision |
 |---|---|---|
-| Audius | Public catalogue search, trending and independent discovery | Only when the specific API record is streamable and current terms permit |
-| Jamendo | Independent music catalogue | Only where the API and track rights permit |
-| Internet Archive | Audio discovery | Per-item rights and file validation required |
-| Wikimedia Commons | Openly licensed audio | Only after file type, license and attribution checks |
-| Openverse | Openly licensed audio discovery | Verify underlying source and track-level license before playback |
-| MusicBrainz | Recording identity, artist/release metadata and ISRC matching | Metadata only |
-| ListenBrainz | Public-community popularity aggregates | Metadata/popularity only |
-| Last.fm | Artist/track discovery and chart metadata | Disabled until written approval and required attribution/caching conditions |
-| Spotify / Apple Music | Optional commercial catalogue metadata | Not audio playback in AUREL; adapters remain disabled unless approved and configured |
-| SoundCloud | Optional catalogue/playback integration | Disabled until approved API access and a compliant authentication path exist |
+| Audius | Independent catalogue discovery | Conditional; requires the API's per-record download flag and official download endpoint. Disabled by default until the required parent/guardian review is complete for the developer's age group. |
+| Openverse | Openly licensed audio discovery | Only CC BY, CC BY-SA, CC0 or Public Domain Mark items, after verifying the original landing page, direct audio file and host terms. Openverse metadata alone is not rights clearance. |
+| Internet Archive | Audio discovery | Only an individual audio item with an accepted reusable licence and a validated public audio file. A public download URL alone is not permission. |
+| Wikimedia Commons | Openly licensed audio | Only an individual file with CC BY, CC BY-SA, CC0 or Public Domain Mark, after file-type and attribution checks. |
+| Jamendo | Metadata/discovery only | No Jamendo playback or downloads: its API terms prohibit applications designed for offline access. |
+| SoundCloud | Metadata only | No SoundCloud API audio playback, caching or downloads for AUREL's download-first product. |
+| MusicBrainz | Recording identity, artist/release metadata and ISRC matching | Metadata only; does not provide recording rights. |
+| ListenBrainz | Public-community popularity aggregates | Metadata/popularity only; no recording rights. |
+| Last.fm | Artist/track discovery and chart metadata | Metadata only and non-commercial conditions must be rechecked before enabling. |
+| Spotify / Apple Music | Optional commercial catalogue metadata | Metadata/preview access does not grant AUREL offline audio rights. No audio playback or download. |
 
 Provider names and branding do not appear as AUREL's consumer identity. Legal creator/license attribution remains visible when required.
+
+The exact provider allowlist, item-level evidence checks, download validation and private-storage rules are specified in [the Download-First Music Policy](docs/architecture/DOWNLOAD_FIRST_CATALOG_POLICY.md). This policy intentionally makes the legal playable catalogue smaller than a general stream-only search result. It cannot grant rights to mainstream commercial recordings. Those recordings can be enabled only through a licence or written permission that expressly authorizes AUREL's intended offline downloads.
 
 ## No-billing cloud architecture
 
