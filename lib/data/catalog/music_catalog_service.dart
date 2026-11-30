@@ -92,25 +92,35 @@ class MusicCatalogService {
     },
   );
 
-  // Jamendo documents these as featured genre families for music discovery.
-  static const _discoveryGenres = [
-    'lounge',
-    'classical',
-    'electronic',
-    'jazz',
-    'pop',
-    'hiphop',
-    'relaxation',
-    'rock',
-    'songwriter',
-    'world',
-    'metal',
-    'soundtrack',
-  ];
-
   // Search text fields can emit several near-identical requests while the
   // user is typing. A short in-memory cache avoids repeated provider fan-out.
   final Map<String, _CatalogCacheEntry> _pageCache = {};
+
+  bool _isProviderEnabled(Track candidate) {
+    switch (candidate.providerId.toLowerCase()) {
+      case 'audius':
+        return enableAudius;
+      case 'openverse':
+      case 'internet_archive':
+      case 'wikimedia_commons':
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// Whether this recording has an eligible source that is permitted to play.
+  bool hasPlayableSource(Track track) =>
+      <Track>[track, ...track.alternatives].any(
+        (candidate) => _isProviderEnabled(candidate) && candidate.canPlay,
+      );
+
+  /// Whether this recording has an eligible source for a full offline copy.
+  bool hasDownloadableSource(Track track) =>
+      <Track>[track, ...track.alternatives].any(
+        (candidate) =>
+            _isProviderEnabled(candidate) && candidate.canDownloadDirectly,
+      );
 
   CatalogPage? _readCache(String key, CancelToken? cancelToken) {
     if (cancelToken?.isCancelled ?? false) {
@@ -432,7 +442,10 @@ class MusicCatalogService {
     final candidates = <Track>[
       track,
       ...track.alternatives,
-    ].where((candidate) => candidate.canPlay);
+    ].where(
+      (candidate) =>
+          _isProviderEnabled(candidate) && candidate.canPlay,
+    );
 
     Object? lastError;
     final attemptedSources = <String>{};
@@ -482,7 +495,10 @@ class MusicCatalogService {
     final candidates = <Track>[
       track,
       ...track.alternatives,
-    ].where((candidate) => candidate.canDownloadDirectly);
+    ].where(
+      (candidate) =>
+          _isProviderEnabled(candidate) && candidate.canDownloadDirectly,
+    );
 
     Object? lastError;
     final attemptedSources = <String>{};
