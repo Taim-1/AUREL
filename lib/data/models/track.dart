@@ -165,7 +165,6 @@ class Track {
   }
 
   factory Track.fromJamendo(Map<String, dynamic> json) {
-    final audio = (json['audio'] ?? '').toString();
     final rawDuration = json['duration'];
     final seconds = rawDuration is num
         ? rawDuration.round()
@@ -202,8 +201,6 @@ class Track {
               .toString()
         : '';
     final id = (json['id'] ?? '').toString();
-    final downloadable = json['is_downloadable'] == true;
-    final streamable = json['is_streamable'] == true;
     final duration = json['duration'];
     final seconds = duration is num
         ? duration.round()
@@ -361,45 +358,19 @@ class Track {
   }
 
   factory Track.fromOpenverse(Map<String, dynamic> json) {
-    final rawUrl = (json['url'] ?? '').toString().trim();
     final license = (json['license'] ?? '').toString().trim().toLowerCase();
     final licenseUrl = (json['license_url'] ?? '').toString().trim();
     final attribution = (json['attribution'] ?? '').toString().trim();
-    const reusableLicenses = {'by', 'by-sa', 'cc0', 'pdm'};
-    final licenseUri = Uri.tryParse(licenseUrl);
-    final licensePath = licenseUri?.path.toLowerCase() ?? '';
-    final licenseLocationIsValid =
-        licenseUri != null &&
-        licenseUri.scheme == 'https' &&
-        licenseUri.host.toLowerCase() == 'creativecommons.org' &&
-        switch (license) {
-          'by' => licensePath.contains('/licenses/by/'),
-          'by-sa' => licensePath.contains('/licenses/by-sa/'),
-          'cc0' => licensePath.contains('/publicdomain/zero/'),
-          'pdm' => licensePath.contains('/publicdomain/mark/'),
-          _ => false,
-        };
-    const audioFileTypes = {'mp3', 'ogg', 'opus', 'wav', 'm4a', 'aac', 'flac'};
-    final allowed =
-        reusableLicenses.contains(license) && licenseLocationIsValid;
     final id = (json['id'] ?? '').toString().trim();
     final duration = json['duration'];
-    final fileType = (json['filetype'] ?? '').toString().toLowerCase();
-    final mediaUri = Uri.tryParse(rawUrl);
     final landingUri = Uri.tryParse(
       (json['foreign_landing_url'] ?? '').toString(),
     );
-    final playable =
-        id.isNotEmpty &&
-        mediaUri != null &&
-        mediaUri.scheme == 'https' &&
-        mediaUri.host.isNotEmpty &&
-        audioFileTypes.contains(fileType) &&
-        (json['category'] ?? '').toString().toLowerCase() == 'music';
     final safeLandingUrl =
         landingUri != null &&
             landingUri.scheme == 'https' &&
-            landingUri.host.isNotEmpty
+            landingUri.host.isNotEmpty &&
+            landingUri.userInfo.isEmpty
         ? landingUri.toString()
         : '';
 
