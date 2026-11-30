@@ -847,10 +847,11 @@ class AurelController extends ChangeNotifier {
   bool hasPlayableSource(Track track) {
     final localCopy = hasLocalPlayableCopy(track);
     if (offlineMode) return localCopy;
-    return track.canPlay ||
-        track.alternatives.any((alternative) => alternative.canPlay) ||
-        localCopy;
+    return catalog.hasPlayableSource(track) || localCopy;
   }
+
+  bool hasDownloadableSource(Track track) =>
+      !hasDownloadedCopy(track) && catalog.hasDownloadableSource(track);
 
   Future<void> addToQueue(Track track) async {
     final selected = _preferLocalCopy(track);
@@ -943,7 +944,7 @@ class AurelController extends ChangeNotifier {
   /// Returns null on success, otherwise a user-safe error message.
   Future<String?> downloadTrack(Track track) async {
     if (hasDownloadedCopy(track)) return null;
-    if (!track.hasDownloadableSource) {
+    if (!catalog.hasDownloadableSource(track)) {
       return 'This recording does not have a verified download permission.';
     }
 
