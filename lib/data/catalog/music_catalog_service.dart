@@ -44,6 +44,7 @@ class MusicCatalogService {
     required this.musicBrainz,
     required this.lastFm,
     required this.listenBrainz,
+    this.enableAudius = false,
     this.enableSoundCloud = false,
     this.enableSpotifyMetadata = false,
     this.enableAppleMusicMetadata = false,
@@ -63,8 +64,13 @@ class MusicCatalogService {
   final ListenBrainzCatalogService listenBrainz;
   final AurelRemoteCatalogService? remoteCatalog;
 
-  /// Token-based providers stay off in the no-cost baseline. Enable them only
-  /// after their official access and any backend requirements are approved.
+  /// Audius requires prior parent/legal-guardian permission for AUREL's
+  /// current 13–17-year-old developer. Keep disabled until the guardian has
+  /// reviewed the Terms and granted the required permission.
+  final bool enableAudius;
+
+  /// SoundCloud audio is disabled because its API Terms prohibit offline
+  /// access/persistent downloads required by AUREL's product rule.
   final bool enableSoundCloud;
   final bool enableSpotifyMetadata;
   final bool enableAppleMusicMetadata;
@@ -78,7 +84,12 @@ class MusicCatalogService {
   // endless Home feed.
   late final DiscoveryPagination _discoveryPagination = DiscoveryPagination(
     pageSize: pageSize,
-    playableSources: const {'Jamendo', 'Audius', 'Jamendo genre discovery'},
+    playableSources: const {
+      'Audius',
+      'Openverse discovery',
+      'Internet Archive discovery',
+      'Open audio discovery',
+    },
   );
 
   // Jamendo documents these as featured genre families for music discovery.
@@ -176,24 +187,16 @@ class MusicCatalogService {
 
     final offset = page * pageSize;
     final collected = await _collect([
-      _SourceRequest(
-        'Jamendo',
-        () => jamendo.search(
-          normalized,
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
+      if (enableAudius)
+        _SourceRequest(
+          'Audius',
+          () => audius.search(
+            normalized,
+            limit: pageSize,
+            offset: offset,
+            cancelToken: cancelToken,
+          ),
         ),
-      ),
-      _SourceRequest(
-        'Audius',
-        () => audius.search(
-          normalized,
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
       if (enableSoundCloud)
         _SourceRequest(
           'SoundCloud',
@@ -315,41 +318,41 @@ class MusicCatalogService {
     // indexes remain available for exact user searches, but are not allowed
     // to flood Home/Discover with obscure long-tail recordings.
     final collected = await _collect([
-      _SourceRequest(
-        'Jamendo',
-        () => jamendo.popular(
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
-      _SourceRequest(
-        'Audius',
-        () => audius.trending(
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
-      _SourceRequest(
-        'Jamendo genre discovery',
-        () => jamendo.byFuzzyTags(
-          _discoveryGenres,
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
-      if (enableSoundCloud)
+      if (enableAudius)
         _SourceRequest(
-          'SoundCloud',
-          () => soundcloud.search(
-            'trending music',
+          'Audius',
+          () => audius.trending(
             limit: pageSize,
             offset: offset,
             cancelToken: cancelToken,
           ),
         ),
+      _SourceRequest(
+        'Openverse discovery',
+        () => openverse.search(
+          'music',
+          page: page + 1,
+          pageSize: 20,
+          cancelToken: cancelToken,
+        ),
+      ),
+      _SourceRequest(
+        'Internet Archive discovery',
+        () => internetArchive.search(
+          'music',
+          page: page,
+          pageSize: 20,
+          cancelToken: cancelToken,
+        ),
+      ),
+      _SourceRequest(
+        'Open audio discovery',
+        () => wikimediaCommons.search(
+          'music',
+          page: page,
+          cancelToken: cancelToken,
+        ),
+      ),
       _SourceRequest(
         'ListenBrainz global charts',
         () => listenBrainz.sitewideTopRecordings(
@@ -380,7 +383,7 @@ class MusicCatalogService {
     ]);
     final pageResult = _buildPage(collected);
     final popularityRanked = pageResult.tracks
-        .where((track) => track.canPlay && track.popularityTier > 0)
+        .where((track) => track.canPlay)
         .toList(growable: false);
     final result = CatalogPage(
       tracks: popularityRanked,
@@ -635,9 +638,10 @@ class MusicCatalogService {
     // metadata indexes remain discoverable without inventing an audio stream.
     final ordered = [...playable, ...metadataOnly];
     final pageThresholds = <String, int>{
-      'Jamendo': pageSize,
-      'Jamendo genre discovery': pageSize,
       'Audius': pageSize,
+      'Openverse discovery': 20,
+      'Internet Archive discovery': 20,
+      'Open audio discovery': 20,
       'SoundCloud': pageSize,
       'Spotify': 10,
       'Apple Music': 15,
