@@ -42,7 +42,7 @@ Provider names and branding do not appear as AUREL's consumer identity. Legal cr
 
 ## No-billing cloud architecture
 
-The stateless Cloudflare Edge control plane is implemented in cloud/worker/. It exposes /healthz and /v1/manifest, has no database/storage bindings and never proxies audio or claims a measured global catalogue count. See cloud/worker/DEPLOYMENT.md. It remains undeployed until the account owner deploys it from a Free-plan Cloudflare account.
+The Cloudflare Edge control plane is implemented in cloud/worker/. It exposes /healthz and /v1/manifest, plus optional read-only D1-backed catalogue stats, search and community-popularity endpoints. It never proxies audio or claims a measured global catalogue count. The D1 schema and deployment helper exist, but no D1 ingestion pipeline exists yet; deploying the migration alone leaves the index empty. The Worker and D1 binding remain undeployed until the account owner deploys them from a Free-plan Cloudflare account. See cloud/worker/DEPLOYMENT.md.
 
 
 See:
