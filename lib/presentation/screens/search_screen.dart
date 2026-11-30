@@ -183,6 +183,21 @@ class _SearchScreenState extends State<SearchScreen> {
               (track) =>
                   TrackTile(track: track, queue: controller.searchResults),
             ),
+          if (controller.searchResults.any(
+            (track) => track.providerId == 'openverse',
+          ))
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                'Some catalogue metadata is provided by Openverse. '
+                'AUREL is independent and is not endorsed or certified by Openverse.',
+                style: TextStyle(
+                  color: AurelColors.muted,
+                  fontSize: 10,
+                  height: 1.4,
+                ),
+              ),
+            ),
           if (controller.searchMoreError != null)
             Padding(
               padding: const EdgeInsets.only(top: 8),
