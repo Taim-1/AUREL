@@ -118,18 +118,11 @@ class Track {
 
     switch (providerId.toLowerCase()) {
       case 'audius':
-        final segments = download.pathSegments;
-        return download.host.toLowerCase() == 'api.audius.co' &&
-            segments.length == 4 &&
-            segments[0] == 'v1' &&
-            segments[1] == 'tracks' &&
-            segments[2].isNotEmpty &&
-            segments[3] == 'download' &&
-            (source.host.toLowerCase() == 'audius.co' ||
-                source.host.toLowerCase() == 'www.audius.co');
       case 'openverse':
-        return source.host.isNotEmpty &&
-            _isReusableCreativeCommonsLicense(licenseName, licenseUrl);
+        // Provider metadata flags do not by themselves establish AUREL's
+        // right to retain a third-party offline copy. These integrations stay
+        // metadata-only until their separate API/content licences are cleared.
+        return false;
       case 'internet_archive':
         return (download.host.toLowerCase() == 'archive.org' ||
                 download.host.toLowerCase() == 'www.archive.org') &&
@@ -224,23 +217,19 @@ class Track {
           : 'Unknown artist',
       album: (json['album_name'] ?? '').toString(),
       artworkUrl: artworkUrl,
-      streamUrl: streamable
-          ? 'https://api.audius.co/v1/tracks/$id/stream?app_name=AUREL'
-          : '',
-      downloadUrl: downloadable
-          ? 'https://api.audius.co/v1/tracks/$id/download?app_name=AUREL'
-          : '',
+      // Keep public Audius catalogue fields for discovery, but do not expose
+      // any audio route until API Terms and the Open Music License are
+      // explicitly approved for AUREL-managed offline copies.
+      streamUrl: '',
+      downloadUrl: '',
       durationMs: seconds * 1000,
-      downloadAllowed:
-          downloadable &&
-          _isSecureHttpsUrl(
-            'https://api.audius.co/v1/tracks/$id/download?app_name=AUREL',
-          ),
+      downloadAllowed: false,
       providerId: 'audius',
       providerName: 'Audius',
       sourceUrl: (json['permalink'] ?? '').toString(),
       recordingId: (json['isrc'] ?? '').toString(),
-      isPlayable: streamable,
+      isPlayable: false,
+      isMetadataOnly: true,
     );
   }
 
@@ -419,19 +408,21 @@ class Track {
       title: (json['title'] ?? 'Unknown track').toString(),
       artist: (json['creator'] ?? 'Unknown creator').toString(),
       artworkUrl: (json['thumbnail'] ?? '').toString(),
-      // The API's search filter is only a discovery hint. Verify the
-      // individual work's licence before exposing any direct audio URL.
-      streamUrl: playable && allowed ? mediaUri.toString() : '',
-      downloadUrl: playable && allowed ? mediaUri.toString() : '',
+      // Openverse explicitly disclaims licence verification. Preserve
+      // discovery metadata only until AUREL verifies the source page and host
+      // terms independently.
+      streamUrl: '',
+      downloadUrl: '',
       licenseUrl: licenseUrl,
       licenseName: license,
       attribution: attribution,
       durationMs: duration is num ? duration.round() : 0,
-      downloadAllowed: playable && allowed && _isSecureHttpsUrl(rawUrl),
+      downloadAllowed: false,
       providerId: 'openverse',
       providerName: 'Openverse',
       sourceUrl: safeLandingUrl,
-      isPlayable: playable && allowed,
+      isPlayable: false,
+      isMetadataOnly: true,
     );
   }
 
