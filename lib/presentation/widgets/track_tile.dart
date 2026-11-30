@@ -31,10 +31,11 @@ class TrackTile extends StatelessWidget {
       if (track.providerId == 'lastfm') 'Catalogue source: Last.fm',
       if (track.sourceUrl.isNotEmpty && track.attribution.isNotEmpty)
         'Source page: ${track.sourceUrl}',
-      'Playback: Available only after a permitted full recording is downloaded',
+      'Playback: Only recordings with a verified full offline-download path can play',
+      'Download: The full permitted file is saved in AUREL when you choose Download',
       'Audio storage: AUREL private app storage',
-      if (track.downloadUrl.isNotEmpty)
-        'Download permission: Verified for this source; rechecked before saving',
+      if (track.canDownloadDirectly)
+        'Download permission: Eligible under the current source and licence checks',
       if (track.sourceUrl.isNotEmpty) 'Original source: ${track.sourceUrl}',
     ];
 
