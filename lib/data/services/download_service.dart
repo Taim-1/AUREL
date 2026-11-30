@@ -210,7 +210,11 @@ class DownloadService {
     final validTracks = <Track>[];
 
     for (final track in tracks) {
-      if (!track.isDownloaded || !track.hasLocalPlaybackUri) continue;
+      if (!track.isDownloaded ||
+          !track.hasLocalPlaybackUri ||
+          !track.canDownloadDirectly) {
+        continue;
+      }
 
       final rawPath = track.localPath?.trim() ?? '';
       if (rawPath.isEmpty) continue;
