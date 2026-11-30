@@ -115,7 +115,7 @@ void main() {
 
     test('keeps device downloads available when the signed-in account changes',
         () async {
-      final download = Track(
+      const download = Track(
         id: 'offline-song',
         title: 'Offline Song',
         artist: 'AUREL Artist',
