@@ -243,7 +243,9 @@ class AurelController extends ChangeNotifier {
       recentlyPlayed = _sanitizeLibraryTracks(
         await repository.loadRecentlyPlayed(),
       );
-      previouslyDownloadedTracks = const [];
+      previouslyDownloadedTracks = _sanitizeLibraryTracks(
+        await repository.loadDownloadHistory(),
+      );
       playlists = _sanitizeLibraryPlaylists(await repository.loadPlaylists());
       await repository.saveFavorites(favoriteTracks);
       await repository.saveRecentlyPlayed(recentlyPlayed);
@@ -263,9 +265,10 @@ class AurelController extends ChangeNotifier {
         recentlyPlayed,
         cloud.recentlyPlayed,
       ).take(100).toList(growable: false);
-      // Older cloud libraries may contain download history, but AUREL no
-      // longer restores offline audio copies.
-      previouslyDownloadedTracks = const [];
+      previouslyDownloadedTracks = _appendUnique(
+        previouslyDownloadedTracks,
+        cloud.downloadHistory,
+      ).take(500).toList(growable: false);
 
       final mergedPlaylists = <String, MusicPlaylist>{
         for (final playlist in cloud.playlists) playlist.id: playlist,
@@ -275,7 +278,7 @@ class AurelController extends ChangeNotifier {
 
       await repository.saveFavorites(favoriteTracks);
       await repository.saveRecentlyPlayed(recentlyPlayed);
-      await repository.saveDownloadHistory(const []);
+      await repository.saveDownloadHistory(previouslyDownloadedTracks);
       await repository.savePlaylists(playlists);
       await syncCloudLibrary();
     } catch (error) {
