@@ -9,6 +9,11 @@ Track recording({
   required String title,
   required String artist,
   String streamUrl = '',
+  String downloadUrl = '',
+  bool downloadAllowed = false,
+  String sourceUrl = '',
+  String licenseName = '',
+  String licenseUrl = '',
   String recordingId = '',
   String recordingMbid = '',
   String? localPath,
@@ -25,6 +30,11 @@ Track recording({
     providerId: providerId,
     providerName: providerName,
     streamUrl: streamUrl,
+    downloadUrl: downloadUrl,
+    downloadAllowed: downloadAllowed,
+    sourceUrl: sourceUrl,
+    licenseName: licenseName,
+    licenseUrl: licenseUrl,
     recordingId: recordingId,
     recordingMbid: recordingMbid,
     localPath: localPath,
@@ -39,21 +49,32 @@ Track recording({
 void main() {
   group('LocalTrackPriority', () {
     final onlineJamendo = recording(
-      id: 'jamendo-21',
-      providerId: 'jamendo',
-      providerName: 'Jamendo',
+      id: 'commons-21',
+      providerId: 'wikimedia_commons',
+      providerName: 'Wikimedia Commons',
       title: 'Midnight Avenue',
       artist: 'Aurel Ensemble',
-      streamUrl: 'https://audio.example/jamendo-21.mp3',
+      streamUrl: 'https://upload.wikimedia.org/audio/midnight.ogg',
+      downloadUrl: 'https://upload.wikimedia.org/audio/midnight.ogg',
+      downloadAllowed: true,
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
+      licenseName: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
       recordingId: 'USABC2600001',
     );
 
     final savedDownload = recording(
       id: 'download-51',
-      providerId: 'jamendo',
-      providerName: 'Jamendo',
+      providerId: 'wikimedia_commons',
+      providerName: 'Wikimedia Commons',
       title: 'Midnight Avenue',
       artist: 'Aurel Ensemble',
+      streamUrl: 'https://upload.wikimedia.org/audio/midnight.ogg',
+      downloadUrl: 'https://upload.wikimedia.org/audio/midnight.ogg',
+      downloadAllowed: true,
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
+      licenseName: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
       localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/51.mp3',
       isDownloaded: true,
       recordingId: 'USABC2600001',
@@ -77,7 +98,7 @@ void main() {
 
       expect(selected.alternatives, hasLength(1));
       expect(selected.alternatives.single.id, 'jamendo-21');
-      expect(selected.alternatives.single.providerId, 'jamendo');
+      expect(selected.alternatives.single.providerId, 'wikimedia_commons');
       expect(selected.alternatives.single.canPlay, isTrue);
     });
 
@@ -179,8 +200,8 @@ void main() {
     test('keeps no-ID alternatives from different providers distinct', () {
       final onlineWithoutId = recording(
         id: '',
-        providerId: 'jamendo',
-        providerName: 'Jamendo',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
         title: 'Quiet Horizon',
         artist: 'Aurel Ensemble',
         streamUrl: 'https://audio.example/jamendo.mp3',
@@ -225,7 +246,7 @@ void main() {
 
       expect(selected.isLocal, isTrue);
       expect(selected.alternatives.map((item) => item.providerId).toSet(), {
-        'jamendo',
+        'wikimedia_commons',
         'audius',
         'soundcloud',
       });
@@ -276,7 +297,7 @@ void main() {
         expect(selected.artist, 'Aurel Ensemble');
         expect(selected.durationMs, 180000);
         expect(selected.recordingId, 'USABC2600001');
-        expect(selected.matchedSources, contains('Jamendo'));
+        expect(selected.matchedSources, contains('Wikimedia Commons'));
       },
     );
 
@@ -336,7 +357,7 @@ void main() {
 
       expect(selected.alternatives.map((track) => track.providerId).toList(), [
         'audius',
-        'jamendo',
+        'wikimedia_commons',
         'soundcloud',
       ]);
     });
