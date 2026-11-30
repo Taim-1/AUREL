@@ -12,6 +12,13 @@ class DownloadsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
     final tracks = controller.downloadedTracks;
+    final redownloadHistory = controller.previouslyDownloadedTracks
+        .where(
+          (track) =>
+              !controller.hasDownloadedCopy(track) &&
+              controller.hasDownloadableSource(track),
+        )
+        .toList(growable: false);
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -98,7 +105,7 @@ class DownloadsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        if (tracks.isEmpty)
+        if (tracks.isEmpty && redownloadHistory.isEmpty)
           Container(
             padding: const EdgeInsets.fromLTRB(22, 30, 22, 28),
             decoration: BoxDecoration(
@@ -141,7 +148,7 @@ class DownloadsScreen extends StatelessWidget {
               ],
             ),
           )
-        else ...[
+        if (tracks.isNotEmpty) ...[
           Row(
             children: [
               const Expanded(
@@ -165,6 +172,43 @@ class DownloadsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           ...tracks.map((track) => TrackTile(track: track, queue: tracks)),
+        ],
+        if (redownloadHistory.isNotEmpty) ...[
+          if (tracks.isNotEmpty) const SizedBox(height: 25),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Download again',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '\${redownloadHistory.length} available',
+                style: const TextStyle(
+                  color: AurelColors.muted,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          const Text(
+            'Your account remembers these downloads. Tap a track to save it on this device again.',
+            style: TextStyle(
+              color: AurelColors.muted,
+              fontSize: 11,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...redownloadHistory.map(
+            (track) => TrackTile(track: track, downloadOnly: true),
+          ),
         ],
       ],
     );
