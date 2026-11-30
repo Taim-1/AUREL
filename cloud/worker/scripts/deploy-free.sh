@@ -6,6 +6,11 @@ DB_NAME="${AUREL_D1_DATABASE_NAME:-aurel-catalog-free}"
 DB_ID="${AUREL_D1_DATABASE_ID:-}"
 BASE_URL="${AUREL_WORKER_BASE_URL:-}"
 
+if [[ ! "$DB_NAME" =~ ^[A-Za-z0-9_-]{1,63}$ ]]; then
+  echo "AUREL_D1_DATABASE_NAME must contain 1-63 letters, digits, underscores or hyphens." >&2
+  exit 2
+fi
+
 if [[ -z "$DB_ID" ]]; then
   cat >&2 <<'EOF'
 Missing AUREL_D1_DATABASE_ID.

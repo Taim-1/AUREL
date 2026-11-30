@@ -39,26 +39,16 @@ manual; AUREL must not enable billing or add a payment method.
 
        npx --yes wrangler@latest d1 create aurel-catalog-free
 
-2. Copy the returned database ID into the local cloud/worker/wrangler.toml
-   by adding:
+2. Copy the returned database ID. Do not add it to the tracked
+   wrangler.toml; the deployment helper writes it only to a temporary,
+   git-ignored configuration file.
 
-       [[d1_databases]]
-       binding = "CATALOG_DB"
-       database_name = "aurel-catalog-free"
-       database_id = "<DATABASE_ID_FROM_CLOUDFLARE>"
-
-   Do not commit credentials. A D1 database ID is an identifier, not a secret,
-   but avoid publishing account-specific configuration unnecessarily.
-
-3. Apply the schema:
-
-       npx --yes wrangler@latest d1 execute aurel-catalog-free --remote --file=migrations/0001_catalog.sql
-
-4. Authenticate Wrangler:
+3. Authenticate Wrangler:
 
        npx --yes wrangler@latest login
 
-5. Deploy through the guarded helper from the repository root. Supply the D1
+4. Deploy through the guarded helper from the repository root. It applies the
+   schema and deploys the Worker in one operation. Supply the D1
    database ID returned by Cloudflare; it is an identifier, not an access token:
 
        AUREL_D1_DATABASE_ID="<DATABASE_ID_FROM_CLOUDFLARE>" \
@@ -75,7 +65,7 @@ manual; AUREL must not enable billing or add a payment method.
        AUREL_WORKER_BASE_URL="https://<worker>.<account>.workers.dev" \
          bash cloud/worker/scripts/deploy-free.sh
 
-6. Verify the Worker manually if you did not set AUREL_WORKER_BASE_URL:
+5. Verify the Worker manually if you did not set AUREL_WORKER_BASE_URL:
 
        curl https://aurel-edge.<your-account-subdomain>.workers.dev/healthz
        curl https://aurel-edge.<your-account-subdomain>.workers.dev/v1/manifest
