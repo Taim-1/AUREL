@@ -1,14 +1,16 @@
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:aurel/data/models/track.dart';
 import 'package:aurel/data/services/download_service.dart';
 
 void main() {
-  group('streaming-only storage policy', () {
+  group('download-first storage policy', () {
     test(
-      'rejects permanent offline audio saving without creating a file',
+      'rejects a URL without an approved provider and permission',
       () async {
         final sandbox = await Directory.systemTemp.createTemp(
           'aurel-stream-only-',
@@ -38,6 +40,47 @@ void main() {
         );
       },
     );
+
+    test('downloads an approved recording and keeps it in private storage', () async {
+      final sandbox = await Directory.systemTemp.createTemp(
+        'aurel-download-success-',
+      );
+      addTearDown(() => sandbox.delete(recursive: true));
+      final documents = Directory('${sandbox.path}/documents');
+      await documents.create(recursive: true);
+
+      final adapter = _AudioRedirectAdapter();
+      final dio = Dio()..httpClientAdapter = adapter;
+      addTearDown(() => dio.close(force: true));
+
+      const track = Track(
+        id: 'audius-download-test',
+        title: 'Test recording',
+        artist: 'AUREL Test',
+        providerId: 'audius',
+        sourceUrl: 'https://audius.co/artist/test-recording',
+        streamUrl: 'https://api.audius.co/v1/tracks/42/stream',
+        downloadUrl:
+            'https://api.audius.co/v1/tracks/42/download?app_name=AUREL',
+        downloadAllowed: true,
+        playbackHeaders: {'x-api-key': 'temporary-key'},
+      );
+
+      final service = DownloadService(
+        dio: dio,
+        documentsDirectoryProvider: () async => documents,
+      );
+      final saved = await service.download(track);
+
+      expect(saved.isDownloaded, isTrue);
+      expect(saved.isLocal, isTrue);
+      expect(saved.canPlay, isTrue);
+      expect(saved.localPath, contains('AUREL Downloads'));
+      expect(await File(saved.localPath!).exists(), isTrue);
+      expect(adapter.requests, hasLength(2));
+      expect(adapter.requests.first.headers['x-api-key'], 'temporary-key');
+      expect(adapter.requests.last.headers['x-api-key'], isNull);
+    });
 
     test('removes only the legacy AUREL-managed download folder', () async {
       final sandbox = await Directory.systemTemp.createTemp(
@@ -406,4 +449,41 @@ void main() {
       expect(await ownedFile.exists(), isFalse);
     });
   });
+}
+
+
+class _AudioRedirectAdapter implements HttpClientAdapter {
+  final List<RequestOptions> requests = [];
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    requests.add(options);
+    if (options.uri.host == 'api.audius.co') {
+      return ResponseBody.fromBytes(
+        const <int>[],
+        302,
+        headers: {
+          Headers.locationHeader: ['https://cdn.audio.example/track.mp3'],
+        },
+      );
+    }
+
+    final signature = List<int>.filled(64, 0)
+      ..setRange(0, 3, const [0x49, 0x44, 0x33]);
+    return ResponseBody.fromBytes(
+      signature,
+      200,
+      headers: {
+        Headers.contentTypeHeader: ['audio/mpeg'],
+        Headers.contentLengthHeader: [signature.length.toString()],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }
