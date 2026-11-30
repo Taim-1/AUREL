@@ -249,7 +249,7 @@ jobs:
             base_sha="$(git rev-parse HEAD^)"
           fi
           mapfile -t dart_files < <(
-            git diff --name-only "$base_sha" "$GITHUB_SHA" |
+            git diff --name-only "$base_sha" HEAD |
               while IFS= read -r file; do
                 case "$file" in
                   lib/*.dart|test/*.dart) echo "$file" ;;
