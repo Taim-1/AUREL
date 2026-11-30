@@ -85,8 +85,6 @@ class MusicCatalogService {
   late final DiscoveryPagination _discoveryPagination = DiscoveryPagination(
     pageSize: pageSize,
     playableSources: const {
-      'Audius',
-      'Openverse discovery',
       'Internet Archive discovery',
       'Open audio discovery',
     },
