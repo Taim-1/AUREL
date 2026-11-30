@@ -162,13 +162,13 @@ void main() {
       () {
         final tracks = List<Track>.generate(
           CloudTrackCodec.maxRecentTracks + 10,
-          (index) => cloudTrack(id: 'audius-$index', title: 'Track $index'),
+          (index) => cloudTrack(id: 'commons-$index', title: 'Track $index'),
         );
 
         final encoded = CloudTrackCodec.encodeRecentHistory(tracks);
 
         expect(encoded, hasLength(CloudTrackCodec.maxRecentTracks));
-        expect(encoded.first['id'], 'audius-0');
+        expect(encoded.first['id'], 'commons-0');
         expect(
           utf8.encode(jsonEncode(encoded)).length,
           lessThanOrEqualTo(CloudTrackCodec.maxHistoryDocumentBytes),
