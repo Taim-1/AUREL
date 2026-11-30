@@ -37,6 +37,10 @@ void main() {
           'artist': 'AUREL Artist',
           'providerId': 'audius',
           'streamUrl': 'https://api.audius.co/v1/tracks/42/stream',
+          'downloadUrl':
+              'https://api.audius.co/v1/tracks/42/download?app_name=AUREL',
+          'downloadAllowed': true,
+          'sourceUrl': 'https://audius.co/artist/track',
           'isDownloaded': false,
           'localPath':
               '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
@@ -52,7 +56,7 @@ void main() {
 
   group('Track.fromJamendo', () {
     test(
-      'maps Jamendo metadata and stream while keeping the API stream-only',
+      'keeps Jamendo stream-only results out of the playable library',
       () {
         final track = Track.fromJamendo({
           'id': 'track-1',
@@ -80,7 +84,7 @@ void main() {
         expect(track.licenseUrl, contains('creativecommons.org'));
         expect(track.recordingId, 'USABC2600001');
         expect(track.providerId, 'jamendo');
-        expect(track.canPlay, isTrue);
+        expect(track.canPlay, isFalse);
       },
     );
 
@@ -187,13 +191,16 @@ void main() {
         'title': 'Unavailable',
         'is_streamable': false,
         'is_downloadable': true,
+        'permalink': 'https://audius.co/artist/unavailable',
         'user': {'name': 'Artist'},
       });
 
-      expect(playable.canPlay, isTrue);
+      expect(playable.canPlay, isFalse);
       expect(playable.downloadAllowed, isFalse);
+      expect(playable.canDownloadDirectly, isFalse);
       expect(blocked.canPlay, isFalse);
       expect(blocked.downloadAllowed, isTrue);
+      expect(blocked.canDownloadDirectly, isTrue);
       expect(blocked.streamUrl, isEmpty);
     });
 
@@ -219,9 +226,11 @@ void main() {
         });
 
         expect(blocked.canPlay, isFalse);
-        expect(blocked.downloadAllowed, isTrue);
-        expect(playable.canPlay, isTrue);
+        expect(blocked.downloadAllowed, isFalse);
+        expect(blocked.downloadUrl, isEmpty);
+        expect(playable.canPlay, isFalse);
         expect(playable.downloadAllowed, isFalse);
+        expect(playable.downloadUrl, isEmpty);
       },
     );
 
@@ -608,7 +617,7 @@ void main() {
 
         expect(track.id, 'jamendo-42');
         expect(track.alternatives, isEmpty);
-        expect(track.canPlay, isTrue);
+        expect(track.canPlay, isFalse);
       },
     );
 
@@ -813,7 +822,7 @@ void main() {
         ],
       );
 
-      expect(primary.canPlay, isTrue);
+      expect(primary.canPlay, isFalse);
       expect(primary.downloadAllowed, isFalse);
       expect(primary.canDownloadDirectly, isFalse);
       // Legacy or malformed records may still contain a Jamendo download
