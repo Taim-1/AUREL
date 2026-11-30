@@ -36,6 +36,8 @@ MusicCatalogService createCatalog() {
     musicBrainz: MusicBrainzService(),
     lastFm: LastFmCatalogService(),
     listenBrainz: ListenBrainzCatalogService(),
+    // Unit tests explicitly simulate a guardian-approved Audius setup.
+    enableAudius: true,
   );
 }
 
@@ -62,8 +64,14 @@ void main() {
             artist: 'Aurel Artist',
             providerId: 'wikimedia_commons',
             providerName: 'Wikimedia Commons',
-            streamUrl: 'https://audio.example/golden-hour.mp3',
-            downloadUrl: 'https://audio.example/golden-hour-download.mp3',
+            streamUrl:
+                'https://upload.wikimedia.org/audio/golden-hour.ogg',
+            downloadUrl:
+                'https://upload.wikimedia.org/audio/golden-hour.ogg',
+            sourceUrl:
+                'https://commons.wikimedia.org/wiki/File:Golden_Hour.ogg',
+            licenseName: 'CC BY-SA 4.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
             downloadAllowed: true,
           ),
         ],
@@ -95,7 +103,9 @@ void main() {
             title: 'Night Drive',
             artist: 'Aurel Artist',
             providerId: 'audius',
-            downloadUrl: 'https://audio.example/alternative.mp3',
+            downloadUrl:
+                'https://api.audius.co/v1/tracks/43/download?app_name=AUREL',
+            sourceUrl: 'https://audius.co/artist/night-drive',
             downloadAllowed: true,
           ),
         ],
@@ -135,7 +145,9 @@ void main() {
             providerId: 'audius',
             providerName: 'Audius',
             recordingMbid: 'recording-empty-id-001',
-            downloadUrl: 'https://audio.example/audius-download.mp3',
+            downloadUrl:
+                'https://api.audius.co/v1/tracks/44/download?app_name=AUREL',
+            sourceUrl: 'https://audius.co/artist/quiet-horizon',
             downloadAllowed: true,
           ),
         ],
