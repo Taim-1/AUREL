@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "\${BASH_SOURCE[0]}")" && pwd)"
-DB_NAME="\${AUREL_D1_DATABASE_NAME:-aurel-catalog-free}"
-DB_ID="\${AUREL_D1_DATABASE_ID:-}"
-BASE_URL="\${AUREL_WORKER_BASE_URL:-}"
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+DB_NAME="${AUREL_D1_DATABASE_NAME:-aurel-catalog-free}"
+DB_ID="${AUREL_D1_DATABASE_ID:-}"
+BASE_URL="${AUREL_WORKER_BASE_URL:-}"
 
 if [[ -z "$DB_ID" ]]; then
   cat >&2 <<'EOF'
@@ -64,7 +64,7 @@ echo "Deploying AUREL Edge on the currently authenticated Cloudflare account..."
 npx --yes wrangler@latest --config "$TMP_CONFIG" deploy
 
 if [[ -n "$BASE_URL" ]]; then
-  BASE_URL="\${BASE_URL%/}"
+  BASE_URL="${BASE_URL%/}"
   echo "Running HTTPS smoke checks..."
   curl --fail --silent --show-error "$BASE_URL/healthz" >/dev/null
   curl --fail --silent --show-error "$BASE_URL/v1/manifest" >/dev/null
