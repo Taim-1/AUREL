@@ -926,14 +926,17 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
     return false;
   }
 
-  final segments = uri.pathSegments;
+  final segments = uri.pathSegments.where((part) => part.isNotEmpty).toList(growable: false);
   final normalizedName = name.trim().toLowerCase();
   if (segments.length != 3 && segments.length != 4) return false;
 
   if (segments.length == 4 && segments[3].isNotEmpty) return false;
   final version = segments[segments.length - 1];
-  if (!RegExp(r'^[0-9]+(\.[0-9]+)*
-).hasMatch(version)) return false;
+  final versionParts = version.split('.');
+  if (versionParts.isEmpty ||
+      versionParts.any((part) => int.tryParse(part) == null)) {
+    return false;
+  }
 
   if (segments.length == 3 && segments[0] == 'licenses') {
     if (segments[1] == 'by') {
