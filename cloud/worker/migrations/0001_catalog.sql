@@ -7,7 +7,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS recordings (
     mbid TEXT PRIMARY KEY NOT NULL CHECK (length(mbid) = 36),
     title TEXT NOT NULL CHECK (length(trim(title)) > 0),
-    title_key TEXT NOT NULL,
+    title_key TEXT NOT NULL CHECK (length(title_key) <= 512),
     artist_credit TEXT NOT NULL DEFAULT '',
     length_ms INTEGER CHECK (length_ms IS NULL OR length_ms >= 0),
     isrcs_json TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(isrcs_json)),

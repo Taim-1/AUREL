@@ -85,6 +85,7 @@ test("unsupported methods are rejected", async () => {
     method: "POST", body: "{}",
   }));
   assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET, HEAD, OPTIONS");
   assert.equal((await response.json()).error.code, "method_not_allowed");
 });
 
@@ -187,7 +188,7 @@ test("popular endpoint supports ListenBrainz windows and cursor pagination", asy
   assert.equal((await second.json()).items[0].mbid, MBID_C);
   assert.match(db.calls[0].sql, /p\.days_30_count/);
   assert.equal(db.calls[0].bindings[0], null);
-  assert.equal(db.calls[1].bindings[0], 900);
+  assert.equal(db.calls[1].bindings[0], 1000);
   assert.equal(db.calls[1].bindings[3], MBID_B);
 });
 

@@ -207,7 +207,7 @@ async function searchCatalogue(request, url, env) {
     if (
       cursor.v !== 1 || cursor.q !== normalizedQuery ||
       typeof cursor.last_title_key !== "string" ||
-      cursor.last_title_key.length > 300 || !isValidMbid(cursor.last_mbid)
+      cursor.last_title_key.length > 512 || !isValidMbid(cursor.last_mbid)
     ) {
       return errorResponse(request, "invalid_cursor",
         "The page cursor does not belong to this search.", 400);
@@ -237,7 +237,7 @@ async function searchCatalogue(request, url, env) {
     const nextCursor = hasMore && lastRow && isValidMbid(lastRow.mbid)
       ? encodeCursor({
           v: 1, q: normalizedQuery,
-          last_title_key: String(lastRow.title_key ?? "").slice(0, 300),
+          last_title_key: String(lastRow.title_key ?? ""),
           last_mbid: lastRow.mbid.toLowerCase(),
         })
       : null;
