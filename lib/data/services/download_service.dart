@@ -81,7 +81,11 @@ class DownloadService {
             followRedirects: false,
             receiveTimeout: const Duration(minutes: 5),
             sendTimeout: const Duration(seconds: 30),
-            headers: track.playbackHeaders,
+            // Never forward source credentials to a different redirect host.
+            headers: currentUri.host.toLowerCase() ==
+                    initialUri.host.toLowerCase()
+                ? track.playbackHeaders
+                : const <String, String>{},
             validateStatus: (status) => status != null && status < 500,
           ),
         );
@@ -110,6 +114,10 @@ class DownloadService {
           response.statusCode! < 200 ||
           response.statusCode! >= 300) {
         throw const DownloadException('The download did not complete.');
+      }
+
+      if (cancelToken?.isCancelled ?? false) {
+        throw const DownloadException('Download cancelled.');
       }
 
       final contentType = response.headers.value('content-type');
