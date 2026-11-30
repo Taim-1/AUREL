@@ -592,6 +592,12 @@ class AurelAccountService {
       'tracks': CloudTrackCodec.encodeRecentHistory(downloadHistory),
       'updatedAt': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
+    // Remove legacy per-track cloud download records only after the new,
+    // rights-checked metadata document is safely stored. Legacy flags alone
+    // cannot prove that a source permits offline copies.
+    await _deleteCollectionDocuments(
+      library.doc('downloads').collection('items'),
+    );
     // Migrate the previous per-track history collection after the compact
     // history document has been written successfully.
     await _replacePlaylistCollection(
