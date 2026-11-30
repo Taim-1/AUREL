@@ -135,6 +135,28 @@ class AudiusService {
         .toList(growable: false);
   }
 
+  /// Adds the configured public API key only for the source request.
+  /// Audius is enabled in production only after the required guardian review.
+  Future<Track> prepareForPlayback(Track track) async {
+    if (track.providerId != 'audius' || !track.canPlay) {
+      throw const AudiusException(
+        'This Audius recording is not approved for AUREL playback.',
+      );
+    }
+    return track.copyWith(playbackHeaders: _headers);
+  }
+
+  /// Prepares the official download endpoint with the same API configuration
+  /// used for catalog requests. The downloader still revalidates the URL.
+  Future<Track> prepareForDownload(Track track) async {
+    if (track.providerId != 'audius' || !track.canDownloadDirectly) {
+      throw const AudiusException(
+        'This Audius recording is not approved for offline download.',
+      );
+    }
+    return track.copyWith(playbackHeaders: _headers);
+  }
+
   String _safeLimit(int value) => value.clamp(1, 100).toString();
   String _safeOffset(int value) => value.clamp(0, 1000000).toString();
 }
