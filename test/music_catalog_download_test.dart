@@ -36,8 +36,6 @@ MusicCatalogService createCatalog() {
     musicBrainz: MusicBrainzService(),
     lastFm: LastFmCatalogService(),
     listenBrainz: ListenBrainzCatalogService(),
-    // Unit tests explicitly simulate a guardian-approved Audius setup.
-    enableAudius: true,
   );
 }
 
@@ -83,7 +81,7 @@ void main() {
       expect(prepared.providerId, 'wikimedia_commons');
       expect(
         prepared.downloadUrl,
-        'https://audio.example/golden-hour-download.mp3',
+        'https://upload.wikimedia.org/audio/golden-hour.ogg',
       );
       expect(prepared.downloadAllowed, isTrue);
       expect(prepared.alternatives, isEmpty);
@@ -99,13 +97,15 @@ void main() {
         downloadAllowed: true,
         alternatives: [
           Track(
-            id: 'audius-43',
+            id: 'ia-43',
             title: 'Night Drive',
             artist: 'Aurel Artist',
-            providerId: 'audius',
+            providerId: 'internet_archive',
             downloadUrl:
-                'https://api.audius.co/v1/tracks/43/download?app_name=AUREL',
-            sourceUrl: 'https://audius.co/artist/night-drive',
+                'https://archive.org/download/night-drive/night-drive.mp3',
+            sourceUrl: 'https://archive.org/details/night-drive',
+            licenseName: 'CC BY 4.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
             downloadAllowed: true,
           ),
         ],
@@ -114,8 +114,11 @@ void main() {
       final prepared = await createCatalog().prepareTrackForDownload(primary);
 
       expect(prepared.id, primary.id);
-      expect(prepared.providerId, 'audius');
-      expect(prepared.downloadUrl, 'https://audio.example/alternative.mp3');
+      expect(prepared.providerId, 'wikimedia_commons');
+      expect(
+        prepared.downloadUrl,
+        'https://upload.wikimedia.org/audio/golden-hour.ogg',
+      );
     });
 
     test('keeps eligible no-ID alternatives from separate providers distinct', () async {
@@ -142,12 +145,14 @@ void main() {
             id: '',
             title: 'Quiet Horizon',
             artist: 'Aurel Artist',
-            providerId: 'audius',
-            providerName: 'Audius',
+            providerId: 'wikimedia_commons',
+            providerName: 'Wikimedia Commons',
             recordingMbid: 'recording-empty-id-001',
-            downloadUrl:
-                'https://api.audius.co/v1/tracks/44/download?app_name=AUREL',
-            sourceUrl: 'https://audius.co/artist/quiet-horizon',
+            downloadUrl: 'https://upload.wikimedia.org/audio/quiet-horizon.ogg',
+            sourceUrl:
+                'https://commons.wikimedia.org/wiki/File:Quiet_Horizon.ogg',
+            licenseName: 'CC BY 4.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
             downloadAllowed: true,
           ),
         ],
@@ -155,8 +160,11 @@ void main() {
 
       final prepared = await createCatalog().prepareTrackForDownload(primary);
 
-      expect(prepared.providerId, 'audius');
-      expect(prepared.downloadUrl, 'https://audio.example/audius-download.mp3');
+      expect(prepared.providerId, 'internet_archive');
+      expect(
+        prepared.downloadUrl,
+        'https://archive.org/download/night-drive/night-drive.mp3',
+      );
       expect(prepared.alternatives, hasLength(1));
       expect(prepared.alternatives.single.providerId, 'jamendo');
       expect(prepared.alternatives.single.canDownloadDirectly, isFalse);
