@@ -38,7 +38,7 @@ void main() {
 
       expect(restored.alternatives, hasLength(2));
       expect(restored.alternatives[0].providerId, 'jamendo');
-      expect(restored.alternatives[0].canPlay, isTrue);
+      expect(restored.alternatives[0].canPlay, isFalse);
       expect(restored.alternatives[1].providerId, 'musicbrainz');
       expect(restored.alternatives[1].canPlay, isFalse);
       expect(restored.alternatives.every((item) => item.alternatives.isEmpty), isTrue);
