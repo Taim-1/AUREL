@@ -701,7 +701,7 @@ void main() {
 
         expect(restored.isDownloaded, isTrue);
         expect(restored.isLocal, isTrue);
-        expect(restored.localPath, endsWith('AUREL Downloads/song.mp3'));
+        expect(restored.localPath, endsWith('AUREL Downloads/song.ogg'));
         expect(restored.playbackUri, startsWith('file:'));
         expect(restored.canPlay, isTrue);
       },
