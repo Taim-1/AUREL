@@ -5,33 +5,99 @@ import '../../core/theme/aurel_theme.dart';
 import '../../data/services/aurel_controller.dart';
 import '../widgets/track_tile.dart';
 
-class ListeningHistoryScreen extends StatelessWidget {
-  const ListeningHistoryScreen({super.key});
+class DownloadsScreen extends StatelessWidget {
+  const DownloadsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
-    final tracks = controller.recentlyPlayed;
+    final tracks = controller.downloadedTracks;
 
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 25, 20, 30),
       children: [
+        Row(
+          children: [
+            const Expanded(
+              child: Text(
+                'Downloads',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.7,
+                ),
+              ),
+            ),
+            Text(
+              '${tracks.length} saved',
+              style: const TextStyle(
+                color: AurelColors.muted,
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
         const Text(
-          'Recently Played',
+          'Full recordings saved inside AUREL and ready to play offline.',
           style: TextStyle(
-            color: Colors.white,
-            fontSize: 29,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.7,
+            color: AurelColors.muted,
+            fontSize: 12,
+            height: 1.5,
           ),
         ),
-        const SizedBox(height: 7),
-        const Text(
-          'Your listening history. Audio streams directly from its authorized source.',
-          style: TextStyle(color: AurelColors.muted, fontSize: 12, height: 1.5),
+        const SizedBox(height: 20),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+          decoration: BoxDecoration(
+            color: AurelColors.surface,
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(color: AurelColors.divider),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.offline_bolt_rounded,
+                color: AurelColors.champagne,
+                size: 22,
+              ),
+              const SizedBox(width: 11),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Offline mode',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13,
+                      ),
+                    ),
+                    SizedBox(height: 3),
+                    Text(
+                      'Play only validated files saved on this device',
+                      style: TextStyle(
+                        color: AurelColors.muted,
+                        fontSize: 10,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch.adaptive(
+                value: controller.offlineMode,
+                onChanged: tracks.isEmpty ? null : controller.setOfflineMode,
+                activeTrackColor: AurelColors.champagne,
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 20),
         if (tracks.isEmpty)
           Container(
             padding: const EdgeInsets.fromLTRB(22, 30, 22, 28),
@@ -43,13 +109,13 @@ class ListeningHistoryScreen extends StatelessWidget {
             child: Column(
               children: [
                 const Icon(
-                  Icons.history_rounded,
+                  Icons.download_for_offline_rounded,
                   color: AurelColors.champagneLight,
-                  size: 38,
+                  size: 39,
                 ),
                 const SizedBox(height: 13),
                 const Text(
-                  'Nothing played yet',
+                  'No downloads yet',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w700,
@@ -58,19 +124,19 @@ class ListeningHistoryScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 7),
                 const Text(
-                  'Songs you stream in AUREL will appear here. The app does not save audio files.',
+                  'Choose Download on a recording when AUREL verifies that its source and licence allow a full offline copy. Stream-only and unverified recordings cannot play.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AurelColors.muted,
                     fontSize: 11,
-                    height: 1.5,
+                    height: 1.55,
                   ),
                 ),
                 const SizedBox(height: 17),
                 FilledButton.icon(
-                  onPressed: () => controller.selectTab(0),
-                  icon: const Icon(Icons.explore_rounded, size: 17),
-                  label: const Text('Explore music'),
+                  onPressed: () => controller.selectTab(1),
+                  icon: const Icon(Icons.search_rounded, size: 17),
+                  label: const Text('Find downloadable music'),
                 ),
               ],
             ),
@@ -80,7 +146,7 @@ class ListeningHistoryScreen extends StatelessWidget {
             children: [
               const Expanded(
                 child: Text(
-                  'Your history',
+                  'Saved on this device',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 17,
@@ -90,19 +156,16 @@ class ListeningHistoryScreen extends StatelessWidget {
               ),
               Text(
                 '${tracks.length} tracks',
-                style: const TextStyle(color: AurelColors.muted, fontSize: 11),
+                style: const TextStyle(
+                  color: AurelColors.muted,
+                  fontSize: 11,
+                ),
               ),
             ],
           ),
           const SizedBox(height: 10),
           ...tracks.map((track) => TrackTile(track: track, queue: tracks)),
         ],
-        const SizedBox(height: 22),
-        const Text(
-          'Streaming-only mode is enabled. AUREL keeps track information and playlists, not downloaded song files.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AurelColors.muted, fontSize: 10, height: 1.5),
-        ),
       ],
     );
   }
