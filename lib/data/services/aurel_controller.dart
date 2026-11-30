@@ -198,22 +198,30 @@ class AurelController extends ChangeNotifier {
     await repository.setAccountScope(account.currentUser?.uid);
     _activeLibraryUid = account.currentUser?.uid;
     favoriteTracks = _sanitizeLibraryTracks(await repository.loadFavorites());
-    // Streaming-only policy: remove legacy AUREL-managed audio files.
-    await downloads.clearManagedDownloads();
-    downloadedTracks = const [];
-    await repository.saveDownloads(const []);
+
+    // Restore only files that still exist inside AUREL's private directory
+    // and pass an audio-signature check. Invalid entries are dropped.
+    final savedDownloads = await repository.loadDownloads();
+    downloadedTracks = await downloads.validateSavedDownloads(savedDownloads);
+    await repository.saveDownloads(downloadedTracks);
+
     recentlyPlayed = _sanitizeLibraryTracks(
       await repository.loadRecentlyPlayed(),
     );
-    previouslyDownloadedTracks = const [];
-    await repository.saveDownloadHistory(const []);
+    previouslyDownloadedTracks = _sanitizeLibraryTracks(
+      await repository.loadDownloadHistory(),
+    );
     playlists = _sanitizeLibraryPlaylists(await repository.loadPlaylists());
     await repository.saveFavorites(favoriteTracks);
     await repository.saveRecentlyPlayed(recentlyPlayed);
+    await repository.saveDownloadHistory(previouslyDownloadedTracks);
     await repository.savePlaylists(playlists);
-    // Offline audio copies are no longer part of the AUREL product.
-    offlineMode = false;
-    await repository.saveOfflineMode(false);
+
+    // Keep the user's offline preference only when at least one valid local
+    // recording is available on this device.
+    offlineMode =
+        await repository.loadOfflineMode() && downloadedTracks.isNotEmpty;
+    await repository.saveOfflineMode(offlineMode);
     if (account.isSignedIn) {
       await restoreCloudLibrary();
     }
@@ -285,7 +293,7 @@ class AurelController extends ChangeNotifier {
         favorites: List<Track>.unmodifiable(favoriteTracks),
         playlists: List<MusicPlaylist>.unmodifiable(playlists),
         recentlyPlayed: List<Track>.unmodifiable(recentlyPlayed),
-        downloadHistory: const [],
+        downloadHistory: List<Track>.unmodifiable(previouslyDownloadedTracks),
       );
     });
   }
@@ -914,17 +922,95 @@ class AurelController extends ChangeNotifier {
     _notifySafely();
   }
 
-  /// Kept as a compatibility guard for old callers; AUREL is online-only.
   Future<void> setOfflineMode(bool enabled) async {
-    offlineMode = false;
-    await repository.saveOfflineMode(false);
-    if (!isLoadingDiscover) await refreshDiscover();
+    if (enabled && downloadedTracks.isEmpty) {
+      offlineMode = false;
+      await repository.saveOfflineMode(false);
+      _notifySafely();
+      return;
+    }
+
+    offlineMode = enabled;
+    await repository.saveOfflineMode(offlineMode);
+    if (!offlineMode && !isLoadingDiscover) {
+      await refreshDiscover();
+    }
     _notifySafely();
   }
 
-  /// Permanent offline audio saving is disabled by AUREL's streaming-only policy.
-  Future<String?> downloadTrack(Track track) async =>
-      'AUREL streams music online and does not save offline audio files.';
+  /// Downloads the selected recording only after the catalogue resolves a
+  /// source that independently satisfies AUREL's download-first policy.
+  /// Returns null on success, otherwise a user-safe error message.
+  Future<String?> downloadTrack(Track track) async {
+    if (hasDownloadedCopy(track)) return null;
+    if (!track.hasDownloadableSource) {
+      return 'This recording does not have a verified download permission.';
+    }
+
+    try {
+      final authorizedSource = await catalog.prepareTrackForDownload(track);
+      final saved = await downloads.download(authorizedSource);
+
+      downloadedTracks = [
+        ...downloadedTracks.where(
+          (existing) =>
+              existing.id != saved.id &&
+              !CatalogIdentity.matches(existing, saved),
+        ),
+        saved,
+      ];
+      await repository.saveDownloads(downloadedTracks);
+
+      // Keep re-download metadata, never local paths or audio bytes, in the
+      // account library and cloud sync.
+      final historyJson = saved.toJson()
+        ..['isDownloaded'] = false
+        ..['localPath'] = null
+        ..['streamUrl'] = ''
+        ..['isPlayable'] = false
+        ..['isMetadataOnly'] = true
+        ..['alternatives'] = const <Map<String, dynamic>>[];
+      final historyRecord = Track.fromJson(historyJson);
+      previouslyDownloadedTracks = [
+        historyRecord,
+        ...previouslyDownloadedTracks.where(
+          (item) => item.id != historyRecord.id,
+        ),
+      ].take(500).toList(growable: false);
+      await repository.saveDownloadHistory(previouslyDownloadedTracks);
+      await syncCloudLibrary();
+      _notifySafely();
+      return null;
+    } catch (error) {
+      return error.toString().replaceFirst('Exception: ', '');
+    }
+  }
+
+  Future<void> removeDownload(Track track) async {
+    final matches = downloadedTracks
+        .where(
+          (saved) =>
+              saved.id == track.id || CatalogIdentity.matches(saved, track),
+        )
+        .toList(growable: false);
+    if (matches.isEmpty) return;
+
+    for (final saved in matches) {
+      await downloads.delete(saved);
+    }
+    downloadedTracks = downloadedTracks
+        .where((saved) => !matches.any(
+          (removed) => removed.localPath == saved.localPath,
+        ))
+        .toList(growable: false);
+    await repository.saveDownloads(downloadedTracks);
+
+    if (downloadedTracks.isEmpty && offlineMode) {
+      offlineMode = false;
+      await repository.saveOfflineMode(false);
+    }
+    _notifySafely();
+  }
 
   bool get hasLyricsApiKey => lyrics.hasApiKey;
 
