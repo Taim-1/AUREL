@@ -40,6 +40,8 @@ The Worker requires an optional binding named CATALOG_DB. If it is absent,
 catalogue endpoints return HTTP 503 and the app can continue using its direct
 provider adapters.
 
+- GET /v1/catalog/stats returns the real row counts and snapshot information
+  for the bounded D1 subset; it never labels that subset as a global count.
 - GET /v1/catalog/search?q=... returns MusicBrainz recording metadata,
   valid MBIDs/ISRCs, and an opaque query-bound cursor.
 - GET /v1/catalog/popular?window=all_time|30d|90d returns metadata joined

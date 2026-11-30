@@ -12,7 +12,7 @@ function request(path, init = {}) {
   return new Request(new URL(path, origin), init);
 }
 
-function fakeDatabase({ searchPages = [], popularPages = [] } = {}) {
+function fakeDatabase({ searchPages = [], popularPages = [], statsPages = [] } = {}) {
   const calls = [];
   return {
     calls,
@@ -22,7 +22,9 @@ function fakeDatabase({ searchPages = [], popularPages = [] } = {}) {
         bind(...values) { this.bindings = values; return this; },
         async all() {
           calls.push({ sql, bindings: this.bindings });
-          const pages = sql.includes("recording_fts MATCH") ? searchPages : popularPages;
+          const pages = sql.includes("AS indexed_musicbrainz_recordings")
+            ? statsPages
+            : sql.includes("recording_fts MATCH") ? searchPages : popularPages;
           return { results: pages.shift() ?? [] };
         },
       };
@@ -95,6 +97,29 @@ test("catalogue endpoints fail closed when no D1 database is bound", async () =>
   assert.equal(search.status, 503);
   assert.equal((await search.json()).error.code, "catalogue_unavailable");
   assert.equal(popular.status, 503);
+});
+
+test("stats reports actual bounded-index counts without claiming a global count", async () => {
+  const db = fakeDatabase({
+    statsPages: [[{
+      indexed_musicbrainz_recordings: 1250,
+      popularity_backed_recordings: 640,
+      source_snapshot_count: 2,
+      latest_source_snapshot: "mbdump-2026-11-29",
+    }]],
+  });
+  const response = await worker.fetch(request("/v1/catalog/stats"), { CATALOG_DB: db });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.index_scope, "bounded_musicbrainz_cc0_metadata_subset");
+  assert.equal(body.indexed_musicbrainz_recordings, 1250);
+  assert.equal(body.popularity_backed_recordings, 640);
+  assert.equal(body.source_snapshot_count, 2);
+  assert.equal(body.latest_source_snapshot, "mbdump-2026-11-29");
+  assert.equal(body.target_unique_recordings, 100000000);
+  assert.equal(body.verified_global_unique_recordings, null);
+  assert.equal(body.global_count_verified, false);
+  assert.equal(body.current_index_status, "partial_bounded_index");
 });
 
 test("search validates query and page size before touching D1", async () => {

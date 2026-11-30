@@ -178,6 +178,56 @@ function manifestResponse(request) {
     : new Response(JSON.stringify(MANIFEST), { status: 200, headers });
 }
 
+
+async function catalogueStats(request, env) {
+  if (!env.CATALOG_DB) {
+    return errorResponse(request, "catalogue_unavailable",
+      "The optional AUREL metadata index is not configured.", 503);
+  }
+
+  const sql = [
+    "SELECT",
+    "(SELECT COUNT(*) FROM recordings) AS indexed_musicbrainz_recordings,",
+    "(SELECT COUNT(*) FROM recording_popularity) AS popularity_backed_recordings,",
+    "(SELECT COUNT(DISTINCT source_snapshot) FROM recordings) AS source_snapshot_count,",
+    "(SELECT MAX(source_snapshot) FROM recordings) AS latest_source_snapshot",
+  ].join(" ");
+
+  try {
+    const result = await env.CATALOG_DB.prepare(sql).all();
+    const row = Array.isArray(result?.results) ? result.results[0] : null;
+    if (!row) {
+      return errorResponse(request, "catalogue_stats_unavailable",
+        "The AUREL metadata index has not returned its statistics.", 503);
+    }
+
+    const indexedCount = Number.isSafeInteger(row.indexed_musicbrainz_recordings)
+      ? row.indexed_musicbrainz_recordings : 0;
+    const popularityCount = Number.isSafeInteger(row.popularity_backed_recordings)
+      ? row.popularity_backed_recordings : 0;
+    const snapshotCount = Number.isSafeInteger(row.source_snapshot_count)
+      ? row.source_snapshot_count : 0;
+
+    return jsonResponse(request, {
+      index_scope: "bounded_musicbrainz_cc0_metadata_subset",
+      indexed_musicbrainz_recordings: indexedCount,
+      popularity_backed_recordings: popularityCount,
+      source_snapshot_count: snapshotCount,
+      latest_source_snapshot: typeof row.latest_source_snapshot === "string"
+        ? row.latest_source_snapshot : null,
+      target_unique_recordings: 100000000,
+      verified_global_unique_recordings: null,
+      global_count_verified: false,
+      current_index_status: indexedCount > 0 ? "partial_bounded_index" : "empty",
+    }, 200, {
+      "cache-control": "public, max-age=30, s-maxage=60, stale-while-revalidate=30",
+    });
+  } catch {
+    return errorResponse(request, "catalogue_stats_failed",
+      "The AUREL metadata index could not read its statistics.", 503);
+  }
+}
+
 async function searchCatalogue(request, url, env) {
   if (!env.CATALOG_DB) {
     return errorResponse(request, "catalogue_unavailable",
@@ -370,6 +420,7 @@ export default {
       }, 200, { "cache-control": "no-store" });
     }
     if (path === "/v1/manifest") return manifestResponse(request);
+    if (path === "/v1/catalog/stats") return catalogueStats(request, env);
     if (path === "/v1/catalog/search") return searchCatalogue(request, url, env);
     if (path === "/v1/catalog/popular") return popularCatalogue(request, url, env);
     return errorResponse(request, "not_found",

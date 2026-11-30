@@ -73,6 +73,10 @@ local auth/configuration files.
 
 GET /healthz returns a minimal health status.
 
+GET /v1/catalog/stats returns actual counts for the optional bounded D1 index,
+its source snapshots and popularity-backed rows. The global 100-million count
+remains null because this database is only a partial MusicBrainz metadata subset.
+
 GET /v1/manifest returns provider roles, zero-billing policy and the truthful
 catalogue state. The 100-million value is only a target. The verified global
 count remains null until a complete, auditable global identity set exists.
