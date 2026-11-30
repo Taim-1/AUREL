@@ -147,7 +147,7 @@ class DownloadsScreen extends StatelessWidget {
                 ),
               ],
             ),
-          )
+          ),
         if (tracks.isNotEmpty) ...[
           Row(
             children: [
