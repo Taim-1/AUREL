@@ -6,14 +6,19 @@ import 'package:path_provider/path_provider.dart';
 import '../models/track.dart';
 
 class DownloadService {
-  DownloadService({Future<Directory> Function()? documentsDirectoryProvider})
-    : _documentsDirectoryProvider =
-          documentsDirectoryProvider ?? getApplicationDocumentsDirectory;
+  DownloadService({
+    Dio? dio,
+    Future<Directory> Function()? documentsDirectoryProvider,
+  }) : _dio = dio ?? Dio(),
+       _documentsDirectoryProvider =
+           documentsDirectoryProvider ?? getApplicationDocumentsDirectory;
 
+  final Dio _dio;
   final Future<Directory> Function() _documentsDirectoryProvider;
 
-  /// AUREL uses streaming-only playback and does not persist offline audio.
-  /// This guard also blocks requests made by legacy callers.
+  /// Saves only a source that has already passed the item-level download
+  /// policy. Redirects are followed manually so HTTPS is enforced at every
+  /// hop and partial/error responses never enter the offline library.
   Future<Track> download(
     Track track, {
     CancelToken? cancelToken,
@@ -22,9 +27,157 @@ class DownloadService {
     if (cancelToken?.isCancelled ?? false) {
       throw const DownloadException('Download cancelled.');
     }
-    throw const DownloadException(
-      'AUREL streams audio and does not save offline music files.',
+    if (!track.canDownloadDirectly) {
+      throw const DownloadException(
+        'This recording does not have a verified AUREL download permission.',
+      );
+    }
+
+    final initialUri = Uri.tryParse(track.downloadUrl.trim());
+    if (initialUri == null || !isSecureDownloadUri(initialUri)) {
+      throw const DownloadException('The download URL is not secure.');
+    }
+
+    final root = await _documentsDirectoryProvider();
+    final directory = Directory(
+      '${root.path}${Platform.pathSeparator}AUREL Downloads',
     );
+    await directory.create(recursive: true);
+    final resolvedDirectory = await directory.resolveSymbolicLinks();
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final safeId = track.id
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_')
+        .replaceAll(RegExp(r'^\.+'), '')
+        .trim();
+    final fileStem = 'aurel_${safeId.isEmpty ? 'track' : safeId}_$timestamp';
+    final temporaryFile = File(
+      '$resolvedDirectory${Platform.pathSeparator}.$fileStem.part',
+    );
+
+    var currentUri = initialUri;
+    try {
+      Response<dynamic>? response;
+      for (var redirectCount = 0; redirectCount <= 5; redirectCount++) {
+        if (cancelToken?.isCancelled ?? false) {
+          throw const DownloadException('Download cancelled.');
+        }
+        if (!isSecureDownloadUri(currentUri)) {
+          throw const DownloadException(
+            'The download server redirected to an insecure address.',
+          );
+        }
+
+        if (await temporaryFile.exists()) {
+          await temporaryFile.delete();
+        }
+
+        response = await _dio.download(
+          currentUri.toString(),
+          temporaryFile.path,
+          cancelToken: cancelToken,
+          deleteOnError: true,
+          onReceiveProgress: onProgress,
+          options: Options(
+            followRedirects: false,
+            receiveTimeout: const Duration(minutes: 5),
+            sendTimeout: const Duration(seconds: 30),
+            headers: track.playbackHeaders,
+            validateStatus: (status) => status != null && status < 500,
+          ),
+        );
+
+        final status = response.statusCode ?? 0;
+        if (status >= 200 && status < 300) break;
+
+        const redirects = {301, 302, 303, 307, 308};
+        if (!redirects.contains(status)) {
+          throw DownloadException(
+            'The source refused the download (HTTP $status).',
+          );
+        }
+        if (redirectCount == 5) {
+          throw const DownloadException(
+            'The download source redirected too many times.',
+          );
+        }
+
+        final location = response.headers.value('location');
+        currentUri = resolveSecureDownloadRedirect(currentUri, location);
+      }
+
+      if (response == null ||
+          response.statusCode == null ||
+          response.statusCode! < 200 ||
+          response.statusCode! >= 300) {
+        throw const DownloadException('The download did not complete.');
+      }
+
+      final contentType = response.headers.value('content-type');
+      if (!isAllowedAudioContentType(contentType)) {
+        throw const DownloadException(
+          'The source did not return an audio file.',
+        );
+      }
+      if (!await temporaryFile.exists() || await temporaryFile.length() < 4) {
+        throw const DownloadException('The downloaded audio file is empty.');
+      }
+
+      final handle = await temporaryFile.open();
+      late final List<int> header;
+      try {
+        header = await handle.read(64);
+      } finally {
+        await handle.close();
+      }
+      final extension = audioFileExtensionFromSignature(header);
+      if (extension == null) {
+        throw const DownloadException(
+          'The downloaded content is not a supported audio recording.',
+        );
+      }
+
+      final destination = File(
+        '$resolvedDirectory${Platform.pathSeparator}$fileStem.$extension',
+      );
+      final savedFile = await temporaryFile.rename(destination.path);
+      final canonicalPath = await savedFile.resolveSymbolicLinks();
+      if (!isWithinAurelDownloadsDirectory(
+        canonicalPath,
+        resolvedDirectory,
+      )) {
+        await File(canonicalPath).delete();
+        throw const DownloadException(
+          'The downloaded file could not be stored in AUREL private storage.',
+        );
+      }
+
+      return track.copyWith(
+        isDownloaded: true,
+        localPath: canonicalPath,
+      );
+    } catch (error) {
+      if (await temporaryFile.exists()) {
+        try {
+          await temporaryFile.delete();
+        } on FileSystemException {
+          // A concurrent cancellation or cleanup may already have removed it.
+        }
+      }
+      if (error is DownloadException) rethrow;
+      if (error is DioException) {
+        if (error.type == DioExceptionType.cancel ||
+            (cancelToken?.isCancelled ?? false)) {
+          throw const DownloadException('Download cancelled.');
+        }
+        final status = error.response?.statusCode;
+        throw DownloadException(
+          status == null
+              ? 'The download failed. Check your connection and try again.'
+              : 'The download source returned HTTP $status.',
+        );
+      }
+      rethrow;
+    }
   }
 
   /// Removes only the private folder used by older AUREL offline downloads.
