@@ -74,6 +74,22 @@ test("manifest supports ETag and HEAD requests", async () => {
   assert.equal(await head.text(), "");
 });
 
+test("manifest distinguishes a configured D1 binding without claiming an imported index", async () => {
+  const db = fakeDatabase();
+  const response = await worker.fetch(request("/v1/manifest"), { CATALOG_DB: db });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("etag"), 'W/"aurel-edge-manifest-v2-d1-configured"');
+  const body = await response.json();
+  assert.equal(body.catalogue.current_index_status, "configured_unverified");
+  assert.equal(body.catalogue.verified_global_unique_recordings, null);
+  assert.equal(body.catalogue.verified_global_count_available, false);
+
+  const cached = await worker.fetch(request("/v1/manifest", {
+    headers: { "if-none-match": 'W/"aurel-edge-manifest-v2-d1-configured"' },
+  }), { CATALOG_DB: db });
+  assert.equal(cached.status, 304);
+});
+
 test("CORS preflight is handled without touching D1", async () => {
   const response = await worker.fetch(request("/v1/catalog/search?q=lana", {
     method: "OPTIONS",
