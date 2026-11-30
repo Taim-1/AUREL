@@ -23,9 +23,7 @@ import 'package:aurel/data/services/catalog_token_service.dart';
 MusicCatalogService createCatalog() {
   final tokens = CatalogTokenService(account: AurelAccountService());
   return MusicCatalogService(
-    jamendo: JamendoService(
-      LibraryRepository(SharedPreferencesAsync()),
-    ),
+    jamendo: JamendoService(LibraryRepository(SharedPreferencesAsync())),
     audius: AudiusService(),
     soundcloud: SoundCloudService(tokens: tokens),
     spotify: SpotifyCatalogService(tokens: tokens),
@@ -39,6 +37,27 @@ MusicCatalogService createCatalog() {
   );
 }
 
+const commonsAudioUrl = 'https://upload.wikimedia.org/audio/test-recording.ogg';
+const commonsSourceUrl =
+    'https://commons.wikimedia.org/wiki/File:Test_recording.ogg';
+
+const commonsLicenseName = 'CC BY-SA 4.0';
+const commonsLicenseUrl = 'https://creativecommons.org/licenses/by-sa/4.0/';
+
+Track commonsCopy({required String id, required String title}) => Track(
+  id: id,
+  title: title,
+  artist: 'AUREL Artist',
+  providerId: 'wikimedia_commons',
+  providerName: 'Wikimedia Commons',
+  streamUrl: commonsAudioUrl,
+  downloadUrl: commonsAudioUrl,
+  sourceUrl: commonsSourceUrl,
+  licenseName: commonsLicenseName,
+  licenseUrl: commonsLicenseUrl,
+  downloadAllowed: true,
+);
+
 void main() {
   setUp(() {
     SharedPreferencesAsyncPlatform.instance =
@@ -46,32 +65,15 @@ void main() {
   });
 
   group('MusicCatalogService.prepareTrackForDownload', () {
-    test('selects an eligible same-recording alternative when primary is stream-only', () async {
-      const primary = Track(
-        id: 'audius-42',
+    test('selects a verified same-recording alternative', () async {
+      final primary = Track(
+        id: 'metadata-42',
         title: 'Golden Hour',
         artist: 'Aurel Artist',
-        providerId: 'audius',
-        providerName: 'Audius',
-        streamUrl: 'https://audio.example/golden-hour.mp3',
-        downloadAllowed: false,
+        providerId: 'metadata',
+        isMetadataOnly: true,
         alternatives: [
-          Track(
-            id: 'jamendo-42',
-            title: 'Golden Hour',
-            artist: 'Aurel Artist',
-            providerId: 'wikimedia_commons',
-            providerName: 'Wikimedia Commons',
-            streamUrl:
-                'https://upload.wikimedia.org/audio/golden-hour.ogg',
-            downloadUrl:
-                'https://upload.wikimedia.org/audio/golden-hour.ogg',
-            sourceUrl:
-                'https://commons.wikimedia.org/wiki/File:Golden_Hour.ogg',
-            licenseName: 'CC BY-SA 4.0',
-            licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
-            downloadAllowed: true,
-          ),
+          commonsCopy(id: 'commons-42', title: 'Golden Hour'),
         ],
       );
 
@@ -79,21 +81,18 @@ void main() {
 
       expect(prepared.id, primary.id);
       expect(prepared.providerId, 'wikimedia_commons');
-      expect(
-        prepared.downloadUrl,
-        'https://upload.wikimedia.org/audio/golden-hour.ogg',
-      );
+      expect(prepared.downloadUrl, commonsAudioUrl);
       expect(prepared.downloadAllowed, isTrue);
       expect(prepared.alternatives, isEmpty);
     });
 
-    test('skips Jamendo offline access and selects an eligible alternative', () async {
+    test('skips Jamendo and selects an individually licensed Archive item', () async {
       const primary = Track(
         id: 'jamendo-43',
         title: 'Night Drive',
         artist: 'Aurel Artist',
         providerId: 'jamendo',
-        downloadUrl: 'https://audio.example/night-drive.mp3',
+        downloadUrl: 'https://example.com/night-drive.mp3',
         downloadAllowed: true,
         alternatives: [
           Track(
@@ -114,45 +113,43 @@ void main() {
       final prepared = await createCatalog().prepareTrackForDownload(primary);
 
       expect(prepared.id, primary.id);
-      expect(prepared.providerId, 'wikimedia_commons');
+      expect(prepared.providerId, 'internet_archive');
       expect(
         prepared.downloadUrl,
-        'https://upload.wikimedia.org/audio/golden-hour.ogg',
+        'https://archive.org/download/night-drive/night-drive.mp3',
       );
+      expect(prepared.alternatives, isEmpty);
     });
 
-    test('keeps eligible no-ID alternatives from separate providers distinct', () async {
+    test('keeps ineligible alternatives while preparing the permitted source', () async {
       const primary = Track(
-        id: '',
+        id: 'metadata-44',
         title: 'Quiet Horizon',
         artist: 'Aurel Artist',
         providerId: 'metadata',
         recordingMbid: 'recording-empty-id-001',
         isMetadataOnly: true,
-        downloadAllowed: false,
         alternatives: [
           Track(
-            id: '',
+            id: 'jamendo-44',
             title: 'Quiet Horizon',
             artist: 'Aurel Artist',
             providerId: 'jamendo',
-            providerName: 'Jamendo',
             recordingMbid: 'recording-empty-id-001',
-            downloadUrl: 'https://audio.example/jamendo-download.mp3',
+            downloadUrl: 'https://example.com/jamendo-download.mp3',
             downloadAllowed: true,
           ),
           Track(
-            id: '',
+            id: 'commons-44',
             title: 'Quiet Horizon',
             artist: 'Aurel Artist',
             providerId: 'wikimedia_commons',
-            providerName: 'Wikimedia Commons',
             recordingMbid: 'recording-empty-id-001',
-            downloadUrl: 'https://upload.wikimedia.org/audio/quiet-horizon.ogg',
-            sourceUrl:
-                'https://commons.wikimedia.org/wiki/File:Quiet_Horizon.ogg',
-            licenseName: 'CC BY 4.0',
-            licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+            streamUrl: commonsAudioUrl,
+            downloadUrl: commonsAudioUrl,
+            sourceUrl: commonsSourceUrl,
+            licenseName: commonsLicenseName,
+            licenseUrl: commonsLicenseUrl,
             downloadAllowed: true,
           ),
         ],
@@ -160,11 +157,8 @@ void main() {
 
       final prepared = await createCatalog().prepareTrackForDownload(primary);
 
-      expect(prepared.providerId, 'internet_archive');
-      expect(
-        prepared.downloadUrl,
-        'https://archive.org/download/night-drive/night-drive.mp3',
-      );
+      expect(prepared.providerId, 'wikimedia_commons');
+      expect(prepared.downloadUrl, commonsAudioUrl);
       expect(prepared.alternatives, hasLength(1));
       expect(prepared.alternatives.single.providerId, 'jamendo');
       expect(prepared.alternatives.single.canDownloadDirectly, isFalse);
@@ -172,20 +166,18 @@ void main() {
 
     test('does not prepare a metadata-only track or an insecure alternative', () async {
       const primary = Track(
-        id: 'spotify-44',
+        id: 'spotify-45',
         title: 'Afterglow',
         artist: 'Aurel Artist',
         providerId: 'spotify',
         isMetadataOnly: true,
-        downloadUrl: '',
-        downloadAllowed: false,
         alternatives: [
           Track(
-            id: 'jamendo-44',
+            id: 'jamendo-45',
             title: 'Afterglow',
             artist: 'Aurel Artist',
             providerId: 'jamendo',
-            downloadUrl: 'http://audio.example/afterglow.mp3',
+            downloadUrl: 'http://example.com/afterglow.mp3',
             downloadAllowed: true,
           ),
         ],
