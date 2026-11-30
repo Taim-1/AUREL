@@ -68,12 +68,16 @@ class OpenverseService {
           'The open music catalogue returned an unreadable result.',
         );
       }
+      // Openverse does not verify the underlying source's licence.
+      // Keep results for identification only; the app model never exposes
+      // their media URLs as playable or downloadable.
       return raw
           .whereType<Map>()
-          .map((item) => Track.fromOpenverse(
-                Map<String, dynamic>.from(item),
-              ))
-          .where((track) => track.canPlay)
+          .map(
+            (item) => Track.fromOpenverse(
+              Map<String, dynamic>.from(item),
+            ),
+          )
           .toList(growable: false);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
