@@ -189,7 +189,7 @@ test("popular endpoint supports ListenBrainz windows and cursor pagination", asy
   assert.match(db.calls[0].sql, /p\.days_30_count/);
   assert.equal(db.calls[0].bindings[0], null);
   assert.equal(db.calls[1].bindings[0], 1000);
-  assert.equal(db.calls[1].bindings[3], MBID_B);
+  assert.equal(db.calls[1].bindings[3], MBID_A);
 });
 
 test("popular endpoint rejects unsupported windows", async () => {

@@ -356,8 +356,12 @@ export default {
       });
     }
     if (!["GET", "HEAD"].includes(request.method)) {
-      return errorResponse(request, "method_not_allowed",
-        "AUREL Edge accepts GET, HEAD and OPTIONS requests only.", 405);
+      return jsonResponse(request, {
+        error: {
+          code: "method_not_allowed",
+          message: "AUREL Edge accepts GET, HEAD and OPTIONS requests only.",
+        },
+      }, 405, { allow: "GET, HEAD, OPTIONS" });
     }
 
     if (path === "/healthz") {
