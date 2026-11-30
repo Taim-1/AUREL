@@ -13,11 +13,13 @@ class TrackTile extends StatelessWidget {
     required this.track,
     this.queue,
     this.compact = false,
+    this.downloadOnly = false,
   });
 
   final Track track;
   final List<Track>? queue;
   final bool compact;
+  final bool downloadOnly;
 
   Future<void> _openReference(
     BuildContext context,
@@ -244,6 +246,15 @@ class TrackTile extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(17),
       onTap: () async {
+        if (downloadOnly) {
+          final error = await controller.downloadTrack(track);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(error ?? 'Downloaded to AUREL')),
+            );
+          }
+          return;
+        }
         if (!controller.hasPlayableSource(track)) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
@@ -366,7 +377,14 @@ class TrackTile extends StatelessWidget {
                 ),
               ],
             ),
-            const Icon(Icons.chevron_right_rounded, color: AurelColors.muted),
+            Icon(
+              downloadOnly
+                  ? Icons.download_for_offline_rounded
+                  : Icons.chevron_right_rounded,
+              color: downloadOnly
+                  ? AurelColors.champagne
+                  : AurelColors.muted,
+            ),
           ],
         ),
       ),
