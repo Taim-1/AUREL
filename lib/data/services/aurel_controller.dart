@@ -818,6 +818,7 @@ class AurelController extends ChangeNotifier {
         saved.localPath == track.localPath &&
         saved.isDownloaded &&
         saved.isLocal &&
+        saved.canDownloadDirectly &&
         saved.canPlay,
   );
 
