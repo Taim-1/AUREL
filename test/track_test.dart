@@ -35,12 +35,15 @@ void main() {
           'id': 'online-favorite',
           'title': 'Online favorite',
           'artist': 'AUREL Artist',
-          'providerId': 'audius',
-          'streamUrl': 'https://api.audius.co/v1/tracks/42/stream',
+          'providerId': 'wikimedia_commons',
+          'streamUrl':
+              'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
           'downloadUrl':
-              'https://api.audius.co/v1/tracks/42/download?app_name=AUREL',
+              'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
           'downloadAllowed': true,
-          'sourceUrl': 'https://audius.co/artist/track',
+          'sourceUrl': 'https://commons.wikimedia.org/wiki/File:Audio.ogg',
+          'licenseName': 'CC BY-SA 4.0',
+          'licenseUrl': 'https://creativecommons.org/licenses/by-sa/4.0/',
           'isDownloaded': false,
           'localPath':
               '/data/user/0/com.aurel.aurel/files/AUREL Downloads/missing.mp3',
@@ -48,7 +51,10 @@ void main() {
 
         expect(restored.isDownloaded, isFalse);
         expect(restored.localPath, isNull);
-        expect(restored.streamUrl, 'https://api.audius.co/v1/tracks/42/stream');
+        expect(
+          restored.streamUrl,
+          'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
+        );
         expect(restored.canPlay, isTrue);
       },
     );
@@ -199,9 +205,11 @@ void main() {
       expect(playable.downloadAllowed, isFalse);
       expect(playable.canDownloadDirectly, isFalse);
       expect(blocked.canPlay, isFalse);
-      expect(blocked.downloadAllowed, isTrue);
-      expect(blocked.canDownloadDirectly, isTrue);
+      expect(blocked.downloadAllowed, isFalse);
+      expect(blocked.canDownloadDirectly, isFalse);
       expect(blocked.streamUrl, isEmpty);
+      expect(playable.isMetadataOnly, isTrue);
+      expect(blocked.isMetadataOnly, isTrue);
     });
 
     test(
@@ -235,7 +243,7 @@ void main() {
     );
 
     test(
-      'Openverse only enables playback and downloads for permitted reusable licenses',
+      'Openverse licence metadata is not accepted as independent rights verification',
       () {
         final by = Track.fromOpenverse({
           'id': 'open-by',
@@ -259,8 +267,11 @@ void main() {
           'category': 'music',
         });
 
-        expect(by.canPlay, isTrue);
-        expect(by.downloadAllowed, isTrue);
+        expect(by.canPlay, isFalse);
+        expect(by.isMetadataOnly, isTrue);
+        expect(by.streamUrl, isEmpty);
+        expect(by.downloadUrl, isEmpty);
+        expect(by.downloadAllowed, isFalse);
         expect(by.licenseName, 'by');
         expect(by.attribution, contains('Composer'));
         expect(nc.canPlay, isFalse);
