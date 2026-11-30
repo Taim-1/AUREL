@@ -128,10 +128,12 @@ class AudiusService {
         'The music catalogue returned an unreadable track list.',
       );
     }
+    // API flags indicate endpoint availability, not AUREL's rights to
+    // retain an offline copy. Preserve search metadata without audio URLs.
     return raw
         .whereType<Map>()
         .map((item) => Track.fromAudius(Map<String, dynamic>.from(item)))
-        .where((track) => track.id != 'audius-' && track.canPlay)
+        .where((track) => track.id != 'audius-')
         .toList(growable: false);
   }
 
