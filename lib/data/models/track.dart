@@ -939,9 +939,9 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
 
     if (!isPlayable) return false;
 
-    // Online listening is permitted only when this same recording also has
-    // an eligible offline-download source. Stream-only sources never play.
-    return _isSecureHttpsUrl(streamUrl) && hasDownloadableSource;
+    // This source itself must be download-eligible. Do not borrow a
+    // different provider's permission for a stream-only URL.
+    return _isSecureHttpsUrl(streamUrl) && canDownloadDirectly;
   }
 
   String get playbackUri {
