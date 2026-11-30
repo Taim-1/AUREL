@@ -21,8 +21,8 @@ A stream-only recording is metadata-only in AUREL. It must not be sent to the pl
 
 | Provider | AUREL use | Download-first decision | Required evidence / limitation |
 |---|---|---|---|
-| Audius | Conditional audio source | Allow only when the API reports `is_downloadable=true` and the official download endpoint is available; playback additionally requires `is_streamable=true`. | This is not a blanket licence for every recording. Preserve the creator/source page and verify the current API Terms and each track's permission. Audius Terms require prior parent/legal-guardian permission for users aged 13–17; keep integration disabled until that permission and the terms review are completed. |
-| Openverse | Discovery of openly licensed music | Allow only CC BY, CC BY-SA, CC0, or Public Domain Mark records with a direct HTTPS audio file. | Openverse is a metadata search service, not the rights owner. Verify the original source page, file licence, and host terms before enabling an item. Keep required creator, source, and licence attribution. |
+| Audius | Metadata discovery only; audio disabled | Do not play or download Audius audio until AUREL's use is cleared under the current API Terms and Open Music License and the exact creator/item permissions support persistent offline copies. | `is_downloadable=true` and an API download endpoint show technical availability, not by themselves a transferable right for AUREL to store and redistribute a local copy. Creator licences and API/OML terms must be reviewed together. Audius Terms require prior parent/legal-guardian permission for users aged 13–18; keep the integration disabled until guardian review and legal clearance. |
+| Openverse | Metadata discovery only; audio disabled | Do not use Openverse-returned media URLs for playback or downloads until an independent source-page and host-terms verifier exists. | Openverse explicitly says it does not verify the licensing status of indexed works. Its returned licence field is discovery metadata, not rights clearance. AUREL must independently verify the original item and hosting service, and also satisfy Openverse attribution requirements before any future use. |
 | Internet Archive | Discovery of open audio items | Allow only public audio files with a recognized CC BY, CC BY-SA, CC0, or Public Domain Mark licence on the item. | An item being downloadable from Internet Archive is not proof of reuse rights. Check item metadata and the specific file; reject unknown, missing, non-audio, private, or unsupported rights statements. |
 | Wikimedia Commons | Open audio files | Allow only direct HTTPS audio files with CC BY, CC BY-SA, CC0, or Public Domain Mark metadata. | Retain creator, file description page, and licence attribution. Recheck the individual media page and licence, not only search-result text. |
 | Jamendo | Not an audio source in AUREL's downloadable catalogue | Do not play or download through the Jamendo API. | Its API Terms prohibit applications designed to offer offline access. Keep it out of the playable/downloadable pool. |
@@ -59,13 +59,14 @@ This rule intentionally reduces the playable catalogue. It does not create right
 
 ## Official terms and documentation to recheck before release
 
+- Audius API docs: https://docs.audius.co/api/
+- Audius Terms of Use: https://audius.co/documents/TermsOfUse.pdf
+- Audius API/Open Music License update: https://blog.audius.co/posts/audius-terms-of-service-update
+- Openverse Terms: https://docs.openverse.org/terms_of_service
 - Jamendo API Terms: https://devportal.jamendo.com/api_terms_of_use
 - SoundCloud API Terms: https://developers.soundcloud.com/docs/api/terms-of-use
 - SoundCloud Public API guidance: https://help.soundcloud.com/hc/en-us/articles/115003446727-SoundCloud-Public-APIs
-- Audius API: https://docs.audius.co/api/
-- Audius Terms of Use: https://audius.co/documents/TermsOfUse.pdf
 - Openverse API: https://api.openverse.org/v1/
-- Openverse Terms: https://docs.openverse.org/terms_of_service
 - Internet Archive rights guidance: https://archivesupport.zendesk.com/hc/en-us/articles/360014759692-Rights
 - Wikimedia Commons reuse guidance: https://commons.wikimedia.org/wiki/Commons:Reuse
 
