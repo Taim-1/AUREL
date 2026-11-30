@@ -48,7 +48,7 @@ Track recording({
 
 void main() {
   group('LocalTrackPriority', () {
-    final onlineJamendo = recording(
+    final onlineCommons = recording(
       id: 'commons-21',
       providerId: 'wikimedia_commons',
       providerName: 'Wikimedia Commons',
@@ -81,7 +81,7 @@ void main() {
     );
 
     test('selects an AUREL download ahead of an online stream', () {
-      final selected = LocalTrackPriority.preferLocalCopy(onlineJamendo, [
+      final selected = LocalTrackPriority.preferLocalCopy(onlineCommons, [
         savedDownload,
       ]);
 
@@ -91,13 +91,13 @@ void main() {
       expect(selected.canPlay, isTrue);
     });
 
-    test('retains the online recording as an automatic recovery source', () {
-      final selected = LocalTrackPriority.preferLocalCopy(onlineJamendo, [
+    test('retains the permitted online recording as a recovery source', () {
+      final selected = LocalTrackPriority.preferLocalCopy(onlineCommons, [
         savedDownload,
       ]);
 
       expect(selected.alternatives, hasLength(1));
-      expect(selected.alternatives.single.id, 'jamendo-21');
+      expect(selected.alternatives.single.id, 'commons-21');
       expect(selected.alternatives.single.providerId, 'wikimedia_commons');
       expect(selected.alternatives.single.canPlay, isTrue);
     });
@@ -111,7 +111,7 @@ void main() {
         artist: 'Aurel Ensemble',
         isPlayable: false,
         isMetadataOnly: true,
-        alternatives: [onlineJamendo],
+        alternatives: [onlineCommons],
       );
 
       expect(
@@ -124,7 +124,7 @@ void main() {
       ]);
 
       expect(selected.id, 'download-51');
-      expect(selected.alternatives.single.id, 'jamendo-21');
+      expect(selected.alternatives.single.id, 'commons-21');
     });
 
     test('recognizes a saved download only when its file still exists', () {
@@ -139,12 +139,12 @@ void main() {
       );
 
       expect(
-        LocalTrackPriority.findLocalCopy(onlineJamendo, [brokenDownload]),
+        LocalTrackPriority.findLocalCopy(onlineCommons, [brokenDownload]),
         isNull,
       );
       expect(
-        LocalTrackPriority.preferLocalCopy(onlineJamendo, [brokenDownload]).id,
-        'jamendo-21',
+        LocalTrackPriority.preferLocalCopy(onlineCommons, [brokenDownload]).id,
+        'commons-21',
       );
     });
 
@@ -160,12 +160,12 @@ void main() {
       );
 
       expect(
-        LocalTrackPriority.findLocalCopy(onlineJamendo, [externalFile]),
+        LocalTrackPriority.findLocalCopy(onlineCommons, [externalFile]),
         isNull,
       );
       expect(
-        LocalTrackPriority.preferLocalCopy(onlineJamendo, [externalFile]).id,
-        'jamendo-21',
+        LocalTrackPriority.preferLocalCopy(onlineCommons, [externalFile]).id,
+        'commons-21',
       );
     });
 
@@ -197,14 +197,19 @@ void main() {
       );
     });
 
-    test('keeps no-ID alternatives from different providers distinct', () {
+    test('keeps only verified downloadable sources in local playback fallbacks', () {
       final onlineWithoutId = recording(
         id: '',
         providerId: 'wikimedia_commons',
         providerName: 'Wikimedia Commons',
         title: 'Quiet Horizon',
         artist: 'Aurel Ensemble',
-        streamUrl: 'https://audio.example/jamendo.mp3',
+        streamUrl: 'https://upload.wikimedia.org/audio/quiet-horizon.ogg',
+        downloadUrl: 'https://upload.wikimedia.org/audio/quiet-horizon.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Quiet_Horizon.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
         recordingMbid: 'recording-no-id-001',
       );
       final audiusAlternative = recording(
@@ -245,12 +250,11 @@ void main() {
       );
 
       expect(selected.isLocal, isTrue);
-      expect(selected.alternatives.map((item) => item.providerId).toSet(), {
-        'wikimedia_commons',
-        'audius',
-        'soundcloud',
-      });
-      expect(selected.alternatives, hasLength(3));
+      expect(
+        selected.alternatives.map((item) => item.providerId).toSet(),
+        {'wikimedia_commons'},
+      );
+      expect(selected.alternatives, hasLength(1));
     });
 
     test('never substitutes a different recording version', () {
@@ -266,7 +270,7 @@ void main() {
       );
 
       expect(
-        LocalTrackPriority.findLocalCopy(onlineJamendo, [liveVersion]),
+        LocalTrackPriority.findLocalCopy(onlineCommons, [liveVersion]),
         isNull,
       );
     });
@@ -287,7 +291,7 @@ void main() {
           recordingId: 'USABC2600001',
         );
 
-        final selected = LocalTrackPriority.preferLocalCopy(onlineJamendo, [
+        final selected = LocalTrackPriority.preferLocalCopy(onlineCommons, [
           sparseDownload,
         ]);
 
@@ -314,7 +318,7 @@ void main() {
         recordingIsrcs: ['USABC2600002'],
         alternatives: [localAlternative],
       );
-      final onlineWithIsrc = onlineJamendo.copyWith(
+      final onlineWithIsrc = onlineCommons.copyWith(
         recordingIsrcs: ['USABC2600004'],
       );
 
@@ -331,7 +335,7 @@ void main() {
       expect(selected.recordingId, 'USABC2600001');
     });
 
-    test('keeps fallback sources in deterministic AUREL priority order', () {
+    test('drops unsupported providers from local playback fallbacks', () {
       final audius = recording(
         id: 'audius-21',
         providerId: 'audius',
@@ -351,15 +355,14 @@ void main() {
         recordingId: 'USABC2600001',
       );
       final selected = LocalTrackPriority.preferLocalCopy(
-        onlineJamendo.copyWith(alternatives: [soundcloud, audius]),
+        onlineCommons.copyWith(alternatives: [soundcloud, audius]),
         [savedDownload],
       );
 
-      expect(selected.alternatives.map((track) => track.providerId).toList(), [
-        'audius',
-        'wikimedia_commons',
-        'soundcloud',
-      ]);
+      expect(
+        selected.alternatives.map((track) => track.providerId).toList(),
+        ['wikimedia_commons'],
+      );
     });
   });
 }
