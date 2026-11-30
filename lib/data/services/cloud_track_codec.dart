@@ -67,8 +67,9 @@ class CloudTrackCodec {
         _approvedDownloadProviders.contains(selectedSource.providerId) &&
         selectedSource.canDownloadDirectly;
     final canPersistPlayback = canPersistDownload &&
-        selectedSource.canPlay &&
-        _safePublicUrl(selectedSource.streamUrl).isNotEmpty;
+        selectedSource!.canPlay &&
+        _safePublicUrl(selectedSource!.streamUrl).isNotEmpty &&
+        _safePublicUrl(selectedSource.downloadUrl).isNotEmpty;
     final base = (selectedSource ?? track).toJson();
 
     // Preserve the best presentation metadata without mixing rights or URLs
