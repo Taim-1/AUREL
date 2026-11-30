@@ -99,8 +99,8 @@ class MusicCatalogService {
   bool _isProviderEnabled(Track candidate) {
     switch (candidate.providerId.toLowerCase()) {
       case 'audius':
-        return enableAudius;
       case 'openverse':
+        return false;
       case 'internet_archive':
       case 'wikimedia_commons':
         return true;
