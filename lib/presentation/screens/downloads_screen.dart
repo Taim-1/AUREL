@@ -188,7 +188,7 @@ class DownloadsScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                '\${redownloadHistory.length} available',
+                '${redownloadHistory.length} available',
                 style: const TextStyle(
                   color: AurelColors.muted,
                   fontSize: 11,
