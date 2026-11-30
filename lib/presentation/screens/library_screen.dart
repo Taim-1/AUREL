@@ -168,7 +168,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               _LibraryTab(
                 label: 'Downloads',
                 selected: _selectedTab == 5,
-                onTap: () => setState(() => _selectedTab = 5),
+                onTap: () => controller.selectTab(3),
               ),
             ],
           ),
@@ -365,73 +365,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
             )
           else
             ...recent.map((track) => TrackTile(track: track, queue: recent)),
-        ] else if (_selectedTab == 5) ...[
-          _LibrarySectionHeading(
-            title: 'Downloads',
-            count: '${downloads.length} tracks stored on this device',
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
-            decoration: BoxDecoration(
-              color: AurelColors.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AurelColors.divider),
-            ),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.offline_bolt_rounded,
-                  color: AurelColors.champagne,
-                ),
-                const SizedBox(width: 11),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Offline mode',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 13,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Play only recordings saved inside AUREL',
-                        style: TextStyle(
-                          color: AurelColors.muted,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Switch.adaptive(
-                  value: controller.offlineMode,
-                  onChanged: downloads.isEmpty
-                      ? null
-                      : controller.setOfflineMode,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          if (downloads.isEmpty)
-            _LibraryEmptyState(
-              title: _query.isEmpty
-                  ? 'Your offline library is empty'
-                  : 'No downloaded matches',
-              message: _query.isEmpty
-                  ? 'Download a recording from its track menu. AUREL only enables playback when that recording has a verified offline download permission.'
-                  : 'Try another title, artist or album name.',
-              action: _query.isEmpty ? null : 'Clear search',
-              onTap: _query.isEmpty ? null : _clearSearch,
-            )
-          else
-            ...downloads.map(
-              (track) => TrackTile(track: track, queue: downloads),
-            ),
         ],
       ],
     );
