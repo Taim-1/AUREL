@@ -2,19 +2,19 @@ import 'dart:convert';
 
 import '../models/track.dart';
 
-/// Sanitizes personal-library tracks before they leave the device.
+/// Sanitizes personal-library metadata before it leaves the device.
 ///
-/// Audio bytes, local file paths, offline download locations and credentialed
-/// playback URLs are installation/provider state, not cloud-library data.
+/// Audio bytes and local paths never leave the device. Stable, public
+/// download metadata may be synced so a user can revalidate and download the
+/// same recording again after reinstalling AUREL.
 class CloudTrackCodec {
   const CloudTrackCodec._();
 
   static const int maxRecentTracks = 100;
   static const int maxHistoryDocumentBytes = 700 * 1024;
 
-  static const Set<String> _stablePublicPlaybackProviders = {
+  static const Set<String> _approvedDownloadProviders = {
     'audius',
-    'jamendo',
     'openverse',
     'internet_archive',
     'wikimedia_commons',
@@ -50,45 +50,86 @@ class CloudTrackCodec {
     'policy',
   };
 
-  /// Returns a compact, safe representation for a cloud favourite or playlist.
-  ///
-  /// Only a public HTTPS playback URL from a known provider can be retained,
-  /// and only when it has no credential/expiry parameters and the source
-  /// record is currently playable. SoundCloud is excluded because its
-  /// authorization headers are ephemeral and are intentionally never stored.
+  /// Encodes one recording using a source that is actually eligible for
+  /// AUREL's download-first policy. Metadata can be preserved when no source
+  /// qualifies, but no stream or download URL is invented.
   static Map<String, dynamic> toCloudJson(Track track) {
-    final json = track.toJson();
-    final persistPlaybackUrl = _mayPersistPlaybackUrl(track);
+    final candidates = <Track>[track, ...track.alternatives];
+    final source = candidates.cast<Track?>().firstWhere(
+      (candidate) =>
+          candidate != null &&
+          _approvedDownloadProviders.contains(candidate.providerId) &&
+          candidate.canDownloadDirectly,
+      orElse: () => null,
+    );
+    final selectedSource = source;
+    final canPersistDownload = selectedSource != null &&
+        _approvedDownloadProviders.contains(selectedSource.providerId) &&
+        selectedSource.canDownloadDirectly;
+    final canPersistPlayback = canPersistDownload &&
+        selectedSource.canPlay &&
+        _safePublicUrl(selectedSource.streamUrl).isNotEmpty;
+    final base = (selectedSource ?? track).toJson();
 
-    json['streamUrl'] = persistPlaybackUrl ? track.streamUrl : '';
-    json['artworkUrl'] = _safePublicUrl(track.artworkUrl);
-    json['sourceUrl'] = _safePublicUrl(track.sourceUrl);
-    json['downloadUrl'] = '';
-    json['downloadAllowed'] = false;
-    json['isDownloaded'] = false;
-    json['localPath'] = null;
-    json['isPlayable'] = persistPlaybackUrl;
-    json['alternatives'] = const <Map<String, dynamic>>[];
+    // Preserve the best presentation metadata without mixing rights or URLs
+    // between different source records.
+    base['id'] = track.id;
+    base['title'] = track.title;
+    base['artist'] = track.artist;
+    base['album'] = track.album;
+    base['durationMs'] = track.durationMs;
+    base['artworkUrl'] = _safePublicUrl(
+      track.artworkUrl.isNotEmpty
+          ? track.artworkUrl
+          : (selectedSource?.artworkUrl ?? ''),
+    );
+    base['streamUrl'] = canPersistPlayback
+        ? _safePublicUrl(selectedSource!.streamUrl)
+        : '';
+    base['downloadUrl'] = canPersistDownload
+        ? _safePublicUrl(selectedSource!.downloadUrl)
+        : '';
+    base['downloadAllowed'] = canPersistDownload &&
+        _safePublicUrl(selectedSource!.downloadUrl).isNotEmpty;
+    base['licenseUrl'] = canPersistDownload
+        ? _safeLicenseUrl(selectedSource!.licenseUrl)
+        : '';
+    base['licenseName'] =
+        canPersistDownload ? selectedSource!.licenseName : '';
+    base['attribution'] =
+        canPersistDownload ? selectedSource!.attribution : '';
+    base['sourceUrl'] = canPersistDownload
+        ? _safePublicUrl(selectedSource!.sourceUrl)
+        : '';
+    base['recordingId'] = track.recordingId.isNotEmpty
+        ? track.recordingId
+        : (selectedSource?.recordingId ?? '');
+    base['recordingIsrcs'] = track.recordingIsrcs.isNotEmpty
+        ? track.recordingIsrcs
+        : (selectedSource?.recordingIsrcs ?? const <String>[]);
+    base['recordingMbid'] = track.recordingMbid.isNotEmpty
+        ? track.recordingMbid
+        : (selectedSource?.recordingMbid ?? '');
+    base['isDownloaded'] = false;
+    base['localPath'] = null;
+    base['isPlayable'] = canPersistPlayback;
+    base['isPreviewOnly'] = false;
+    base['isMetadataOnly'] = !canPersistDownload;
+    base['alternatives'] = const <Map<String, dynamic>>[];
 
-    // Track.toJson intentionally omits playbackHeaders. Remove any legacy
-    // field if an older cached object or malformed source record supplied one.
-    json.remove('playbackHeaders');
-    return json;
+    // Never persist short-lived authorization headers or request tokens.
+    base.remove('playbackHeaders');
+    return base;
   }
 
-  /// Restores legacy/local/cloud JSON through the same streaming-only
-  /// policy. Old offline flags, local paths, signed URLs and credential headers
-  /// cannot re-enter the player after reinstall or account migration.
+  /// Restores cloud metadata through the same fail-closed capability checks.
   static Track fromCloudJson(Map<String, dynamic> source) {
-    // Track.fromJson deliberately discards legacy offline flags and local
-    // paths. Detect the legacy download marker before parsing so an old
-    // downloaded file cannot be mistaken for a fresh online stream source.
     final restored = Track.fromLibraryJson(source);
     return Track.fromJson(toCloudJson(restored));
   }
 
-  /// Encodes newest-first listening history while keeping below Firestore's
-  /// 1 MiB single-document limit with room for document/index overhead.
+  /// Encodes newest-first listening/download history below Firestore's
+  /// single-document size limit. No audio bytes or local file paths are added.
   static List<Map<String, dynamic>> encodeRecentHistory(
     Iterable<Track> tracks,
   ) {
@@ -102,15 +143,17 @@ class CloudTrackCodec {
     return List<Map<String, dynamic>>.unmodifiable(encoded);
   }
 
-  static bool _mayPersistPlaybackUrl(Track track) {
-    if (!track.canPlay || track.isDownloaded || track.isMetadataOnly) {
-      return false;
+  static String _safeLicenseUrl(String value) {
+    final normalized = value.trim();
+    final uri = Uri.tryParse(normalized);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.toLowerCase() != 'creativecommons.org' ||
+        uri.userInfo.isNotEmpty ||
+        uri.hasFragment) {
+      return '';
     }
-    if (!_stablePublicPlaybackProviders.contains(track.providerId)) {
-      return false;
-    }
-
-    return _safePublicUrl(track.streamUrl).isNotEmpty;
+    return uri.toString();
   }
 
   static String _safePublicUrl(String value) {
