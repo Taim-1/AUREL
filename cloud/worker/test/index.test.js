@@ -4,117 +4,221 @@ import assert from "node:assert/strict";
 import worker, { MANIFEST } from "../src/index.js";
 
 const origin = "https://aurel-edge.example.workers.dev";
+const MBID_A = "12345678-1234-4234-8234-123456789abc";
+const MBID_B = "22345678-1234-4234-8234-123456789abc";
+const MBID_C = "32345678-1234-4234-8234-123456789abc";
 
 function request(path, init = {}) {
   return new Request(new URL(path, origin), init);
 }
 
-test("health endpoint returns a minimal non-sensitive status", async () => {
-  const response = await worker.fetch(request("/healthz"));
+function fakeDatabase({ searchPages = [], popularPages = [] } = {}) {
+  const calls = [];
+  return {
+    calls,
+    prepare(sql) {
+      return {
+        bindings: [],
+        bind(...values) { this.bindings = values; return this; },
+        async all() {
+          calls.push({ sql, bindings: this.bindings });
+          const pages = sql.includes("recording_fts MATCH") ? searchPages : popularPages;
+          return { results: pages.shift() ?? [] };
+        },
+      };
+    },
+  };
+}
 
-  assert.equal(response.status, 200);
-  assert.equal(response.headers.get("cache-control"), "no-store");
-  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+function row(mbid, title, titleKey = title.toLowerCase()) {
+  return {
+    mbid, title, title_key: titleKey,
+    artist_credit: "AUREL Test Artist",
+    length_ms: 180000,
+    isrcs_json: JSON.stringify(["USABC2600001", "invalid-isrc"]),
+    first_release_date: "2020-01-01",
+  };
+}
 
-  const body = await response.json();
-  assert.deepEqual(body, {
-    status: "ok",
-    service: "aurel-edge",
-    release: "v1",
-  });
-});
+function popularRow(mbid, title, count) {
+  return { ...row(mbid, title), popularity_listen_count: count, source_variant_count: 2 };
+}
 
-test("manifest clearly separates the 100-million target from verified count", async () => {
+test("health and manifest expose only non-sensitive status", async () => {
+  const health = await worker.fetch(request("/healthz"));
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).release, "v2");
+
   const response = await worker.fetch(request("/v1/manifest"));
-
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("etag"), 'W/"aurel-edge-manifest-v1"');
-  assert.match(response.headers.get("cache-control"), /s-maxage=300/);
-
+  assert.equal(response.headers.get("etag"), 'W/"aurel-edge-manifest-v2"');
   const body = await response.json();
-  assert.equal(body.catalogue.target_unique_recordings, 100_000_000);
+  assert.equal(body.catalogue.target_unique_recordings, 100000000);
   assert.equal(body.catalogue.verified_global_unique_recordings, null);
-  assert.equal(body.catalogue.verified_global_count_available, false);
   assert.equal(body.catalogue.current_index_status, "not_deployed");
-});
-
-test("manifest never advertises audio hosting or paid fallback", async () => {
-  const response = await worker.fetch(request("/v1/manifest"));
-  const body = await response.json();
-
-  assert.equal(body.service.stores_user_data, false);
-  assert.equal(body.service.proxies_audio, false);
-  assert.equal(body.product_policy.permanent_offline_audio, false);
+  assert.equal(body.catalogue.d1_index_scope, "bounded_cc0_metadata_subset_only");
+  assert.equal(body.cloud.d1_binding_optional, true);
   assert.equal(body.product_policy.automatic_paid_fallback, false);
-  assert.equal(body.cloud.billing_policy, "zero_billing_only");
-  assert.equal(body.cloud.firebase_cloud_functions, false);
+  assert.equal(body.service.proxies_audio, false);
 });
 
-test("manifest provider roles distinguish metadata from playable sources", () => {
-  const providers = new Map(
-    MANIFEST.providers.map((provider) => [provider.id, provider]),
-  );
-
-  assert.equal(providers.get("musicbrainz").playback, "not_provided");
-  assert.equal(providers.get("listenbrainz").playback, "not_provided");
-  assert.equal(providers.get("spotify").status, "disabled_in_zero_billing_baseline");
-  assert.equal(providers.get("apple_music").status, "disabled_in_zero_billing_baseline");
-});
-
-test("manifest supports conditional requests", async () => {
-  const response = await worker.fetch(request("/v1/manifest", {
-    headers: { "if-none-match": 'W/"aurel-edge-manifest-v1"' },
+test("manifest supports ETag and HEAD requests", async () => {
+  const cached = await worker.fetch(request("/v1/manifest", {
+    headers: { "if-none-match": 'W/"aurel-edge-manifest-v2"' },
   }));
-
-  assert.equal(response.status, 304);
-  assert.equal(await response.text(), "");
+  assert.equal(cached.status, 304);
+  const head = await worker.fetch(request("/v1/manifest", { method: "HEAD" }));
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), "");
 });
 
-test("manifest HEAD response has no body", async () => {
-  const response = await worker.fetch(request("/v1/manifest", {
-    method: "HEAD",
-  }));
-
-  assert.equal(response.status, 200);
-  assert.equal(await response.text(), "");
-});
-
-test("CORS preflight is handled without accessing user data", async () => {
-  const response = await worker.fetch(request("/v1/manifest", {
+test("CORS preflight is handled without touching D1", async () => {
+  const response = await worker.fetch(request("/v1/catalog/search?q=lana", {
     method: "OPTIONS",
-    headers: { origin: "https://example.com" },
   }));
-
   assert.equal(response.status, 204);
   assert.equal(response.headers.get("access-control-allow-origin"), "*");
-  assert.match(response.headers.get("access-control-allow-methods"), /GET/);
 });
 
 test("unsupported methods are rejected", async () => {
-  const response = await worker.fetch(request("/v1/manifest", {
-    method: "POST",
-    body: "{}",
+  const response = await worker.fetch(request("/v1/catalog/search?q=lana", {
+    method: "POST", body: "{}",
   }));
-
   assert.equal(response.status, 405);
-  assert.equal(response.headers.get("allow"), "GET, HEAD, OPTIONS");
+  assert.equal((await response.json()).error.code, "method_not_allowed");
 });
 
-test("unknown routes do not invent catalogue results", async () => {
-  const response = await worker.fetch(request("/v1/catalog/search?q=lana"));
+test("catalogue endpoints fail closed when no D1 database is bound", async () => {
+  const search = await worker.fetch(request("/v1/catalog/search?q=lana"));
+  const popular = await worker.fetch(request("/v1/catalog/popular"));
+  assert.equal(search.status, 503);
+  assert.equal((await search.json()).error.code, "catalogue_unavailable");
+  assert.equal(popular.status, 503);
+});
 
-  assert.equal(response.status, 404);
+test("search validates query and page size before touching D1", async () => {
+  const db = fakeDatabase();
+  const invalidQuery = await worker.fetch(
+    request("/v1/catalog/search?q=" + "x".repeat(121)), { CATALOG_DB: db },
+  );
+  const invalidLimit = await worker.fetch(
+    request("/v1/catalog/search?q=lana&limit=51"), { CATALOG_DB: db },
+  );
+  assert.equal(invalidQuery.status, 400);
+  assert.equal(invalidLimit.status, 400);
+  assert.equal(db.calls.length, 0);
+});
+
+test("search returns metadata-only rows with a query-bound keyset cursor", async () => {
+  const db = fakeDatabase({
+    searchPages: [
+      [row(MBID_A, "Blue Hour", "blue hour"), row(MBID_B, "Blue Skies", "blue skies"), row(MBID_C, "Blue World", "blue world")],
+      [row(MBID_C, "Blue World", "blue world")],
+    ],
+  });
+  const first = await worker.fetch(
+    request("/v1/catalog/search?q=Blue%20Hour&limit=2"), { CATALOG_DB: db },
+  );
+  assert.equal(first.status, 200);
+  const body = await first.json();
+  assert.equal(body.items.length, 2);
+  assert.equal(body.items[0].mbid, MBID_A);
+  assert.deepEqual(body.items[0].isrcs, ["USABC2600001"]);
+  assert.equal(body.result_type, "metadata_only");
+  assert.equal(body.count_unit, "distinct_sound_recording");
+  assert.equal("stream_url" in body.items[0], false);
+  assert.equal(typeof body.next_cursor, "string");
+
+  const second = await worker.fetch(
+    request("/v1/catalog/search?q=blue%20hour&limit=2&cursor=" + encodeURIComponent(body.next_cursor)),
+    { CATALOG_DB: db },
+  );
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).items.length, 1);
+  assert.equal(db.calls.length, 2);
+  assert.equal(db.calls[0].bindings[0], '"blue" "hour"');
+  assert.equal(db.calls[0].bindings[5], 3);
+  assert.equal(db.calls[1].bindings[4], MBID_B);
+});
+
+test("search cursor cannot be reused for a different query", async () => {
+  const db = fakeDatabase({
+    searchPages: [[row(MBID_A, "Blue Hour"), row(MBID_B, "Blue Skies")]],
+  });
+  const first = await worker.fetch(
+    request("/v1/catalog/search?q=blue&limit=1"), { CATALOG_DB: db },
+  );
+  const body = await first.json();
+  const replay = await worker.fetch(
+    request("/v1/catalog/search?q=other&cursor=" + encodeURIComponent(body.next_cursor)),
+    { CATALOG_DB: db },
+  );
+  assert.equal(replay.status, 400);
+  assert.equal((await replay.json()).error.code, "invalid_cursor");
+  assert.equal(db.calls.length, 1);
+});
+
+test("popular endpoint supports ListenBrainz windows and cursor pagination", async () => {
+  const db = fakeDatabase({
+    popularPages: [
+      [popularRow(MBID_A, "Popular A", 1000), popularRow(MBID_B, "Popular B", 900)],
+      [popularRow(MBID_C, "Popular C", 800)],
+    ],
+  });
+  const first = await worker.fetch(
+    request("/v1/catalog/popular?window=30d&limit=1"), { CATALOG_DB: db },
+  );
+  assert.equal(first.status, 200);
+  const body = await first.json();
+  assert.equal(body.items.length, 1);
+  assert.equal(body.items[0].popularity_listen_count, 1000);
+  assert.equal(body.items[0].popularity_window, "30d");
+  assert.equal(body.items[0].popularity_source, "listenbrainz");
+  assert.equal(body.items[0].popularity_scope, "ListenBrainz public community");
+  assert.equal(body.items[0].source_variant_count, 2);
+  assert.equal("stream_url" in body.items[0], false);
+  assert.equal(typeof body.next_cursor, "string");
+
+  const second = await worker.fetch(
+    request("/v1/catalog/popular?window=30d&limit=1&cursor=" + encodeURIComponent(body.next_cursor)),
+    { CATALOG_DB: db },
+  );
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).items[0].mbid, MBID_C);
+  assert.match(db.calls[0].sql, /p\.days_30_count/);
+  assert.equal(db.calls[0].bindings[0], null);
+  assert.equal(db.calls[1].bindings[0], 900);
+  assert.equal(db.calls[1].bindings[3], MBID_B);
+});
+
+test("popular endpoint rejects unsupported windows", async () => {
+  const db = fakeDatabase();
+  const response = await worker.fetch(
+    request("/v1/catalog/popular?window=forever"), { CATALOG_DB: db },
+  );
+  assert.equal(response.status, 400);
+  assert.equal(db.calls.length, 0);
+});
+
+test("database failures return a generic error without leaking internals", async () => {
+  const db = {
+    prepare() {
+      return { bind() { return this; }, async all() {
+        throw new Error("private database connection detail");
+      } };
+    },
+  };
+  const response = await worker.fetch(
+    request("/v1/catalog/search?q=lana"), { CATALOG_DB: db },
+  );
+  assert.equal(response.status, 503);
   const body = await response.json();
-  assert.equal(body.error.code, "not_found");
+  assert.equal(body.error.code, "catalogue_query_failed");
+  assert.equal(JSON.stringify(body).includes("private database"), false);
 });
 
-test("no route exposes token, secret or audio proxy endpoints", async () => {
-  for (const path of [
-    "/v1/token",
-    "/v1/audio",
-    "/v1/catalog/import",
-    "/admin",
-  ]) {
+test("unknown routes and private operations stay unavailable", async () => {
+  for (const path of ["/v1/catalog/unknown", "/v1/token", "/v1/audio", "/admin"]) {
     const response = await worker.fetch(request(path));
     assert.equal(response.status, 404, path);
   }

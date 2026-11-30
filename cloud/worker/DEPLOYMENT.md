@@ -1,15 +1,23 @@
 # AUREL Edge Worker deployment
 
-This Worker is a stateless, read-only edge service. It exposes a health endpoint and a cacheable product/provider policy manifest. It does not store user data, catalogue records, credentials or audio.
+The Worker provides public, read-only catalogue endpoints and a health/policy
+manifest. It never proxies audio, stores user data, or makes metadata playable.
+The catalogue endpoints require an optional Cloudflare D1 binding named
+CATALOG_DB. Without that binding, they return an honest HTTP 503 response.
 
-## Free-only deployment boundary
+## Permanent zero-billing boundary
 
-- Use the Cloudflare Workers Free plan only.
-- Do not add a paid plan, paid add-ons, R2 buckets, D1 databases or paid fallback.
-- Do not attach a payment method or enable automatic billing.
-- The Worker contains no secrets and requires no environment variables.
-- If the free Workers quota is exhausted, the quota response is accepted; AUREL must not move traffic to a paid host automatically.
-- This Worker is not a database and does not make the 100-million-record target true. It explicitly returns verified_global_unique_recordings as null while no complete audited index is deployed.
+- Use Cloudflare Workers Free and D1 Free only.
+- Do not attach a payment method, enable a paid plan, create R2 storage, or add
+  automatic billing or a paid fallback.
+- Do not use trial credits as a production dependency.
+- When a free quota is exhausted, preserve local app functionality and degrade
+  the cloud-only feature. Never retry through a paid service.
+- D1 is a small bounded metadata index, not a 100-million-record database.
+  The free storage allocation is insufficient for a full index with useful
+  metadata and indexes.
+- The Worker does not fetch provider audio, follow stream URLs, store audio, or
+  expose provider tokens.
 
 ## Local verification
 
@@ -18,60 +26,98 @@ Requires Node.js 22 or later:
     cd cloud/worker
     npm test
 
-No package install is needed for the tests; Node's built-in test runner is used.
+The tests use an in-memory D1-compatible fake and do not require Cloudflare
+credentials or a deployed database.
 
-## Deploy
+## Create and bind the optional D1 database
 
-1. Create or use a Cloudflare account and verify that the account can deploy a Worker on the Free plan.
-2. Install Node.js 22 or later.
-3. Authenticate Wrangler:
+These steps create a resource in the Cloudflare account. They are intentionally
+manual; AUREL must not enable billing or add a payment method.
+
+1. In the Cloudflare dashboard, create a D1 database on the Free plan named
+   aurel-catalog-free, or use the CLI:
+
+       npx --yes wrangler@latest d1 create aurel-catalog-free
+
+2. Copy the returned database ID into the local cloud/worker/wrangler.toml
+   by adding:
+
+       [[d1_databases]]
+       binding = "CATALOG_DB"
+       database_name = "aurel-catalog-free"
+       database_id = "<DATABASE_ID_FROM_CLOUDFLARE>"
+
+   Do not commit credentials. A D1 database ID is an identifier, not a secret,
+   but avoid publishing account-specific configuration unnecessarily.
+
+3. Apply the schema:
+
+       npx --yes wrangler@latest d1 execute aurel-catalog-free --remote --file=migrations/0001_catalog.sql
+
+4. Authenticate Wrangler and deploy from cloud/worker:
 
        npx --yes wrangler@latest login
-
-4. From this directory, deploy the Worker:
-
        npx --yes wrangler@latest deploy
 
-5. Keep the workers.dev endpoint enabled. The configuration intentionally defines no custom domain or paid add-on.
-6. Verify:
+5. Verify the Worker:
 
        curl https://aurel-edge.<your-account-subdomain>.workers.dev/healthz
        curl https://aurel-edge.<your-account-subdomain>.workers.dev/v1/manifest
+       curl "https://aurel-edge.<your-account-subdomain>.workers.dev/v1/catalog/search?q=lana"
 
-Do not paste Cloudflare API tokens into chat or repository files. Wrangler's interactive login stores authentication locally; never commit its local configuration or credentials.
+Do not paste Cloudflare tokens, account credentials or private keys into chat or
+GitHub. Wrangler's interactive login stores authentication locally; never commit
+local auth/configuration files.
 
 ## API
 
-### GET /healthz
+GET /healthz returns a minimal health status.
 
-Returns a minimal service status. The response is no-store.
+GET /v1/manifest returns provider roles, zero-billing policy and the truthful
+catalogue state. The 100-million value is only a target. The verified global
+count remains null until a complete, auditable global identity set exists.
 
-### GET /v1/manifest
+GET /v1/catalog/search?q=<query>&limit=<1..50>&cursor=<opaque> searches the
+optional D1 FTS5 index. It accepts one to eight words, returns metadata-only
+MusicBrainz recording entities and uses an opaque, query-bound keyset cursor.
+It never returns audio URLs or playback flags. Only valid MBIDs and ISRCs are
+emitted.
 
-Returns the public AUREL product policy, provider roles, deployment constraints and catalogue count status. The response has an ETag and may be cached briefly.
+GET /v1/catalog/popular?window=<all_time|30d|90d>&limit=<1..50>&cursor=<opaque>
+returns recording metadata joined to aggregated ListenBrainz public-community
+counts. These are ListenBrainz community listen events, not worldwide streams
+and not additional songs. The response is metadata-only.
 
-verified_global_unique_recordings is deliberately null until a complete, reproducible index is deployed. target_unique_recordings is a goal, not a measured count.
+If CATALOG_DB is not bound, catalogue endpoints return 503 with
+catalogue_unavailable. Database failures also return a generic 503 without
+exposing internal details. Free-quota exhaustion must be handled as a degraded
+cloud feature; the app can continue federated provider search where providers
+are reachable.
 
-### HEAD and OPTIONS
+## Methods and security
 
-Supported for health/manifest discovery and browser preflight. All POST/PUT/PATCH/DELETE methods are rejected.
+- GET, HEAD and OPTIONS are supported; public writes are not exposed.
+- Unknown routes return 404 and unsupported methods return 405.
+- SQL parameters are bound; dynamic SQL identifiers are selected from a fixed
+  allowlist.
+- Search cursors are bounded and tied to the normalized query or popularity
+  window. They are pagination hints, not authorization tokens.
+- Public responses contain no user data, provider secrets, signed media URLs or
+  audio bytes.
+- Keep required source attribution in the client/source metadata where needed.
 
-Unknown routes return 404. This Worker does not implement catalogue search, audio proxying, token exchange or database writes. Search and audio continue to use provider adapters directly, subject to each provider's current terms and per-recording playback rights.
+## Data ingestion scope and limits
 
-## Architecture and limits
+The D1 schema accepts only CC0 MusicBrainz core recording metadata fields. FTS
+triggers synchronize the text index with recording rows. Popularity rows store
+aggregate counts only; no ListenBrainz usernames, user IDs, raw listens or event
+timestamps are imported into D1.
 
-- Stateless Worker: no KV, D1, R2, queue, durable object or database binding.
-- No user sessions, account records, device identifiers or personal data.
-- No audio proxy, signed URL forwarding, DRM handling or external provider token storage.
-- CORS is open only because both endpoints are public and contain no private information.
-- Security headers reject content embedding and disable referrer sharing.
-- The Worker is a small control-plane endpoint, not the music data plane.
+AUREL has not populated this D1 database, imported a production snapshot or
+verified a global unique count. The existing PostgreSQL bulk importers remain
+portable engineering tools and are not an automatic D1 ingestion pipeline.
+Do not attempt to import a huge dump through ad hoc SQL batches and do not
+describe this small D1 cache as the 100-million index.
 
-The current Cloudflare Free quotas are finite and can change. Review Cloudflare's official limits before deployment:
-
-- https://developers.cloudflare.com/workers/platform/limits/
-- https://developers.cloudflare.com/workers/platform/pricing/
-
-## Deployment status
-
-The Worker source and Node tests are committed to GitHub and tested in CI. The Worker is not deployed until the account owner deploys it from a Free-plan Cloudflare account. No credentials are required from the user in chat.
+The Worker remains undeployed until the account owner creates and binds the
+optional D1 database and deploys it. No account credentials are needed in chat.

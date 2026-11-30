@@ -3,3 +3,13 @@ main = "src/index.js"
 compatibility_date = "2026-11-29"
 workers_dev = true
 preview_urls = false
+
+# Optional D1 binding. Create a Free-plan database first, then add:
+#
+# [[d1_databases]]
+# binding = "CATALOG_DB"
+# database_name = "aurel-catalog-free"
+# database_id = "<DATABASE_ID_FROM_CLOUDFLARE>"
+#
+# Keep this binding absent until the account owner has created the D1 database.
+# No billing or payment method is required or permitted by AUREL.
