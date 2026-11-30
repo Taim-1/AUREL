@@ -14,8 +14,6 @@ class CloudTrackCodec {
   static const int maxHistoryDocumentBytes = 700 * 1024;
 
   static const Set<String> _approvedDownloadProviders = {
-    'audius',
-    'openverse',
     'internet_archive',
     'wikimedia_commons',
   };
