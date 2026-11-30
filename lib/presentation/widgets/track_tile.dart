@@ -19,6 +19,39 @@ class TrackTile extends StatelessWidget {
   final List<Track>? queue;
   final bool compact;
 
+  Future<void> _openReference(
+    BuildContext context,
+    String rawUrl,
+    String label,
+  ) async {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        (uri.hasPort && uri.port != 443)) {
+      return;
+    }
+
+    try {
+      final opened = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open the $label.')),
+        );
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not open the $label.')),
+        );
+      }
+    }
+  }
+
   void _showTrackInformation(BuildContext context) {
     final details = <String>[
       if (track.providerId == 'openverse')
@@ -29,10 +62,10 @@ class TrackTile extends StatelessWidget {
         'Duration: ${Duration(milliseconds: track.durationMs).inMinutes}:'
             '${(Duration(milliseconds: track.durationMs).inSeconds % 60).toString().padLeft(2, '0')}',
       if (track.licenseName.isNotEmpty) 'Usage license: ${track.licenseName}',
+      if (track.licenseUrl.isNotEmpty) 'Licence reference: ${track.licenseUrl}',
       if (track.attribution.isNotEmpty) 'Required credit: ${track.attribution}',
+      if (track.sourceUrl.isNotEmpty) 'Source page: ${track.sourceUrl}',
       if (track.providerId == 'lastfm') 'Catalogue source: Last.fm',
-      if (track.sourceUrl.isNotEmpty && track.attribution.isNotEmpty)
-        'Source page: ${track.sourceUrl}',
       'Playback: Only recordings with a verified full offline-download path can play',
       'Download: The full permitted file is saved in AUREL when you choose Download',
       'Audio storage: AUREL private app storage',
@@ -59,36 +92,33 @@ class TrackTile extends StatelessWidget {
                   height: 1.5,
                 ),
               ),
-              if (track.providerId == 'lastfm' &&
-                  Uri.tryParse(track.sourceUrl)?.host.endsWith('last.fm') ==
-                      true) ...[
+              if (track.licenseUrl.isNotEmpty || track.sourceUrl.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final uri = Uri.tryParse(track.sourceUrl);
-                      if (uri == null ||
-                          uri.scheme != 'https' ||
-                          !(uri.host == 'last.fm' ||
-                              uri.host.endsWith('.last.fm'))) {
-                        return;
-                      }
-                      final opened = await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      );
-                      if (!opened && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Could not open the Last.fm page.'),
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: const Text('View on Last.fm'),
-                  ),
+                Wrap(
+                  spacing: 9,
+                  runSpacing: 8,
+                  children: [
+                    if (track.licenseUrl.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => _openReference(
+                          context,
+                          track.licenseUrl,
+                          'licence page',
+                        ),
+                        icon: const Icon(Icons.policy_outlined, size: 16),
+                        label: const Text('View licence'),
+                      ),
+                    if (track.sourceUrl.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => _openReference(
+                          context,
+                          track.sourceUrl,
+                          'source page',
+                        ),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                        label: const Text('View source'),
+                      ),
+                  ],
                 ),
               ],
             ],
