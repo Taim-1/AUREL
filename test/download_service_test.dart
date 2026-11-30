@@ -476,7 +476,7 @@ class _AudioRedirectAdapter implements HttpClientAdapter {
         const <int>[],
         302,
         headers: {
-          Headers.locationHeader: ['https://cdn.audio.example/track.mp3'],
+          'location': ['https://cdn.audio.example/track.mp3'],
         },
       );
     }
