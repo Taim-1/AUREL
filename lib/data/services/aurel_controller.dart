@@ -229,7 +229,9 @@ class AurelController extends ChangeNotifier {
       return;
     }
 
-    _catalogStatsCancelToken?.cancel('A newer catalogue statistics request started');
+    _catalogStatsCancelToken?.cancel(
+      'A newer catalogue statistics request started',
+    );
     final cancelToken = CancelToken();
     _catalogStatsCancelToken = cancelToken;
     final generation = ++_catalogStatsGeneration;
