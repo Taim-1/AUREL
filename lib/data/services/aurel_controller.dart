@@ -1373,4 +1373,3 @@ class AurelController extends ChangeNotifier {
     super.dispose();
   }
 }
-
