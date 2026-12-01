@@ -112,7 +112,7 @@ Official licence references:
 
 ### Dogmazic — promising candidate, not enabled
 
-Dogmazic's official catalogue page currently reports about 61,905 tracks by 4,736 artists across 44 licence families. It states that licences are selected per recording and documents an Ampache/Subsonic-compatible interface for mobile clients. Its licence table marks CC BY, CC BY-SA, and CC0/public-domain items as permitting redistribution, while non-commercial and other restricted licences have different conditions.
+Dogmazic's official page currently reports 61,915 tracks by 4,736 artists across 44 licence families (5,115 hours). It says the artists choose a free/open licence per track and confirms compatibility with Subsonic and Ampache clients, including mobile apps. The Subsonic standard defines a `download` endpoint that returns the original file without transcoding, but that does not prove Dogmazic's live server supports anonymous download for every item or that every individual licence allows AUREL's intended copy. Authentication, API quota, attribution fields, per-track licence metadata, exact media IDs, download behavior and redirect hosts remain **VERIFY** items before implementation.
 
 AUREL must not enable the source merely because the catalogue is open or because a Subsonic/Ampache client can stream it. Before implementation, verify all of the following from the live official API and a representative item page:
 
