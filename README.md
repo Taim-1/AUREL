@@ -30,11 +30,11 @@ The permanent product constraint is **zero billing**: no credit card, no trial-c
 
 | Source | Role | Download-first decision |
 |---|---|---|
-| Audius | Independent catalogue metadata | Audio disabled until the current API Terms and Open Music License are reviewed for AUREL-managed offline copies, and creator/item permissions are verified. `is_downloadable=true` alone is not rights clearance. Guardian review/permission is also required for the developer's age group. |
+| Audius | Removed from the active app | No Audius requests or playback path are wired into the application. Legacy Audius records fail the download-first gate. |
 | Openverse | Openly licensed audio discovery metadata | Audio disabled until AUREL independently verifies the original source page and host terms. Openverse expressly does not verify the licences it indexes; its licence field alone is not rights clearance. |
 | Internet Archive | Audio discovery | Only an individual audio item with an accepted reusable licence and a validated public audio file. A public download URL alone is not permission. |
 | Wikimedia Commons | Openly licensed audio | Only an individual file with CC BY, CC BY-SA, CC0 or Public Domain Mark, after file-type and attribution checks. |
-| Jamendo | Retired from active catalogue wiring | No Jamendo playback/downloads; its offline restrictions conflict with AUREL's mandatory download-first rule. |
+| Jamendo | Removed from the active app | No Jamendo requests, app-ID setup or playback/download path are wired into the application. |
 | SoundCloud | Removed from the app | No token-backed SoundCloud metadata or audio integration is included. |
 | MusicBrainz | Recording identity, artist/release metadata and ISRC matching | Metadata only; does not provide recording rights. |
 | ListenBrainz | Public-community popularity aggregates | Metadata/popularity only; no recording rights. |
@@ -43,11 +43,12 @@ The permanent product constraint is **zero billing**: no credit card, no trial-c
 
 Provider names and branding do not appear as AUREL's consumer identity. Legal creator/license attribution remains visible when required.
 
-The exact provider allowlist, item-level evidence checks, download validation and private-storage rules are specified in [the Download-First Music Policy](docs/architecture/DOWNLOAD_FIRST_CATALOG_POLICY.md). At present, only individual Internet Archive and Wikimedia Commons records with an accepted file-level licence can enter the download/playback path; Audius and Openverse remain metadata-only pending additional rights clearance. This policy intentionally makes the legal playable catalogue smaller than a general stream-only search result. It cannot grant rights to mainstream commercial recordings. Those recordings can be enabled only through a licence or written permission that expressly authorizes AUREL's intended offline downloads.
+The exact provider allowlist, item-level evidence checks, download validation and private-storage rules are specified in [the Download-First Music Policy](docs/architecture/DOWNLOAD_FIRST_CATALOG_POLICY.md). At present, only individual Internet Archive and Wikimedia Commons records with an accepted file-level licence can enter the download/playback path; Openverse is metadata-only, while Jamendo and Audius have been removed from the active application. This policy intentionally makes the legal playable catalogue smaller than a general stream-only search result. It cannot grant rights to mainstream commercial recordings. Those recordings can be enabled only through a licence or written permission that expressly authorizes AUREL's intended offline downloads.
 
 ## Additional open-catalogue candidates
 
-Dogmazic and ccMixter have been reviewed as possible future sources, but neither is enabled for playback/download yet. Dogmazic reports 61,915 tracks across multiple item-level licences and offers Subsonic/Ampache compatibility; ccMixter provides a beta Query API intended for third-party mobile apps with per-upload licence metadata. Both still require live API verification of complete-file URLs, source/creator attribution, exact item licence, redirects, rate limits, and permission for user-selected offline copies. See [the catalogue source review](docs/catalogue-sources.md). Their provider-wide catalogue counts are not AUREL's downloadable-song count.
+Dogmazic and ccMixter have been reviewed as possible future sources, but neither is enabled for playback/download yet. Dogmazic's public page currently reports 61,905 tracks across multiple item-level licences and offers Subsonic/Ampache compatibility;The current Dogmazic page lists 7,054 CC BY, 2,180 CC BY-SA, and 1,261 Public Domain/CC0 entries (10,495 entries across those licence categories combined). These are provider-reported catalogue categories, not AUREL-verified downloadable recordings; per-item API metadata, direct file URLs, attribution and offline-use behavior still need live verification.
+ ccMixter provides a beta Query API intended for third-party mobile apps with per-upload licence metadata. Both still require live API verification of complete-file URLs, source/creator attribution, exact item licence, redirects, rate limits, and permission for user-selected offline copies. See [the catalogue source review](docs/catalogue-sources.md). Their provider-wide catalogue counts are not AUREL's downloadable-song count.
 
 ## No-billing cloud architecture
 
