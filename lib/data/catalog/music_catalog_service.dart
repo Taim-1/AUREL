@@ -5,8 +5,6 @@ import 'aurel_remote_catalog_service.dart';
 import 'catalog_identity.dart';
 import 'discovery_pagination.dart';
 import 'catalog_ranking.dart';
-import 'providers/audius_service.dart';
-import 'providers/jamendo_service.dart';
 import 'providers/internet_archive_service.dart';
 import 'providers/openverse_service.dart';
 import 'providers/wikimedia_commons_service.dart';
@@ -30,20 +28,15 @@ class CatalogPage {
 
 class MusicCatalogService {
   MusicCatalogService({
-    required this.jamendo,
-    required this.audius,
     required this.openverse,
     required this.internetArchive,
     required this.wikimediaCommons,
     required this.musicBrainz,
     required this.lastFm,
     required this.listenBrainz,
-    this.enableAudius = false,
     this.remoteCatalog,
   });
 
-  final JamendoService jamendo;
-  final AudiusService audius;
   final OpenverseService openverse;
   final InternetArchiveService internetArchive;
   final WikimediaCommonsService wikimediaCommons;
@@ -51,11 +44,6 @@ class MusicCatalogService {
   final LastFmCatalogService lastFm;
   final ListenBrainzCatalogService listenBrainz;
   final AurelRemoteCatalogService? remoteCatalog;
-
-  /// Audius requires prior parent/legal-guardian permission for AUREL's
-  /// current 13–17-year-old developer. Keep disabled until the guardian has
-  /// reviewed the Terms and granted the required permission.
-  final bool enableAudius;
 
   // Fetch a deeper page from high-volume providers without exceeding their
   // documented per-request limits.
@@ -177,16 +165,6 @@ class MusicCatalogService {
 
     final offset = page * pageSize;
     final collected = await _collect([
-      if (enableAudius)
-        _SourceRequest(
-          'Audius',
-          () => audius.search(
-            normalized,
-            limit: pageSize,
-            offset: offset,
-            cancelToken: cancelToken,
-          ),
-        ),
       _SourceRequest(
         'Openverse',
         () => openverse.search(
@@ -278,15 +256,6 @@ class MusicCatalogService {
     // indexes remain available for exact user searches, but are not allowed
     // to flood Home/Discover with obscure long-tail recordings.
     final collected = await _collect([
-      if (enableAudius)
-        _SourceRequest(
-          'Audius',
-          () => audius.trending(
-            limit: pageSize,
-            offset: offset,
-            cancelToken: cancelToken,
-          ),
-        ),
       _SourceRequest(
         'Openverse discovery',
         () => openverse.search(
@@ -407,11 +376,7 @@ class MusicCatalogService {
       if (!attemptedSources.add(sourceKey)) continue;
 
       try {
-        final prepared = candidate.isLocal && candidate.canPlay
-            ? candidate
-            : candidate.providerId == 'audius'
-            ? await audius.prepareForPlayback(candidate)
-            : candidate;
+        final prepared = candidate;
         final preparedSourceKey = CatalogIdentity.providerKeyOf(prepared);
 
         // Only remove the source that was prepared successfully. Sources that
@@ -459,9 +424,7 @@ class MusicCatalogService {
       final sourceKey = CatalogIdentity.providerKeyOf(candidate);
       if (!attemptedSources.add(sourceKey)) continue;
       try {
-        final prepared = candidate.providerId == 'audius'
-            ? await audius.prepareForDownload(candidate)
-            : candidate;
+        final prepared = candidate;
         final preparedSourceKey = CatalogIdentity.providerKeyOf(prepared);
         final remaining = track.alternatives
             .where(
@@ -607,7 +570,6 @@ class MusicCatalogService {
     // metadata indexes remain discoverable without inventing an audio stream.
     final ordered = [...playable, ...metadataOnly];
     final pageThresholds = <String, int>{
-      'Audius': pageSize,
       'Openverse discovery': 20,
       'Internet Archive discovery': 20,
       'Open audio discovery': 20,
