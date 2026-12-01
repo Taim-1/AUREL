@@ -1,10 +1,12 @@
 # AUREL engineering changelog
 
-## 2026-11-30 — Production-readiness audit
+## 2026-12-01 — Download-first playback enforcement
 
-- Confirmed the latest pre-audit verification run passed Flutter analysis/tests, Worker tests, Python ingestion tests, Firebase token-broker TypeScript validation, and remote catalogue API container build.
-- Found that CI formatted 32 Dart files in its ephemeral checkout and uploaded them as an artifact without updating the pull-request branch. Updated the same-repository PR workflow to persist formatting corrections on the PR branch before analysis/tests. The revised workflow run is the validation gate for this change.
-- Reconciled the free-cloud architecture documentation with the implemented optional D1-backed Worker endpoints.
-- Documented that the D1 schema and read-only API exist, but no D1 ingestion pipeline exists; deploying the migration alone leaves the index empty.
-- Updated the Worker manifest to distinguish an unbound D1 database from a configured-but-unverified binding. A configured binding is not evidence that the index is populated or that a global count is verified.
-- No APK/AAB build, paid service, billing activation, PR merge, or production deployment was performed.
+- Adopted the hard product invariant: a recording cannot play unless the same provider item passes AUREL's full-file download eligibility checks.
+- Fixed seven obsolete Flutter test fixtures on `feature/download-first-catalog`; GitHub Actions run 832 completed successfully with Flutter analysis and tests passing.
+- Added regression coverage proving that forged download flags from Audius, Jamendo, SoundCloud, Spotify, Apple Music, Openverse, Last.fm, ListenBrainz, and MusicBrainz cannot make those providers playable or downloadable.
+- Tightened Creative Commons parsing so a versioned licence label must match the version in its canonical URL. Non-commercial and no-derivatives licence claims remain rejected.
+- Hardened the low-level playback controller so it rejects ineligible tracks and filters them from the playback queue, even if a future caller bypasses the UI/controller layer.
+- Updated track information and Downloads messaging to disclose that Internet Archive and Wikimedia rights metadata may originate from uploaders. AUREL's checks are technical eligibility checks, not a legal certification of ownership.
+- Reviewed additional candidate catalogues: Uncommon Ear remains disabled pending rights/terms confirmation; Free To Use is excluded because its free licence does not cover digital products; Free Music Archive is excluded due its API/hotlink restrictions.
+- No production merge, API activation, paid service, APK/AAB build, or deployment was performed. Real-device playback/download QA remains outstanding.
