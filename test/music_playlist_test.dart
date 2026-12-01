@@ -7,7 +7,7 @@ Track track(String id, String title) => Track(
   id: id,
   title: title,
   artist: 'AUREL Artist',
-  providerId: 'jamendo',
+  providerId: 'test_provider',
   streamUrl: 'https://audio.example/$id.mp3',
 );
 
