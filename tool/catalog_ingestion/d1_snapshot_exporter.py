@@ -413,8 +413,8 @@ def export_rows_to_sql(
             writer.write_comment(
                 "-- Metadata only: no audio, media URLs, users or raw listens."
             )
-            writer.write_statement("DELETE FROM recording_popularity")
-            writer.write_statement("DELETE FROM recordings")
+            writer.write_statement("DELETE FROM recording_popularity;")
+            writer.write_statement("DELETE FROM recordings;")
 
             _write_insert_batches(
                 writer,
