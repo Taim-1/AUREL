@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 Track track({
   String id = 'track',
-  String provider = 'jamendo',
+  String provider = 'internet_archive',
   bool playable = true,
   bool local = false,
   String stream = 'https://audio.example/track.mp3',
@@ -19,36 +19,38 @@ Track track({
   String popularityChart = '',
   String popularityScope = '',
 }) {
+  final eligibleDownloadSource =
+      provider == 'internet_archive' || provider == 'wikimedia_commons';
+  final audioUrl = stream.isEmpty
+      ? ''
+      : provider == 'wikimedia_commons'
+      ? 'https://upload.wikimedia.org/wikipedia/commons/aurel/$id.ogg'
+      : provider == 'internet_archive'
+      ? 'https://archive.org/download/aurel-test/$id.mp3'
+      : stream;
+  final sourceUrl = provider == 'wikimedia_commons'
+      ? 'https://commons.wikimedia.org/wiki/File:$id.ogg'
+      : provider == 'internet_archive'
+      ? 'https://archive.org/details/aurel-test'
+      : '';
+
   return Track(
     id: id,
     title: 'A Song',
     artist: 'An Artist',
     providerId: provider,
     providerName: provider,
-    streamUrl: stream.isEmpty ? '' : (provider == 'wikimedia_commons'
-        ? 'https://upload.wikimedia.org/wikipedia/commons/aurel/$id.ogg'
-        : provider == 'internet_archive'
-        ? 'https://archive.org/download/aurel-test/$id.mp3'
-        : stream),
-    downloadUrl: stream.isEmpty ? '' : (provider == 'wikimedia_commons'
-        ? 'https://upload.wikimedia.org/wikipedia/commons/aurel/$id.ogg'
-        : provider == 'internet_archive'
-        ? 'https://archive.org/download/aurel-test/$id.mp3'
-        : ''),
-    sourceUrl: provider == 'wikimedia_commons'
-        ? 'https://commons.wikimedia.org/wiki/File:$id.ogg'
-        : provider == 'internet_archive'
-        ? 'https://archive.org/details/aurel-test'
-        : '',
+    streamUrl: audioUrl,
+    downloadUrl: eligibleDownloadSource ? audioUrl : '',
+    sourceUrl: sourceUrl,
     licenseName: 'CC BY 4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-    downloadAllowed: stream.isNotEmpty && (provider == 'internet_archive' || provider == 'wikimedia_commons'),
+    downloadAllowed: eligibleDownloadSource && audioUrl.isNotEmpty,
     isPlayable: playable,
     isDownloaded: local,
     localPath: local
         ? '/data/user/0/com.aurel.aurel/files/AUREL Downloads/$id.mp3'
         : null,
-    streamUrl: stream,
     recordingId: isrc,
     artworkUrl: artwork,
     album: album,
@@ -87,7 +89,7 @@ void main() {
       expect(
         CatalogRanking.compare(
           track(provider: 'internet_archive', local: true),
-          track(provider: 'audius'),
+          track(provider: 'wikimedia_commons'),
         ),
         lessThan(0),
       );
@@ -126,12 +128,12 @@ void main() {
 
     test('quality breaks ties inside the same source priority', () {
       final rich = track(
-        provider: 'audius',
+        provider: 'internet_archive',
         isrc: 'USABC2600001',
         artwork: 'https://img.example/art.jpg',
         album: 'Album',
       );
-      final sparse = track(id: 'sparse', provider: 'audius', duration: 0);
+      final sparse = track(id: 'sparse', provider: 'internet_archive', duration: 0);
 
       expect(CatalogRanking.compare(rich, sparse), lessThan(0));
     });
@@ -164,7 +166,7 @@ void main() {
           popularityTier: 2,
           popularityRank: 1,
         );
-        final unscoredTrack = track(id: 'long-tail', provider: 'audius');
+        final unscoredTrack = track(id: 'long-tail', provider: 'internet_archive');
 
         expect(
           CatalogRanking.compareForDisplay(knownHit, unscoredTrack),
@@ -192,7 +194,7 @@ void main() {
 
     test('better rank wins inside the same evidence tier', () {
       final rankFive = track(
-        provider: 'jamendo',
+        provider: 'internet_archive',
         popularityTier: 2,
         popularityRank: 5,
         popularitySource: 'jamendo',
@@ -263,7 +265,7 @@ void main() {
 
     test('missing chart provenance never makes ranks comparable', () {
       final unscopedFirst = track(
-        provider: 'audius',
+        provider: 'internet_archive',
         popularityTier: 2,
         popularityRank: 1,
       );
