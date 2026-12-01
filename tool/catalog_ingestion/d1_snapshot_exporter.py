@@ -146,7 +146,7 @@ class SqlFileWriter:
 
 
 def normalize_title_key(value: str) -> str:
-    normalized = unicodedata.normalize("NFKC", value).lower()
+    normalized = unicodedata.normalize("NFKD", unicodedata.normalize("NFKC", value)).lower()
     normalized = "".join(
         character
         for character in normalized
