@@ -4,7 +4,6 @@ import 'package:shared_preferences_platform_interface/in_memory_shared_preferenc
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'package:aurel/data/catalog/music_catalog_service.dart';
-import 'package:aurel/data/catalog/providers/apple_music_catalog_service.dart';
 import 'package:aurel/data/catalog/providers/audius_service.dart';
 import 'package:aurel/data/catalog/providers/internet_archive_service.dart';
 import 'package:aurel/data/catalog/providers/jamendo_service.dart';
@@ -12,23 +11,14 @@ import 'package:aurel/data/catalog/providers/lastfm_catalog_service.dart';
 import 'package:aurel/data/catalog/providers/listenbrainz_catalog_service.dart';
 import 'package:aurel/data/catalog/providers/music_brainz_service.dart';
 import 'package:aurel/data/catalog/providers/openverse_service.dart';
-import 'package:aurel/data/catalog/providers/soundcloud_service.dart';
-import 'package:aurel/data/catalog/providers/spotify_catalog_service.dart';
 import 'package:aurel/data/catalog/providers/wikimedia_commons_service.dart';
 import 'package:aurel/data/models/track.dart';
 import 'package:aurel/data/repositories/library_repository.dart';
-import 'package:aurel/data/services/aurel_account_service.dart';
-import 'package:aurel/data/services/catalog_token_service.dart';
 
 MusicCatalogService createCatalog() {
-  final tokens = CatalogTokenService(account: AurelAccountService());
   return MusicCatalogService(
     jamendo: JamendoService(LibraryRepository(SharedPreferencesAsync())),
     audius: AudiusService(),
-    soundcloud: SoundCloudService(tokens: tokens),
-    spotify: SpotifyCatalogService(tokens: tokens),
-    appleMusic: AppleMusicCatalogService(tokens: tokens),
-    openverse: OpenverseService(tokens: tokens),
     internetArchive: InternetArchiveService(),
     wikimediaCommons: WikimediaCommonsService(),
     musicBrainz: MusicBrainzService(),
