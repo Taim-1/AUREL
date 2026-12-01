@@ -57,7 +57,7 @@ The repository's firebase.json intentionally includes Firestore rules only. Depl
 
     firebase deploy --only firestore:rules
 
-Do not run a general deployment command that might publish optional backend services. The Firebase Functions token broker in the repository is legacy/optional source code and is not part of the Spark deployment. Cloud Functions deployment requires Blaze billing; do not deploy it.
+Do not run a general deployment command that might publish optional backend services. No Firebase Functions source or provider-token broker is part of the active AUREL app. Cloud Functions deployment requires Blaze billing and is outside the permanent-free architecture.
 
 ## GitHub Actions configuration
 
@@ -101,7 +101,7 @@ Private data remains scoped under the signed-in user's UID:
       track
       sortOrder
 
-Do not store audio bytes, local paths, offline download URLs, signed/expiring playback or artwork URLs, provider access tokens, or a full catalogue record in user documents. A public HTTPS playback reference may be retained only for an allowlisted source when its terms permit it; OAuth-bound SoundCloud URLs and any URL with credential/expiry query parameters are stripped. Recent history is compacted into one document, capped at 100 records and 700 KiB; legacy per-track history documents are removed once during migration. Playlist tracks belong in a subcollection rather than a growing array in one Firestore document.
+Do not store audio bytes, local paths, offline download URLs, signed/expiring playback or artwork URLs, provider access tokens, or a full catalogue record in user documents. A public HTTPS playback reference may be retained only for an allowlisted source when its terms permit it; Provider URLs with credential or expiry query parameters are stripped. Recent history is compacted into one document, capped at 100 records and 700 KiB; legacy per-track history documents are removed once during migration. Playlist tracks belong in a subcollection rather than a growing array in one Firestore document.
 
 The rules allow a signed-in user to access only documents under their own UID. Review firestore.rules before any production release. App Check and abuse controls should be evaluated without enabling paid products.
 
