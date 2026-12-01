@@ -116,21 +116,15 @@ class ExportStats:
 
 
 class SqlFileWriter:
-    def __init__(self, handle: TextIO, max_bytes: int):
+    def __init__(self, handle: TextIO, max_bytes: int, statement_budget: int):
         self.handle = handle
         self.max_bytes = max_bytes
+        self.statement_budget = statement_budget
         self.bytes_written = 0
         self.max_statement_bytes = 0
 
-    def write_statement(self, statement: str) -> None:
-        if not statement.endswith(";"):
-            raise ValueError("Generated SQL statements must end with a semicolon.")
-        statement_bytes = len(statement.encode("utf-8"))
-        if statement_bytes > HARD_MAX_STATEMENT_BYTES:
-            raise ValueError("A generated SQL statement exceeds D1's safe statement limit.")
-        if statement_bytes > self._statement_budget:
-            raise ValueError("A generated SQL statement exceeds the configured statement budget.")
-        payload = (statement + "\n").encode("utf-8")
+    def _write_line(self, value: str) -> None:
+        payload = (value + "\n").encode("utf-8")
         if self.bytes_written + len(payload) > self.max_bytes:
             raise ValueError(
                 "The SQL export would exceed --max-sql-bytes; reduce --max-records "
@@ -138,11 +132,22 @@ class SqlFileWriter:
             )
         self.handle.write(payload.decode("utf-8"))
         self.bytes_written += len(payload)
-        self.max_statement_bytes = max(self.max_statement_bytes, statement_bytes)
 
-    @property
-    def _statement_budget(self) -> int:
-        return self.statement_budget
+    def write_comment(self, comment: str) -> None:
+        if "\n" in comment or not comment.startswith("-- "):
+            raise ValueError("SQL export comments must be a single -- comment line.")
+        self._write_line(comment)
+
+    def write_statement(self, statement: str) -> None:
+        if not statement.endswith(";"):
+            raise ValueError("Generated SQL statements must end with a semicolon.")
+        statement_bytes = len(statement.encode("utf-8"))
+        if statement_bytes > HARD_MAX_STATEMENT_BYTES:
+            raise ValueError("A generated SQL statement exceeds D1's safe statement limit.")
+        if statement_bytes > self.statement_budget:
+            raise ValueError("A generated SQL statement exceeds the configured statement budget.")
+        self._write_line(statement)
+        self.max_statement_bytes = max(self.max_statement_bytes, statement_bytes)
 
 
 def normalize_title_key(value: str) -> str:
@@ -297,24 +302,26 @@ def _write_insert_batches(
     statement_budget: int,
 ) -> None:
     prefix = f"INSERT INTO {table} ({', '.join(columns)}) VALUES "
+    prefix_bytes = len(prefix.encode("utf-8"))
     pending: list[str] = []
-    pending_bytes = len(prefix.encode("utf-8")) + 1
+    pending_bytes = prefix_bytes
 
     for values in rows:
         row_sql = "(" + ", ".join(values) + ")"
         row_bytes = len(row_sql.encode("utf-8"))
-        extra = row_bytes + (2 if pending else 0) + 1
-        if len(prefix.encode("utf-8")) + row_bytes + 2 > statement_budget:
+        separator_bytes = 2 if pending else 0
+        statement_bytes = pending_bytes + separator_bytes + row_bytes + 1
+        if prefix_bytes + row_bytes + 1 > statement_budget:
             raise ValueError(
                 f"A single row for {table} exceeds --max-statement-bytes."
             )
-        if pending and pending_bytes + extra > statement_budget:
+        if pending and statement_bytes > statement_budget:
             writer.write_statement(prefix + ",\n".join(pending) + ";")
             pending = []
-            pending_bytes = len(prefix.encode("utf-8")) + 1
-            extra = row_bytes + 1
+            pending_bytes = prefix_bytes
+            separator_bytes = 0
         pending.append(row_sql)
-        pending_bytes += extra
+        pending_bytes += separator_bytes + row_bytes
 
     if pending:
         writer.write_statement(prefix + ",\n".join(pending) + ";")
