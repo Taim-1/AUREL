@@ -1084,6 +1084,8 @@ class AurelController extends ChangeNotifier {
     hasMoreDiscover = false;
     discoverTracks = List<Track>.unmodifiable(downloadedTracks);
     discoverError = null;
+    sourceErrors = const {};
+    sourceCounts = {'AUREL Downloads': downloadedTracks.length};
     catalog.clearDiscoveryCache();
 
     _searchCancelToken?.cancel('Offline mode enabled');
