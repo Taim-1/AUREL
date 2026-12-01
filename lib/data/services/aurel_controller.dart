@@ -949,7 +949,7 @@ class AurelController extends ChangeNotifier {
   Future<String?> downloadTrack(Track track) async {
     if (hasDownloadedCopy(track)) return null;
     if (!catalog.hasDownloadableSource(track)) {
-      return 'This recording does not have a verified download permission.';
+      return 'This recording does not pass AUREL’s source and licence checks.';
     }
 
     try {
