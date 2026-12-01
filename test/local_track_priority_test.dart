@@ -232,10 +232,16 @@ void main() {
       );
       final localDownload = recording(
         id: '',
-        providerId: 'jamendo',
-        providerName: 'Jamendo',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
         title: 'Quiet Horizon',
         artist: 'Aurel Ensemble',
+        streamUrl: 'https://upload.wikimedia.org/audio/quiet-horizon.ogg',
+        downloadUrl: 'https://upload.wikimedia.org/audio/quiet-horizon.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Quiet_Horizon.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
         localPath:
             '/data/user/0/com.aurel.aurel/files/AUREL Downloads/quiet.mp3',
         isDownloaded: true,
@@ -260,10 +266,16 @@ void main() {
     test('never substitutes a different recording version', () {
       final liveVersion = recording(
         id: 'download-live',
-        providerId: 'jamendo',
-        providerName: 'Jamendo',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
         title: 'Midnight Avenue (Live)',
         artist: 'Aurel Ensemble',
+        streamUrl: 'https://upload.wikimedia.org/audio/live.ogg',
+        downloadUrl: 'https://upload.wikimedia.org/audio/live.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Live.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
         localPath:
             '/data/user/0/com.aurel.aurel/files/AUREL Downloads/live.mp3',
         isDownloaded: true,
@@ -280,10 +292,16 @@ void main() {
       () {
         final sparseDownload = recording(
           id: 'download-53',
-          providerId: 'jamendo',
-          providerName: 'Jamendo',
+          providerId: 'wikimedia_commons',
+          providerName: 'Wikimedia Commons',
           title: 'Midnight Avenue',
           artist: 'Aurel Ensemble',
+          streamUrl: 'https://upload.wikimedia.org/audio/midnight.ogg',
+          downloadUrl: 'https://upload.wikimedia.org/audio/midnight.ogg',
+          downloadAllowed: true,
+          sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
+          licenseName: 'CC BY-SA 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
           localPath:
               '/data/user/0/com.aurel.aurel/files/AUREL Downloads/53.mp3',
           isDownloaded: true,
