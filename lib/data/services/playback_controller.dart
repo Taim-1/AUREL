@@ -269,6 +269,50 @@ class PlaybackController extends ChangeNotifier {
     _notifySafely();
   }
 
+  /// Keeps only AUREL downloads that the controller has independently
+  /// validated. A network-backed current source is stopped before removal.
+  Future<void> retainOnlyDownloadedTracks(
+    Iterable<Track> verifiedDownloads,
+  ) async {
+    String keyOf(Track track) =>
+        '${track.id}\u0000${track.localPath?.trim() ?? ''}';
+
+    final allowedKeys = verifiedDownloads
+        .where(
+          (track) => track.isDownloaded && track.isLocal && track.canPlay,
+        )
+        .map(keyOf)
+        .toSet();
+
+    bool isTrusted(Track track) =>
+        track.isDownloaded &&
+        track.isLocal &&
+        track.canPlay &&
+        allowedKeys.contains(keyOf(track));
+
+    final activeTrack = currentTrack;
+    if (activeTrack != null && !isTrusted(activeTrack)) {
+      await player.stop();
+    }
+
+    for (var index = queue.length - 1; index >= 0; index--) {
+      if (isTrusted(queue[index])) continue;
+      await player.removeAudioSourceAt(index);
+      queue = [...queue.take(index), ...queue.skip(index + 1)];
+    }
+
+    final activeIndex = player.currentIndex;
+    currentIndex =
+        queue.isEmpty ||
+            activeIndex == null ||
+            activeIndex < 0 ||
+            activeIndex >= queue.length
+        ? -1
+        : activeIndex;
+    _attemptedFallbackIds.clear();
+    _notifySafely();
+  }
+
   Future<void> removeUpcoming(int index) async {
     if (isShuffleEnabled) {
       throw const PlaybackException(
