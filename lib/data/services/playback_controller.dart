@@ -84,8 +84,15 @@ class PlaybackController extends ChangeNotifier {
           : null;
 
   Future<void> playTrack(Track track, List<Track> sourceQueue) async {
-    final tracks =
-        sourceQueue.isEmpty ? <Track>[track] : List<Track>.of(sourceQueue);
+    if (!track.canPlay) {
+      throw const PlaybackException(
+        'This recording does not have an AUREL-approved downloadable audio source.',
+      );
+    }
+
+    final tracks = sourceQueue
+        .where((candidate) => candidate.canPlay)
+        .toList(growable: false);
     final index = tracks.indexWhere((item) => item.id == track.id);
     if (index < 0) tracks.insert(0, track);
 
@@ -181,6 +188,11 @@ class PlaybackController extends ChangeNotifier {
 
   /// Appends a track to the active queue without interrupting playback.
   Future<void> addToQueue(Track track) async {
+    if (!track.canPlay) {
+      throw const PlaybackException(
+        'Only recordings with an allowed offline-download path can enter the queue.',
+      );
+    }
     if (queue.isEmpty || currentIndex < 0) {
       await playTrack(track, [track]);
       return;
@@ -195,6 +207,11 @@ class PlaybackController extends ChangeNotifier {
   /// Queue reordering is disabled while shuffle is active because the visible
   /// sequence and the original playlist indices are different in that mode.
   Future<void> playNext(Track track) async {
+    if (!track.canPlay) {
+      throw const PlaybackException(
+        'Only recordings with an allowed offline-download path can be played next.',
+      );
+    }
     if (isShuffleEnabled) {
       throw const PlaybackException(
         'Turn off shuffle before choosing a track to play next.',
