@@ -210,7 +210,7 @@ void main() {
         sourceUrl: 'https://commons.wikimedia.org/wiki/File:quiet-horizon.ogg',
         licenseName: 'CC BY 4.0',
         licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-        recordingMbid: 'recording-no-id-001',
+        recordingId: 'USABC2600001',
       );
       final audiusAlternative = recording(
         id: '',
@@ -245,7 +245,7 @@ void main() {
         localPath:
             '/data/user/0/com.aurel.aurel/files/AUREL Downloads/quiet.mp3',
         isDownloaded: true,
-        recordingMbid: 'recording-no-id-001',
+        recordingId: 'USABC2600001',
       );
 
       final selected = LocalTrackPriority.preferLocalCopy(
