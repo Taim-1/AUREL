@@ -915,21 +915,31 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
   }
 
   if (segments.length == 3 && segments[0] == 'licenses') {
-    if (segments[1] == 'by') {
-      return normalizedName == 'by' ||
-          normalizedName == 'cc by' ||
-          normalizedName.startsWith('cc by ');
-    }
-    if (segments[1] == 'by-sa') {
-      return normalizedName == 'by-sa' ||
-          normalizedName == 'cc by-sa' ||
-          normalizedName.startsWith('cc by-sa ');
-    }
-    return false;
+    final expectedCode = segments[1];
+    if (expectedCode != 'by' && expectedCode != 'by-sa') return false;
+
+    final match = RegExp(
+      r'^(?:cc )?(by(?:-sa)?)(?: ([0-9]+(?:\\.[0-9]+)*))?
+  return false;
+}
+,
+    ).firstMatch(normalizedName);
+    if (match == null || match.group(1) != expectedCode) return false;
+
+    final declaredVersion = match.group(2);
+    return declaredVersion == null || declaredVersion == version;
   }
 
   if (segments.length == 3 && segments[0] == 'publicdomain') {
-    if (segments[1] == 'zero') return normalizedName == 'cc0';
+    if (segments[1] == 'zero') {
+      final match = RegExp(r'^cc0(?: ([0-9]+(?:\\.[0-9]+)*))?
+  return false;
+}
+)
+          .firstMatch(normalizedName);
+      return match != null &&
+          (match.group(1) == null || match.group(1) == version);
+    }
     if (segments[1] == 'mark') {
       return normalizedName == 'pdm' ||
           normalizedName == 'public domain mark' ||
