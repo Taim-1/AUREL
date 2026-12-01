@@ -1066,9 +1066,7 @@ class AurelController extends ChangeNotifier {
     final safePrepared = offlineMode
         ? prepared.where(_isTrustedDownload).toList(growable: false)
         : prepared;
-    final selected = safePrepared.where(
-      (item) => item.id == selectedTrack.id,
-    );
+    final selected = safePrepared.where((item) => item.id == selectedTrack.id);
     if (selected.isEmpty) {
       throw const PlaybackException(
         'This track has no authorized in-app playback source.',
@@ -1140,8 +1138,7 @@ class AurelController extends ChangeNotifier {
     _catalogStatsCancelToken?.cancel('Offline mode enabled');
     _catalogStatsCancelToken = null;
     isLoadingCatalogStats = false;
-    catalogStatsError =
-        'Catalogue statistics are unavailable in Offline mode.';
+    catalogStatsError = 'Catalogue statistics are unavailable in Offline mode.';
 
     ++_lyricsRequestGeneration;
     lyrics.cancelPendingRequests('Offline mode enabled');
@@ -1376,3 +1373,4 @@ class AurelController extends ChangeNotifier {
     super.dispose();
   }
 }
+
