@@ -1,122 +1,87 @@
-# AUREL unified music catalogue
+# AUREL unified music catalogue — current download-first policy
 
 ## Goal
 
-AUREL combines compatible music discovery and playback into one catalogue and one player. The user sees AUREL rather than a provider selector. Source identity remains internal for authorization, ranking, error isolation, deduplication, licence checks and the credits that a creator/platform requires.
+AUREL combines compatible discovery, playback, and user-initiated offline downloads into one catalogue and one player. The user sees AUREL rather than a provider selector. Source identity remains internal for authorization, ranking, error isolation, deduplication, licence checks, and required creator attribution.
 
-The word "source" is not equivalent to "playable track". The catalogue distinguishes three capabilities:
+**Hard rule:** a track cannot play unless the exact same full audio file has a source-authorized download path inside AUREL. Online playback can happen before the user presses Download, but AUREL must always be able to offer that same file for download. Stream-only tracks are metadata-only in AUREL.
 
-- **Playable audio** — a permitted direct stream can be started inside AUREL.
-- **Downloadable audio** — the item-level response and licence explicitly permit an offline copy.
-- **Metadata only** — recording information can improve discovery and matching but cannot be sent to the audio player.
+The authoritative detailed rule set is `DOWNLOAD_FIRST_CATALOG_POLICY.md`.
 
-## Current adapters
+## Capability model
 
-| Capability group | Adapter location | What it contributes |
+- **Download-eligible playable audio:** a complete recording whose exact source item, provider, file URL, source page, and licence pass AUREL's current policy. It can be streamed in-app and downloaded by the user.
+- **Metadata only:** artist/recording/release/popularity information that can enrich search and matching, but cannot enter the player or download queue.
+- **Validated local download:** a full audio file stored in AUREL private app storage after the download service validates its response and saved-file integrity. Local playback still requires the retained eligible provider/licence evidence.
+
+## Currently approved audio adapters
+
+| Adapter | AUREL role | Conditions |
 |---|---|---|
-| Playable audio | `providers/soundcloud_service.dart` | Public tracks that the API explicitly marks playable, with OAuth stream resolution and required creator/platform credit |
-| Playable audio | `providers/audius_service.dart` | Track search and trending; streams only when `is_streamable`; downloads only when `is_downloadable` |
-| Playable audio | `providers/jamendo_service.dart` | Independent music catalogue and direct audio; respects the registered application ID and per-track `audiodownload_allowed` |
-| Playable audio | `providers/openverse_service.dart` | Openly licensed music audio, creator, artwork and licence information; anonymous access works by default, with optional registered OAuth credentials for the authenticated rate-limit tier |
-| Playable audio | `providers/internet_archive_service.dart` | Public audio items after metadata/file checks and an accepted item-level licence |
-| Playable audio | `providers/wikimedia_commons_service.dart` | Direct audio files with an explicit CC BY, CC BY-SA, CC0 or Public Domain licence; credits and description link retained |
-| Metadata only | `providers/spotify_catalog_service.dart` | Commercial recording metadata, artwork, duration and ISRC matching; no protected audio in AUREL's custom player |
-| Metadata only | `providers/apple_music_catalog_service.dart` | Storefront-aware track metadata and ISRC matching; native MusicKit playback is not enabled in this Android build |
-| Metadata only | `providers/music_brainz_service.dart` | Recording metadata, artist credit, duration and ISRC; non-commercial API use and one-request-per-second limit |
-| Metadata only | `providers/lastfm_catalog_service.dart` | Track search, global top-track charts, artist top tracks, artist names, artwork, duration and Last.fm links; requires both an API key and explicit terms-approval flag; never supplies audio |
-| Metadata only | `providers/listenbrainz_catalog_service.dart` | Public site-wide top-recording statistics, recording/release MBIDs and listening popularity; metadata only, no audio stream |
+| `internet_archive_service.dart` | Download-eligible audio, conditionally | Exact public audio item; item source page; CC BY, CC BY-SA, CC0, or Public Domain Mark declaration; secure media URL on the approved host. Rights data can be uploader-supplied and is not an ownership guarantee. |
+| `wikimedia_commons_service.dart` | Download-eligible audio, conditionally | Exact individual file page; direct HTTPS audio on `upload.wikimedia.org`; accepted CC BY, CC BY-SA, CC0, or Public Domain Mark declaration; retain author and licence attribution. |
 
-Last.fm is disabled by default and requires both `LASTFM_API_KEY` and `LASTFM_API_APPROVED=true`. Its API terms require non-commercial use unless a separate written commercial-use agreement is granted; public pages using its data require prior written approval, an approved AudioScrobbler button linked to Last.fm, track/artist/album catalogue links, response-header-aware caching, and storage below 100 MB. Obtain approval and the permitted attribution asset before setting the flag. AUREL labels Last.fm records as metadata-only and deliberately excludes them from the generic catalogue cache.
+Only these two providers currently enter AUREL's playable/downloadable allowlist. The model also requires the stream and download URL to identify the identical media file. Download redirects are manually checked and restricted to the same provider's approved delivery hosts.
 
-The provider adapters live in one folder. Playback, account, AUREL-managed offline downloads and lyrics services remain in `lib/data/services/`. The Downloads tab is exclusively for tracks saved from inside AUREL; it does not scan, import, or list the phone's unrelated music files.
+## Metadata-only, disabled, or rejected providers
 
-## Search and ranking
+| Provider | Current AUREL role | Decision |
+|---|---|---|
+| MusicBrainz | Recording/artist/release metadata | Identity only; no audio or download permission. |
+| ListenBrainz | Aggregate popularity metadata | Community popularity only; never audio. |
+| Last.fm | Artist/track/chart metadata | Optional metadata only after its API and attribution requirements are approved; never audio. |
+| Openverse | Search/discovery metadata | Not a playback source. It indexes works and does not guarantee their rights; AUREL does not use its media URLs for playback/download now. |
+| Audius | Removed from active app | No adapter is constructed or queried. Legacy Audius records are rejected by the provider allowlist. |
+| Jamendo | Removed from active app | No adapter is constructed or queried; the legacy application-ID settings and runtime dependency were removed. |
+| SoundCloud | Disabled for audio | Its API terms prohibit persistent storage and offline access under the current API terms; a SoundCloud download toggle is not AUREL's permission. |
+| Spotify | Not an audio source | Metadata is not an audio licence; Spotify's developer policy restricts replacement-like core listening products without prior written permission. |
+| Apple Music | Metadata only where permitted | Catalogue metadata/previews do not give AUREL rights to full audio or offline copies. |
 
-The search orchestrator:
+## Other catalogue candidates
 
-1. Queries independent catalogue adapters with bounded results and per-source failure isolation.
-2. Applies per-source pagination and request cancellation where supported.
-3. Queries one public open-audio page in the same federated request batch, so the user does not wait for a second network round trip.
-4. Queries Last.fm track search, artist top tracks and global charts as metadata-only results; these records can enrich discovery but can never enter the playback queue as audio.
-5. Queries ListenBrainz site-wide popular recordings for global discovery; this popularity index is metadata-only and does not represent a complete recording database.
-6. Queries the recording metadata catalogue through a single serialized one-request-per-second queue.
-7. Matches exact MusicBrainz recording MBIDs first, then exact ISRCs; MBIDs and ISRCs are stored as separate identifiers.
-8. Falls back to normalized title, artist and a duration difference of no more than five seconds, while preserving version labels such as Live, Remix and Acoustic.
-9. Does not merge uncertain recordings when both verified identifiers and useful duration/album data are missing.
-10. Ranks playable audio above metadata-only results. A match in a metadata catalogue never creates a fake audio URL.
-11. Selects the best duplicate by deterministic priority: AUREL-managed offline download, then Audius, Jamendo, SoundCloud, Internet Archive, Wikimedia Commons and Openverse. Metadata-only fallbacks follow Apple Music, Spotify, Last.fm, ListenBrainz and MusicBrainz.
-12. Uses recording identity first for grouping; within each duplicate group, source priority selects the playback copy and metadata completeness breaks ties inside the same source tier.
+- **ccMixter:** possible future source only after a live official API test confirms the exact media URL, stable upload identity, item-level licence, and attribution fields. The Query API is documented for third-party/mobile apps, but each upload has its own licence and ArtisTech does not guarantee every rights claim. Keep disabled until the integration and intended app use are reviewed.
+- **Uncommon Ear:** not enabled. Its free API allowance is small, some records have no original-file URL, previews do not satisfy AUREL's full-download requirement, and the terms restrict bulk copying its catalogue/audio mirror into a competing library.
+- **Free To Use:** excluded because its free licence does not permit use in digital products such as mobile apps.
+- **Free Music Archive:** not enabled because its official developer information says its API was shut down and direct hotlinking is not permitted.
+- **Freesound:** not a baseline music source; its API has non-commercial restrictions and its catalogue is mainly sound effects.
 
-## Source priority and quality
+No candidate is enabled simply because it advertises a free API or a download button. It must explicitly support AUREL's full-file in-app playback and offline-download model.
 
-The priority order is internal and deterministic; it is not exposed as a provider picker in the listening UI. An eligible AUREL-managed downloaded file wins first. Online playable sources then follow Audius → Jamendo → SoundCloud → Internet Archive → Wikimedia Commons → Openverse. Metadata-only discovery follows Apple Music → Spotify → Last.fm → ListenBrainz → MusicBrainz and can never outrank a playable recording. Within one source tier, richer verified recording identity, artwork, album, duration, source link and eligible download/licence metadata break ties. A lower-priority source cannot displace a higher-priority playable source merely because it has more artwork or metadata. All same-recording copies remain attached as internal alternatives rather than appearing as duplicate search results. If the preferred source fails during preparation or playback, AUREL retries the next eligible copy in priority order while keeping the visible queue entry as one song; it must not change the recording/version.
+## Search, identity, deduplication, and ranking
 
-## Playback and download rights
+1. Query official sources with bounded results, timeouts, per-source failure isolation, and documented pagination.
+2. Match exact MusicBrainz Recording MBIDs first, then valid ISRCs; use conservative title, credited artist, and duration matching only as a fallback.
+3. Preserve meaningful versions such as live, remix, acoustic, remaster, radio edit, instrumental, and demo recordings.
+4. Never merge uncertain recordings to inflate catalogue counts.
+5. Group provider copies only when the recording identity is supported. A metadata result may enrich descriptive fields but cannot lend a stream URL, download URL, licence, creator permission, or playback entitlement.
+6. Keep download-eligible playable audio above metadata-only results. Within the eligible pool, use popularity evidence and verified source quality without treating unrelated service ranks as equivalent worldwide stream counts.
+7. Same-recording fallback is allowed only when the alternative independently passes the exact same download-first checks.
 
-- A catalogue page, artwork URL, preview URL, widget, or metadata record is not automatically a full playable recording.
-- SoundCloud blocked/preview-only entries are not treated as full tracks. Creator/platform credit and the original work link remain in track details when required.
-- Audius uses the response's streamable and downloadable flags.
-- Jamendo requires a real registered application client ID for production; the public sample client ID is test-only and is not included as the release default.
-- Openverse searches only the accepted reusable licence set currently enabled by this build.
-- Internet Archive items are resolved individually. Only public audio files with an explicit accepted licence are exposed.
-- Wikimedia Commons audio is accepted only when the item's metadata identifies CC BY, CC BY-SA, CC0 or Public Domain. The adapter uses a descriptive User-Agent, caches query pages and makes one bounded search request per page.
-- A MusicBrainz recording is metadata only. Its recording MBID and any supplied ISRC are separate exact matching identifiers; neither supplies an audio stream.
-- Spotify and Apple Music metadata are not treated as audio. The Spotify Web API does not expose protected source audio for AUREL to copy into its own player. Apple Music playback requires the separate native MusicKit authorization and entitlement path.
-- Audio is downloaded only when the item-level permission and licence allow it. A stream URL by itself is not permission to download.
+Popularity fields preserve provider, chart, scope, rank, time window, and attribution. ListenBrainz public-community signals are not worldwide commercial stream counts. Metadata popularity never creates audio rights.
 
-## No external-app handoff and no scraping
+## Playback, download, and local storage
 
-Search, queue, player, lyrics, favourites, playlists, offline downloads and history remain inside AUREL. The offline Downloads collection contains only copies explicitly downloaded through AUREL from eligible catalogue entries; AUREL does not scan, import or play unrelated music stored elsewhere on the phone. The core Play action never hands the user to another music application. AUREL does not scrape consumer websites, extract protected streams, copy protected audio, proxy copyrighted audio, or bypass access controls.
-
-An external provider name is not part of the normal Home/Search/Player/Profile experience. Source/creator attribution that is required by the relevant licence or platform terms remains available in track details.
-
-## Deliberately not treated as playable
-
-A catalogue that supplies only a widget, restricted metadata, previews, or undocumented endpoints is not represented as a playable AUREL source. That includes unsupported consumer-site scraping and sources whose access terms do not authorize a custom in-app player. A new adapter must pass the checklist below before it can enter the playable ranking.
+- No preview, excerpt, metadata-only row, stream-only source, unknown provider, or rejected licence gets a Play action.
+- A full-file download path is required before a track can become playable.
+- The stream URL and download URL must identify the same audio file.
+- The stream URL, initial download URL, and every redirect must use the allowlisted provider's approved hosts. HTTPS to an unrelated CDN is rejected.
+- Accepted licence declarations are CC BY, CC BY-SA, CC0, and Public Domain Mark, with canonical URL and version matching. Non-commercial and no-derivatives claims fail closed.
+- Track details retain creator, source page, licence, and required attribution. They clearly explain when a source rights statement is uploader-supplied and not independently certified.
+- Downloads are user-initiated and saved only in AUREL private app storage. The download service validates HTTP responses, content type, file signature, redirect hosts, and the final saved file.
+- A local path or `isDownloaded` flag alone cannot authorize playback. The saved track must retain its source and licence evidence and its file must pass validation inside AUREL's managed Downloads directory.
+- Offline mode never falls back to a network stream. Failed, incomplete, malformed, or ineligible files are removed from the playable library.
+- Audio is never uploaded to Firebase, Cloudflare D1, or the metadata index. No bulk catalogue mirroring or silent background downloads.
 
 ## Credentials and environment
 
-- Jamendo needs a registered read application ID in `JAMENDO_CLIENT_ID`.
-- Audius can use public read access; an `AUDIUS_API_KEY` improves service limits.
-- SoundCloud uses server-held OAuth credentials through the Firebase token broker.
-- Spotify and Apple private credentials stay in Firebase Secret Manager and are never embedded in Dart or APK resources.
-- MusicBrainz requires no API key for ordinary non-commercial read access, but its request-rate and User-Agent rules must be respected.
-- Last.fm requires a registered API key supplied as `LASTFM_API_KEY` at build time. The key enables metadata search and charts only; it does not grant audio playback or download rights.
-- ListenBrainz site-wide statistics are read from its public HTTPS API. Popularity data is a discovery signal, not a full music catalogue or an audio source.
-- Openverse supports anonymous API access; registered client credentials may be used for its authenticated rate-limit tier. Anonymous access remains the fallback when credentials are absent.
-- Wikimedia Commons and Internet Archive are public catalogues with their own access, licence and rate policies.
+The two currently enabled providers use their official public catalogues. Do not add a credential simply to bypass source limits. Disabled providers remain disabled unless their intended in-app playback and offline download rights are documented and approved. Never embed private tokens in Dart source, app assets, or Android resources.
 
-Missing credentials make the related adapter unavailable; other sources continue. Production credentials are described in `docs/setup/FIREBASE_AUTH_AND_SYNC.md`.
+## New-provider checklist
 
-## New-source checklist
-
-1. Confirm an official, currently supported API or feed.
-2. Confirm third-party Android app access, terms, developer approval, scopes and rate limits.
-3. Confirm full in-app audio playback—not merely metadata, a preview or a web widget.
-4. Confirm per-track download permission and the exact licence.
-5. Preserve recording ID/ISRC, version, artist, album, duration, artwork, source permalink and mandatory attribution.
-6. Isolate the adapter in `lib/data/catalog/providers/`.
-7. Add parser, licence, failure and pagination tests.
-8. Add the adapter to ranking only after its real capabilities are verified.
-
-
-## Request execution and server order
-
-Search adapters are queried concurrently so a slow metadata catalogue does not hold up playable sources. The source order in `CatalogRanking` is the deterministic selection order after responses arrive; it is not a serial request order:
-
-1. AUREL-managed verified download
-2. Audius
-3. Jamendo
-4. SoundCloud
-5. Internet Archive
-6. Wikimedia Commons
-7. Openverse
-8. Apple Music metadata
-9. Spotify metadata
-10. Last.fm metadata
-11. ListenBrainz metadata
-12. MusicBrainz metadata
-
-A lower-ranked response can add a same-recording fallback or fill missing descriptive fields, but cannot replace the higher-ranked playable copy or make a metadata-only result playable. Pagination merges results across pages using the same recording identity rules.
-
-Free Music Archive is intentionally not integrated as a hotlinked stream source: its official developer guidance says its API was shut down and direct hotlinking/HTML scraping is not permitted without explicit approval. See https://freemusicarchive.org/app-developers.
+1. Confirm a current official API/feed and third-party Android app permission.
+2. Review age/contract terms, the precise use case, any approval requirements, and rate limits.
+3. Confirm that the provider permits full in-app playback and persistent offline copies for the exact recording.
+4. Verify the exact media file, source permalink, creator, licence name/version, and attribution.
+5. Confirm stream and download identify the identical audio file; validate all provider redirects.
+6. Add a parser and provider-specific rights guard, then regression tests for blocked, malformed, preview-only, mismatched, and redirected items.
+7. Add the source to the playable allowlist only after legal and technical verification. Otherwise retain metadata-only or keep it disabled.

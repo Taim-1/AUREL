@@ -1,15 +1,12 @@
 import 'package:dio/dio.dart';
 
 import '../models/track.dart';
+import 'aurel_remote_catalog_service.dart';
 import 'catalog_identity.dart';
+import 'discovery_pagination.dart';
 import 'catalog_ranking.dart';
-import 'providers/apple_music_catalog_service.dart';
-import 'providers/audius_service.dart';
-import 'providers/jamendo_service.dart';
 import 'providers/internet_archive_service.dart';
 import 'providers/openverse_service.dart';
-import 'providers/soundcloud_service.dart';
-import 'providers/spotify_catalog_service.dart';
 import 'providers/wikimedia_commons_service.dart';
 import 'providers/music_brainz_service.dart';
 import 'providers/lastfm_catalog_service.dart';
@@ -31,63 +28,67 @@ class CatalogPage {
 
 class MusicCatalogService {
   MusicCatalogService({
-    required this.jamendo,
-    required this.audius,
-    required this.soundcloud,
-    required this.spotify,
-    required this.appleMusic,
     required this.openverse,
     required this.internetArchive,
     required this.wikimediaCommons,
     required this.musicBrainz,
     required this.lastFm,
     required this.listenBrainz,
-    this.enableSoundCloud = false,
-    this.enableSpotifyMetadata = false,
-    this.enableAppleMusicMetadata = false,
+    this.remoteCatalog,
   });
 
-  final JamendoService jamendo;
-  final AudiusService audius;
-  final SoundCloudService soundcloud;
-  final SpotifyCatalogService spotify;
-  final AppleMusicCatalogService appleMusic;
   final OpenverseService openverse;
   final InternetArchiveService internetArchive;
   final WikimediaCommonsService wikimediaCommons;
   final MusicBrainzService musicBrainz;
   final LastFmCatalogService lastFm;
   final ListenBrainzCatalogService listenBrainz;
-
-  /// Token-based providers stay off in the no-cost baseline. Enable them only
-  /// after their official access and any backend requirements are approved.
-  final bool enableSoundCloud;
-  final bool enableSpotifyMetadata;
-  final bool enableAppleMusicMetadata;
+  final AurelRemoteCatalogService? remoteCatalog;
 
   // Fetch a deeper page from high-volume providers without exceeding their
   // documented per-request limits.
   static const pageSize = 50;
 
-  // Jamendo documents these as featured genre families for music discovery.
-  static const _discoveryGenres = [
-    'lounge',
-    'classical',
-    'electronic',
-    'jazz',
-    'pop',
-    'hiphop',
-    'relaxation',
-    'rock',
-    'songwriter',
-    'world',
-    'metal',
-    'soundtrack',
-  ];
+  // Track unique playable recordings per source across sequential discovery
+  // pages. This prevents a provider repeating a full page from creating an
+  // endless Home feed.
+  late final DiscoveryPagination _discoveryPagination = DiscoveryPagination(
+    pageSize: pageSize,
+    playableSources: const {
+      'Internet Archive discovery',
+      'Open audio discovery',
+    },
+  );
 
   // Search text fields can emit several near-identical requests while the
   // user is typing. A short in-memory cache avoids repeated provider fan-out.
   final Map<String, _CatalogCacheEntry> _pageCache = {};
+
+  bool _isProviderEnabled(Track candidate) {
+    switch (candidate.providerId.toLowerCase()) {
+      case 'audius':
+      case 'openverse':
+        return false;
+      case 'internet_archive':
+      case 'wikimedia_commons':
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /// Whether this recording has an eligible source that is permitted to play.
+  bool hasPlayableSource(Track track) => <Track>[
+    track,
+    ...track.alternatives,
+  ].any((candidate) => _isProviderEnabled(candidate) && candidate.canPlay);
+
+  /// Whether this recording has an eligible source for a full offline copy.
+  bool hasDownloadableSource(Track track) =>
+      <Track>[track, ...track.alternatives].any(
+        (candidate) =>
+            _isProviderEnabled(candidate) && candidate.canDownloadDirectly,
+      );
 
   CatalogPage? _readCache(String key, CancelToken? cancelToken) {
     if (cancelToken?.isCancelled ?? false) {
@@ -106,8 +107,20 @@ class MusicCatalogService {
     return entry.page;
   }
 
-  /// Drops cached pages after credentials or provider configuration change.
-  void clearCache() => _pageCache.clear();
+  /// Drops only Home/Discover pages and resets its pagination session.
+  ///
+  /// Search results remain cached because refreshing discovery must not
+  /// invalidate unrelated searches.
+  void clearDiscoveryCache() {
+    _pageCache.removeWhere((key, _) => key.startsWith('discover:'));
+    _discoveryPagination.reset();
+  }
+
+  /// Drops cached pages and resets the in-memory discovery cursor state.
+  void clearCache() {
+    _pageCache.clear();
+    _discoveryPagination.reset();
+  }
 
   void _writeCache(String key, CatalogPage page) {
     // Last.fm's API licence sets a strict data-storage cap and requires
@@ -150,56 +163,7 @@ class MusicCatalogService {
     final cached = _readCache(cacheKey, cancelToken);
     if (cached != null) return cached;
 
-    final offset = page * pageSize;
     final collected = await _collect([
-      _SourceRequest(
-        'Jamendo',
-        () => jamendo.search(
-          normalized,
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
-      _SourceRequest(
-        'Audius',
-        () => audius.search(
-          normalized,
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
-      if (enableSoundCloud)
-        _SourceRequest(
-          'SoundCloud',
-          () => soundcloud.search(
-            normalized,
-            limit: pageSize,
-            offset: offset,
-            cancelToken: cancelToken,
-          ),
-        ),
-      if (enableSpotifyMetadata)
-        _SourceRequest(
-          'Spotify',
-          () => spotify.search(
-            normalized,
-            limit: 10,
-            offset: page * 10,
-            cancelToken: cancelToken,
-          ),
-        ),
-      if (enableAppleMusicMetadata)
-        _SourceRequest(
-          'Apple Music',
-          () => appleMusic.search(
-            normalized,
-            limit: 15,
-            offset: page * 15,
-            cancelToken: cancelToken,
-          ),
-        ),
       _SourceRequest(
         'Openverse',
         () => openverse.search(
@@ -238,6 +202,16 @@ class MusicCatalogService {
             cancelToken: cancelToken,
           ),
         ),
+      if (remoteCatalog?.isConfigured ?? false)
+        _SourceRequest(
+          'AUREL Cloud Index',
+          () => remoteCatalog!.search(
+            normalized,
+            page: page,
+            limit: pageSize,
+            cancelToken: cancelToken,
+          ),
+        ),
       _SourceRequest(
         'Recording metadata',
         () => musicBrainz.search(
@@ -256,7 +230,15 @@ class MusicCatalogService {
         ),
       ),
     ]);
-    final result = _buildPage(collected);
+    final mergedPage = _buildPage(collected);
+    final result = CatalogPage(
+      tracks: mergedPage.tracks,
+      hasMore:
+          mergedPage.hasMore ||
+          (remoteCatalog?.hasMoreAfterPage(normalized, page) ?? false),
+      sourceCounts: mergedPage.sourceCounts,
+      sourceErrors: mergedPage.sourceErrors,
+    );
     _writeCache(cacheKey, result);
     return result;
   }
@@ -266,44 +248,24 @@ class MusicCatalogService {
     final cached = _readCache(cacheKey, cancelToken);
     if (cached != null) return cached;
 
+    if (page == 0) _discoveryPagination.reset();
+
     final offset = page * pageSize;
+    // Default discovery is intentionally popularity-first. Broad open-audio
+    // indexes remain available for exact user searches, but are not allowed
+    // to flood Home/Discover with obscure long-tail recordings.
     final collected = await _collect([
       _SourceRequest(
-        'Jamendo',
-        () => jamendo.popular(
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
-      _SourceRequest(
-        'Audius',
-        () => audius.trending(
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
-      _SourceRequest(
-        'Jamendo genre discovery',
-        () => jamendo.byFuzzyTags(
-          _discoveryGenres,
-          limit: pageSize,
-          offset: offset,
-          cancelToken: cancelToken,
-        ),
-      ),
-      _SourceRequest(
-        'Openverse',
+        'Openverse discovery',
         () => openverse.search(
-          'instrumental music',
+          'music',
           page: page + 1,
           pageSize: 20,
           cancelToken: cancelToken,
         ),
       ),
       _SourceRequest(
-        'Internet Archive',
+        'Internet Archive discovery',
         () => internetArchive.search(
           'music',
           page: page,
@@ -311,16 +273,14 @@ class MusicCatalogService {
           cancelToken: cancelToken,
         ),
       ),
-      if (enableSoundCloud)
-        _SourceRequest(
-          'SoundCloud',
-          () => soundcloud.search(
-            'trending music',
-            limit: pageSize,
-            offset: offset,
-            cancelToken: cancelToken,
-          ),
+      _SourceRequest(
+        'Open audio discovery',
+        () => wikimediaCommons.search(
+          'music',
+          page: page,
+          cancelToken: cancelToken,
         ),
+      ),
       _SourceRequest(
         'ListenBrainz global charts',
         () => listenBrainz.sitewideTopRecordings(
@@ -338,16 +298,35 @@ class MusicCatalogService {
             cancelToken: cancelToken,
           ),
         ),
-      _SourceRequest(
-        'Open audio',
-        () => wikimediaCommons.search(
-          'instrumental music',
-          page: page,
-          cancelToken: cancelToken,
+      if (remoteCatalog?.isConfigured ?? false)
+        _SourceRequest(
+          'AUREL Remote Popularity',
+          () => remoteCatalog!.popular(
+            window: 'all_time',
+            page: page,
+            limit: pageSize,
+            cancelToken: cancelToken,
+          ),
         ),
-      ),
     ]);
-    final result = _buildPage(collected);
+    final pageResult = _buildPage(collected);
+    // A metadata-ranked canonical record can still have an independently
+    // verified, downloadable Commons/Archive copy in its alternatives.
+    // Keep that record discoverable without allowing unsupported audio.
+    final popularityRanked = pageResult.tracks
+        .where(hasPlayableSource)
+        .toList(growable: false);
+    final result = CatalogPage(
+      tracks: popularityRanked,
+      hasMore:
+          _discoveryPagination.hasMore({
+            for (final entry in collected.sources.entries)
+              entry.key: entry.value.tracks,
+          }, page: page) ||
+          (remoteCatalog?.hasMoreAfterPopularPage('all_time', page) ?? false),
+      sourceCounts: pageResult.sourceCounts,
+      sourceErrors: pageResult.sourceErrors,
+    );
     _writeCache(cacheKey, result);
     return result;
   }
@@ -384,7 +363,7 @@ class MusicCatalogService {
     final candidates = <Track>[
       track,
       ...track.alternatives,
-    ].where((candidate) => candidate.canPlay);
+    ].where((candidate) => _isProviderEnabled(candidate) && candidate.canPlay);
 
     Object? lastError;
     final attemptedSources = <String>{};
@@ -393,11 +372,7 @@ class MusicCatalogService {
       if (!attemptedSources.add(sourceKey)) continue;
 
       try {
-        final prepared = candidate.isLocal && candidate.canPlay
-            ? candidate
-            : candidate.providerId == 'soundcloud'
-            ? await soundcloud.prepareForPlayback(candidate)
-            : candidate;
+        final prepared = candidate;
         final preparedSourceKey = CatalogIdentity.providerKeyOf(prepared);
 
         // Only remove the source that was prepared successfully. Sources that
@@ -431,10 +406,10 @@ class MusicCatalogService {
   /// streaming eligibility. Some providers permit downloads for tracks that
   /// are not available as live streams.
   Future<Track> prepareTrackForDownload(Track track) async {
-    final candidates = <Track>[
-      track,
-      ...track.alternatives,
-    ].where((candidate) => candidate.canDownloadDirectly);
+    final candidates = <Track>[track, ...track.alternatives].where(
+      (candidate) =>
+          _isProviderEnabled(candidate) && candidate.canDownloadDirectly,
+    );
 
     Object? lastError;
     final attemptedSources = <String>{};
@@ -442,9 +417,7 @@ class MusicCatalogService {
       final sourceKey = CatalogIdentity.providerKeyOf(candidate);
       if (!attemptedSources.add(sourceKey)) continue;
       try {
-        final prepared = candidate.providerId == 'soundcloud'
-            ? await soundcloud.prepareForDownload(candidate)
-            : candidate;
+        final prepared = candidate;
         final preparedSourceKey = CatalogIdentity.providerKeyOf(prepared);
         final remaining = track.alternatives
             .where(
@@ -536,18 +509,27 @@ class MusicCatalogService {
       final duration = best
           .firstWhere((track) => track.durationMs > 0, orElse: () => selected)
           .durationMs;
-      final recordingId = best
-          .firstWhere(
-            (track) => track.recordingId.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .recordingId;
+      final recordingIsrcs = CatalogIdentity.mergeIsrcs(
+        best,
+        primaryIsrc: selected.recordingId,
+      );
+      final recordingId = recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
       final recordingMbid = best
           .firstWhere(
             (track) => track.recordingMbid.trim().isNotEmpty,
             orElse: () => selected,
           )
           .recordingMbid;
+      var strongestEvidence = selected;
+      for (final candidate in best.skip(1)) {
+        if (CatalogRanking.comparePopularityEvidence(
+              candidate,
+              strongestEvidence,
+            ) <
+            0) {
+          strongestEvidence = candidate;
+        }
+      }
 
       ranked.add(
         selected.copyWith(
@@ -556,19 +538,24 @@ class MusicCatalogService {
               : selected.artworkUrl,
           album: selected.album.trim().isEmpty ? album : selected.album,
           durationMs: selected.durationMs > 0 ? selected.durationMs : duration,
-          recordingId: selected.recordingId.trim().isEmpty
-              ? recordingId
-              : selected.recordingId,
+          recordingId: recordingId,
+          recordingIsrcs: recordingIsrcs,
           recordingMbid: selected.recordingMbid.trim().isEmpty
               ? recordingMbid
               : selected.recordingMbid,
+          popularityScore: strongestEvidence.popularityScore,
+          popularityTier: strongestEvidence.popularityTier,
+          popularityRank: strongestEvidence.popularityRank,
+          popularitySource: strongestEvidence.popularitySource,
+          popularityChart: strongestEvidence.popularityChart,
+          popularityScope: strongestEvidence.popularityScope,
           matchedSources: sources,
           alternatives: best.skip(1).toList(growable: false),
         ),
       );
     }
 
-    ranked.sort(_compareTracks);
+    ranked.sort(CatalogRanking.compareForDisplay);
     final playable = ranked.where((track) => track.canPlay).toList();
     final metadataOnly = ranked.where((track) => !track.canPlay).toList();
 
@@ -576,19 +563,18 @@ class MusicCatalogService {
     // metadata indexes remain discoverable without inventing an audio stream.
     final ordered = [...playable, ...metadataOnly];
     final pageThresholds = <String, int>{
-      'Jamendo': pageSize,
-      'Jamendo genre discovery': pageSize,
-      'Audius': pageSize,
-      'SoundCloud': pageSize,
-      'Spotify': 10,
-      'Apple Music': 15,
+      'Openverse discovery': 20,
+      'Internet Archive discovery': 20,
+      'Open audio discovery': 20,
       'Openverse': 20,
       'Internet Archive': 20,
       'Open audio': 20,
       'Recording metadata': 25,
+      'AUREL Cloud Index': pageSize,
       'Last.fm discovery': pageSize,
       'Last.fm artist catalogue': pageSize,
       'Last.fm charts': pageSize,
+      'AUREL Remote Popularity': pageSize,
       'ListenBrainz global charts': pageSize,
     };
     final hasMore = results.sources.entries.any(
@@ -603,8 +589,6 @@ class MusicCatalogService {
       sourceErrors: sourceErrors,
     );
   }
-
-  int _compareTracks(Track a, Track b) => CatalogRanking.compare(a, b);
 }
 
 class CatalogPlaybackException implements Exception {

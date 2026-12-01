@@ -26,6 +26,22 @@ class LibraryRepository {
 
   /// Keeps local collections isolated per Firebase UID. Downloads remain
   /// device-owned and deliberately use their original global storage key.
+  /// Removes only the current account's synced personal collections.
+  /// Device-owned audio downloads and their index are intentionally preserved.
+  Future<void> clearAccountData(String userId) async {
+    final normalized = userId.trim();
+    if (normalized.isEmpty) return;
+
+    for (final key in [
+      _favoritesKey,
+      _playlistsKey,
+      _recentKey,
+      _downloadHistoryKey,
+    ]) {
+      await _preferences.remove('$key.$normalized');
+    }
+  }
+
   Future<void> setAccountScope(String? userId) async {
     final normalized = userId?.trim() ?? '';
     final nextScope = normalized.isEmpty ? 'guest' : normalized;
@@ -80,7 +96,8 @@ class LibraryRepository {
       _preferences.setBool(_offlineModeKey, enabled);
 
   Future<List<MusicPlaylist>> loadPlaylists() async {
-    final raw = await _preferences.getStringList(_collectionKey(_playlistsKey)) ??
+    final raw =
+        await _preferences.getStringList(_collectionKey(_playlistsKey)) ??
         const <String>[];
     final playlists = <MusicPlaylist>[];
     for (final item in raw) {
@@ -109,7 +126,7 @@ class LibraryRepository {
         tracks.add(
           includeAurelDownloads
               ? Track.fromDownloadedJson(json)
-              : Track.fromJson(json),
+              : Track.fromLibraryJson(json),
         );
       } on FormatException {
         // Ignore a corrupted saved item without losing the rest of the library.

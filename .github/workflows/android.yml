@@ -1,8 +1,8 @@
-name: AUREL Verification
+name: AUREL Free Verification
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/download-first-catalog]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -11,16 +11,32 @@ permissions:
   contents: read
 
 concurrency:
-  group: aurel-verify-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Isolate each commit so a later push cannot cancel its predecessor while
+  # the previous job is still provisioning runners or services.
+  group: aurel-verify-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    name: Verify Flutter app and Firebase functions
+    name: Verify Flutter app and free catalogue services
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: aurel_catalog_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aurel_catalog_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
+      AUREL_CATALOG_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/aurel_catalog_test
       JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
-      AUDIUS_API_KEY: ${{ secrets.AUDIUS_API_KEY }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_API_APPROVED: ${{ secrets.LASTFM_API_APPROVED }}
       AUREL_FIREBASE_API_KEY: ${{ secrets.AUREL_FIREBASE_API_KEY }}
@@ -32,17 +48,14 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v5
         with:
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.ref || github.ref }}
           fetch-depth: 0
 
-      - name: Set up Node for Firebase Functions
+      - name: Set up Node for Cloudflare Edge Worker
         uses: actions/setup-node@v6
         with:
           node-version: '22'
-
-      - name: Validate Firebase token broker
-        run: |
-          npm install --prefix functions --no-audit --no-fund
-          npm --prefix functions run build
 
       - name: Report cloud account configuration
         env:
@@ -91,6 +104,44 @@ jobs:
           else
             echo "::warning title=Jamendo is not configured::Add JAMENDO_CLIENT_ID to repository Actions secrets."
           fi
+
+      - name: Validate zero-billing Cloudflare deployment script
+        shell: bash
+        run: |
+          bash -n cloud/worker/scripts/deploy-free.sh
+          set +e
+          missing_output="$(env -u AUREL_D1_DATABASE_ID bash cloud/worker/scripts/deploy-free.sh 2>&1)"
+          missing_status=$?
+          set -e
+          [[ "$missing_status" -eq 2 ]]
+          grep -q "Missing AUREL_D1_DATABASE_ID" <<< "$missing_output"
+
+          set +e
+          invalid_output="$(AUREL_D1_DATABASE_ID=12345678-1234-4234-8234-123456789abc \
+            AUREL_D1_DATABASE_NAME=bad/name \
+            bash cloud/worker/scripts/deploy-free.sh 2>&1)"
+          invalid_status=$?
+          set -e
+          [[ "$invalid_status" -eq 2 ]]
+          grep -q "AUREL_D1_DATABASE_NAME" <<< "$invalid_output"
+
+      - name: Test AUREL Edge Worker
+        working-directory: cloud/worker
+        run: npm test
+
+      - name: Set up Python for catalogue ingestion tests
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install catalogue ingestion dependencies
+        run: python -m pip install --disable-pip-version-check -r tool/catalog_ingestion/requirements.txt
+
+      - name: Build remote catalogue API container
+        run: docker build --file deploy/catalog-api.Dockerfile --tag aurel-catalog-api:ci .
+
+      - name: Test catalogue ingestion tools
+        run: python -m unittest discover -s tool/catalog_ingestion/tests -v
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -179,18 +230,22 @@ jobs:
       - name: Generate AUREL launcher icons
         run: dart run flutter_launcher_icons
 
-      - name: Check formatting of changed Dart sources
+      - name: Format changed Dart sources
+        id: format_dart
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT_NAME: ${{ github.event_name }}
         shell: bash
         run: |
           set -euo pipefail
           base_sha="$BASE_SHA"
-          if [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            base_sha="$(git merge-base origin/main HEAD)"
+          elif [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
             base_sha="$(git rev-parse HEAD^)"
           fi
           mapfile -t dart_files < <(
-            git diff --name-only "$base_sha" "$GITHUB_SHA" |
+            git diff --name-only "$base_sha" HEAD |
               while IFS= read -r file; do
                 case "$file" in
                   lib/*.dart|test/*.dart) echo "$file" ;;
@@ -199,6 +254,11 @@ jobs:
           )
           if (( ${#dart_files[@]} > 0 )); then
             dart format --output=none --set-exit-if-changed "${dart_files[@]}"
+            {
+              echo "files<<EOF"
+              printf '%s\n' "${dart_files[@]}"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
           else
             echo "No Dart files changed; formatting baseline is unchanged."
           fi
@@ -209,39 +269,7 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      - name: Compile Android debug bundle (not published)
-        run: >-
-          timeout 10m flutter build appbundle --debug --verbose
-          --dart-define=JAMENDO_CLIENT_ID="$JAMENDO_CLIENT_ID"
-          --dart-define=AUDIUS_API_KEY="$AUDIUS_API_KEY"
-          --dart-define=LASTFM_API_KEY="$LASTFM_API_KEY"
-          --dart-define=LASTFM_API_APPROVED="$LASTFM_API_APPROVED"
-          --dart-define=AUREL_FIREBASE_API_KEY="$AUREL_FIREBASE_API_KEY"
-          --dart-define=AUREL_FIREBASE_APP_ID="$AUREL_FIREBASE_APP_ID"
-          --dart-define=AUREL_FIREBASE_PROJECT_ID="$AUREL_FIREBASE_PROJECT_ID"
-          --dart-define=AUREL_FIREBASE_MESSAGING_SENDER_ID="$AUREL_FIREBASE_MESSAGING_SENDER_ID"
-          --dart-define=AUREL_GOOGLE_SERVER_CLIENT_ID="$AUREL_GOOGLE_SERVER_CLIENT_ID"
-
-      - name: Compile installable Android debug APK
-        run: >-
-          timeout 10m flutter build apk --debug
-          --dart-define=JAMENDO_CLIENT_ID="$JAMENDO_CLIENT_ID"
-          --dart-define=AUDIUS_API_KEY="$AUDIUS_API_KEY"
-          --dart-define=LASTFM_API_KEY="$LASTFM_API_KEY"
-          --dart-define=LASTFM_API_APPROVED="$LASTFM_API_APPROVED"
-          --dart-define=AUREL_FIREBASE_API_KEY="$AUREL_FIREBASE_API_KEY"
-          --dart-define=AUREL_FIREBASE_APP_ID="$AUREL_FIREBASE_APP_ID"
-          --dart-define=AUREL_FIREBASE_PROJECT_ID="$AUREL_FIREBASE_PROJECT_ID"
-          --dart-define=AUREL_FIREBASE_MESSAGING_SENDER_ID="$AUREL_FIREBASE_MESSAGING_SENDER_ID"
-          --dart-define=AUREL_GOOGLE_SERVER_CLIENT_ID="$AUREL_GOOGLE_SERVER_CLIENT_ID"
-
-      - name: Upload Android debug builds
-        if: success() && github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: aurel-android-debug-${{ github.run_number }}
-          path: |
-            build/app/outputs/flutter-apk/app-debug.apk
-            build/app/outputs/bundle/debug/app-debug.aab
-          if-no-files-found: error
-          retention-days: 14
+      # Android APK/AAB compilation is intentionally deferred while AUREL's
+      # catalogue and rights architecture are being expanded. Keep Flutter
+      # formatting, analysis, unit tests, free Worker/API checks and Android
+      # project generation active; do not generate or upload installable builds.

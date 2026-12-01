@@ -10,15 +10,10 @@ import 'app.dart';
 import 'data/repositories/library_repository.dart';
 import 'data/services/aurel_account_service.dart';
 import 'data/services/aurel_controller.dart';
-import 'data/catalog/providers/audius_service.dart';
-import 'data/catalog/providers/apple_music_catalog_service.dart';
-import 'data/services/catalog_token_service.dart';
+import 'data/catalog/aurel_remote_catalog_service.dart';
 import 'data/catalog/music_catalog_service.dart';
 import 'data/catalog/providers/openverse_service.dart';
-import 'data/catalog/providers/soundcloud_service.dart';
-import 'data/catalog/providers/spotify_catalog_service.dart';
 import 'data/services/download_service.dart';
-import 'data/catalog/providers/jamendo_service.dart';
 import 'data/services/lyrics_service.dart';
 import 'data/catalog/providers/internet_archive_service.dart';
 import 'data/catalog/providers/wikimedia_commons_service.dart';
@@ -50,18 +45,7 @@ Future<void> main() async {
   await account.initialize();
 
   final playback = PlaybackController();
-  final jamendo = JamendoService(repository);
-  final tokens = CatalogTokenService(account: account);
-  final audius = AudiusService();
-  final soundcloud = SoundCloudService(tokens: tokens);
-  final spotify = SpotifyCatalogService(tokens: tokens);
-  final appleMusic = AppleMusicCatalogService(tokens: tokens);
   final catalog = MusicCatalogService(
-    jamendo: jamendo,
-    audius: audius,
-    soundcloud: soundcloud,
-    spotify: spotify,
-    appleMusic: appleMusic,
     // Openverse supports anonymous access; no Firebase token call is needed.
     openverse: OpenverseService(),
     internetArchive: InternetArchiveService(),
@@ -69,10 +53,10 @@ Future<void> main() async {
     musicBrainz: MusicBrainzService(),
     lastFm: LastFmCatalogService(),
     listenBrainz: ListenBrainzCatalogService(),
+    remoteCatalog: AurelRemoteCatalogService(),
   );
   final controller = AurelController(
     repository: repository,
-    jamendo: jamendo,
     downloads: DownloadService(),
     playback: playback,
     lyrics: LyricsService(),
@@ -81,10 +65,7 @@ Future<void> main() async {
   );
 
   runApp(
-    ChangeNotifierProvider.value(
-      value: controller,
-      child: const AurelApp(),
-    ),
+    ChangeNotifierProvider.value(value: controller, child: const AurelApp()),
   );
   unawaited(controller.initialize());
 }

@@ -5,10 +5,7 @@ import 'catalog_ranking.dart';
 /// Immutable album grouping derived only from catalogue records returned by
 /// AUREL's configured music sources.
 class ArtistAlbumGroup {
-  const ArtistAlbumGroup({
-    required this.title,
-    required this.tracks,
-  });
+  const ArtistAlbumGroup({required this.title, required this.tracks});
 
   final String title;
   final List<Track> tracks;
@@ -29,7 +26,7 @@ class ArtistCatalog {
   const ArtistCatalog._();
 
   static final RegExp _variantInBrackets = RegExp(
-    r'[\(\[]\s*(?:live|remix(?:ed)?|acoustic|demo|instrumental|sped\s*up|slowed|nightcore|8d|cover|karaoke|radio\s*edit|extended\s*(?:mix|version)|alternate\s*version|alternative\s*version|rework|bootleg|mash\s*up|mashup|reverb|bass\s*boosted|chipmunk|pitch\s*shifted|piano\s*version|orchestral\s*version|guitar\s*version)(?:\b[^\)\]]*)?[\)\]]',
+    r'[\(\[][^)\]]*\b(?:live|remix(?:ed)?|acoustic|demo|instrumental|sped\s*up|speed\s*up|slowed|nightcore|8d|cover|karaoke|radio\s*edit|extended\s*(?:mix|version)|alternate\s*version|alternative\s*version|rework|bootleg|mash\s*up|mashup|reverb|bass\s*boosted|chipmunk|pitch\s*shifted|piano\s*version|orchestral\s*version|guitar\s*version)\b[^\)\]]*[\)\]]',
     caseSensitive: false,
   );
 
@@ -58,8 +55,7 @@ class ArtistCatalog {
     final album = track.album.trim();
     if (title.isEmpty) return false;
 
-    if (_variantInBrackets.hasMatch(title) ||
-        _variantSuffix.hasMatch(title)) {
+    if (_variantInBrackets.hasMatch(title) || _variantSuffix.hasMatch(title)) {
       return false;
     }
 
@@ -70,10 +66,7 @@ class ArtistCatalog {
     return true;
   }
 
-  static List<Track> tracksForArtist(
-    String artist,
-    Iterable<Track> source,
-  ) {
+  static List<Track> tracksForArtist(String artist, Iterable<Track> source) {
     final artistKey = CatalogIdentity.normalizeText(artist);
     if (artistKey.isEmpty) return const [];
 
@@ -163,25 +156,23 @@ class ArtistCatalog {
       final key = CatalogIdentity.normalizeText(title);
       if (key.isEmpty) continue;
 
-      final album = grouped.putIfAbsent(
-        key,
-        () => _MutableAlbum(title),
-      );
+      final album = grouped.putIfAbsent(key, () => _MutableAlbum(title));
       album.tracks.putIfAbsent(_trackIdentity(track), () => track);
     }
 
-    final albums = grouped.values.map((album) {
-      final albumTracks = album.tracks.values.toList(growable: false)
-        ..sort(CatalogRanking.compare);
-      return ArtistAlbumGroup(
-        title: album.title,
-        tracks: List.unmodifiable(albumTracks),
-      );
-    }).toList()
-      ..sort(
-        (a, b) => CatalogIdentity.normalizeText(a.title)
-            .compareTo(CatalogIdentity.normalizeText(b.title)),
-      );
+    final albums =
+        grouped.values.map((album) {
+          final albumTracks = album.tracks.values.toList(growable: false)
+            ..sort(CatalogRanking.compare);
+          return ArtistAlbumGroup(
+            title: album.title,
+            tracks: List.unmodifiable(albumTracks),
+          );
+        }).toList()..sort(
+          (a, b) => CatalogIdentity.normalizeText(
+            a.title,
+          ).compareTo(CatalogIdentity.normalizeText(b.title)),
+        );
 
     return List.unmodifiable(albums);
   }

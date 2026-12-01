@@ -9,13 +9,20 @@ class Track {
     this.downloadUrl = '',
     this.licenseUrl = '',
     this.durationMs = 0,
+    this.popularityScore = 0,
+    this.popularityTier = 0,
+    this.popularityRank = 0,
+    this.popularitySource = '',
+    this.popularityChart = '',
+    this.popularityScope = '',
     this.downloadAllowed = false,
     this.isDownloaded = false,
     this.localPath,
-    this.providerId = 'jamendo',
-    this.providerName = 'Jamendo',
+    this.providerId = 'unknown',
+    this.providerName = 'Unknown source',
     this.sourceUrl = '',
     this.recordingId = '',
+    this.recordingIsrcs = const [],
     this.recordingMbid = '',
     this.licenseName = '',
     this.attribution = '',
@@ -36,6 +43,20 @@ class Track {
   final String downloadUrl;
   final String licenseUrl;
   final int durationMs;
+
+  /// Relative discovery signal from an attributed provider chart or API sort.
+  /// Zero means no popularity evidence is available; it never grants playback rights.
+  final double popularityScore;
+
+  /// Explicit evidence tier: 0 none, 1 search, 2 provider chart,
+  /// 3 genre/artist chart, 4 country/region chart, 5 global chart.
+  final int popularityTier;
+
+  /// One-based rank inside the recorded chart/search scope; zero if unknown.
+  final int popularityRank;
+  final String popularitySource;
+  final String popularityChart;
+  final String popularityScope;
   final bool downloadAllowed;
   final bool isDownloaded;
   final String? localPath;
@@ -48,6 +69,10 @@ class Track {
 
   /// ISRC when the provider exposes one. Used for exact cross-source matches.
   final String recordingId;
+
+  /// All ISRC identifiers supplied for this recording by trusted metadata.
+  /// [recordingId] remains the primary value for older integrations.
+  final List<String> recordingIsrcs;
 
   /// MusicBrainz recording UUID, distinct from an ISRC.
   final String recordingMbid;
@@ -80,27 +105,88 @@ class Track {
 
   bool get isLocal => isDownloaded && hasLocalPlaybackUri;
 
-  /// Whether this recording has at least one provider-approved HTTPS download.
-  /// A primary catalogue result may be stream-only while a same-recording
-  /// alternative permits offline saving.
-  bool get canDownloadDirectly =>
-      providerId.toLowerCase() != 'jamendo' &&
-      downloadAllowed &&
-      _isSecureHttpsUrl(downloadUrl);
+  /// True only when the exact provider recording exposes an approved,
+  /// item-level offline download route. Unknown providers fail closed.
+  bool get canDownloadDirectly {
+    if (!downloadAllowed || !_isSecureHttpsUrl(downloadUrl)) return false;
+
+    final download = Uri.tryParse(downloadUrl);
+    final source = Uri.tryParse(sourceUrl);
+    if (download == null ||
+        source == null ||
+        source.scheme != 'https' ||
+        source.host.isEmpty ||
+        source.userInfo.isNotEmpty ||
+        (source.hasPort && source.port != 443)) {
+      return false;
+    }
+
+    switch (providerId.toLowerCase()) {
+      case 'audius':
+      case 'openverse':
+        // Provider metadata flags do not by themselves establish AUREL's
+        // right to retain a third-party offline copy. These integrations stay
+        // metadata-only until their separate API/content licences are cleared.
+        return false;
+      case 'internet_archive':
+        final downloadPath = download.pathSegments;
+        final sourcePath = source.pathSegments;
+        return (download.host.toLowerCase() == 'archive.org' ||
+                download.host.toLowerCase() == 'www.archive.org') &&
+            (source.host.toLowerCase() == 'archive.org' ||
+                source.host.toLowerCase() == 'www.archive.org') &&
+            downloadPath.length >= 3 &&
+            downloadPath[0] == 'download' &&
+            downloadPath[1].isNotEmpty &&
+            downloadPath[2].isNotEmpty &&
+            sourcePath.length >= 2 &&
+            sourcePath[0] == 'details' &&
+            sourcePath[1].isNotEmpty &&
+            downloadPath[1] == sourcePath[1] &&
+            _isReusableCreativeCommonsLicense(licenseName, licenseUrl);
+      case 'wikimedia_commons':
+        final downloadPath = download.pathSegments;
+        final sourcePath = source.pathSegments;
+        return download.host.toLowerCase() == 'upload.wikimedia.org' &&
+            downloadPath.length >= 4 &&
+            downloadPath[0] == 'wikipedia' &&
+            downloadPath[1] == 'commons' &&
+            downloadPath[2] != 'thumb' &&
+            source.host.toLowerCase() == 'commons.wikimedia.org' &&
+            sourcePath.length >= 2 &&
+            sourcePath[0] == 'wiki' &&
+            sourcePath[1].toLowerCase().startsWith('file:') &&
+            downloadPath.length > 3 &&
+            _normalizeWikimediaFileName(
+                  sourcePath[1].substring('file:'.length),
+                ) ==
+                _normalizeWikimediaFileName(downloadPath.last) &&
+            _isReusableCreativeCommonsLicense(licenseName, licenseUrl);
+      default:
+        return false;
+    }
+  }
 
   bool get hasDownloadableSource =>
-      canDownloadDirectly || alternatives.any(
-        (candidate) => candidate.canDownloadDirectly,
-      );
+      canDownloadDirectly ||
+      alternatives.any((candidate) => candidate.canDownloadDirectly);
 
   bool get canPlay {
-    // Previews and metadata-only records are never full playable recordings.
-    if (isPreviewOnly || isMetadataOnly || !isPlayable) return false;
+    if (isPreviewOnly || isMetadataOnly) return false;
 
-    // An AUREL-managed download must use its saved local file. Never fall
-    // back to a network stream for a broken offline entry.
-    if (isDownloaded) return hasLocalPlaybackUri;
-    return _isSecureHttpsUrl(streamUrl);
+    // A local file is not proof of AUREL download permission. The saved
+    // item must retain its own eligible provider and item-level licence record.
+    if (isDownloaded) {
+      return hasLocalPlaybackUri && canDownloadDirectly;
+    }
+    if (!isPlayable) return false;
+
+    // The stream and offline permission must belong to this same provider
+    // recording. A different host or source's download flag cannot authorize it.
+    return streamUrl.trim().isNotEmpty &&
+        streamUrl.trim() == downloadUrl.trim() &&
+        _isApprovedProviderMediaUrl(providerId, streamUrl) &&
+        canDownloadDirectly;
   }
 
   String get playbackUri {
@@ -113,7 +199,6 @@ class Track {
   }
 
   factory Track.fromJamendo(Map<String, dynamic> json) {
-    final audio = (json['audio'] ?? '').toString();
     final rawDuration = json['duration'];
     final seconds = rawDuration is num
         ? rawDuration.round()
@@ -124,9 +209,9 @@ class Track {
       artist: (json['artist_name'] ?? 'Unknown artist').toString(),
       album: (json['album_name'] ?? '').toString(),
       artworkUrl: (json['album_image'] ?? json['image'] ?? '').toString(),
-      streamUrl: audio,
-      // Jamendo API terms prohibit designing the application for offline
-      // access. AUREL uses the Jamendo stream endpoint only.
+      // Keep Jamendo metadata only. Its API terms prohibit the offline
+      // access AUREL requires before enabling a recording for playback.
+      streamUrl: '',
       downloadUrl: '',
       licenseUrl: (json['license_ccurl'] ?? '').toString(),
       durationMs: seconds * 1000,
@@ -135,7 +220,7 @@ class Track {
       providerName: 'Jamendo',
       sourceUrl: (json['shareurl'] ?? '').toString(),
       recordingId: (json['isrc'] ?? '').toString(),
-      isPlayable: _isSecureHttpsUrl(audio),
+      isPlayable: false,
     );
   }
 
@@ -143,14 +228,13 @@ class Track {
     final user = json['user'];
     final artwork = json['artwork'];
     final artworkUrl = artwork is Map
-        ? (artwork['480x480'] ?? artwork['1000x1000'] ??
-                artwork['150x150'] ??
-                '')
-            .toString()
+        ? (artwork['480x480'] ??
+                  artwork['1000x1000'] ??
+                  artwork['150x150'] ??
+                  '')
+              .toString()
         : '';
     final id = (json['id'] ?? '').toString();
-    final downloadable = json['is_downloadable'] == true;
-    final streamable = json['is_streamable'] == true;
     final duration = json['duration'];
     final seconds = duration is num
         ? duration.round()
@@ -164,201 +248,36 @@ class Track {
           : 'Unknown artist',
       album: (json['album_name'] ?? '').toString(),
       artworkUrl: artworkUrl,
-      streamUrl: streamable
-          ? 'https://api.audius.co/v1/tracks/$id/stream?app_name=AUREL'
-          : '',
-      downloadUrl: downloadable
-          ? 'https://api.audius.co/v1/tracks/$id/download?app_name=AUREL'
-          : '',
+      // Keep public Audius catalogue fields for discovery, but do not expose
+      // any audio route until API Terms and the Open Music License are
+      // explicitly approved for AUREL-managed offline copies.
+      streamUrl: '',
+      downloadUrl: '',
       durationMs: seconds * 1000,
-      downloadAllowed: downloadable &&
-          _isSecureHttpsUrl('https://api.audius.co/v1/tracks/$id/download?app_name=AUREL'),
+      downloadAllowed: false,
       providerId: 'audius',
       providerName: 'Audius',
       sourceUrl: (json['permalink'] ?? '').toString(),
       recordingId: (json['isrc'] ?? '').toString(),
-      isPlayable: streamable,
-    );
-  }
-
-  factory Track.fromSoundCloud(
-    Map<String, dynamic> json, {
-    String accessToken = '',
-  }) {
-    final id = (json['id'] ?? '').toString();
-    final user = json['user'];
-    final mediaArtist = (json['metadata_artist'] ?? '').toString();
-    final userArtist = user is Map
-        ? (user['username'] ?? 'Unknown artist').toString()
-        : 'Unknown artist';
-    final artwork = (json['artwork_url'] ?? '').toString();
-    final downloadable = json['downloadable'] == true;
-    final downloadUrl = (json['download_url'] ?? '').toString();
-    final access = (json['access'] ?? '').toString().toLowerCase();
-
-    return Track(
-      id: 'soundcloud-$id',
-      title: (json['title'] ?? 'Unknown track').toString(),
-      artist: mediaArtist.isNotEmpty ? mediaArtist : userArtist,
-      album: (json['publisher_metadata'] is Map
-              ? (json['publisher_metadata']['album_title'] ?? '')
-              : '')
-          .toString(),
-      artworkUrl: artwork.isNotEmpty
-          ? artwork
-          : user is Map
-              ? (user['avatar_url'] ?? '').toString()
-              : '',
-      streamUrl: access == 'blocked' || id.isEmpty
-          ? ''
-          : 'https://api.soundcloud.com/tracks/$id/stream',
-      downloadUrl: downloadable ? downloadUrl : '',
-      durationMs: (json['duration'] as num?)?.round() ?? 0,
-      downloadAllowed: downloadable && _isSecureHttpsUrl(downloadUrl),
-      providerId: 'soundcloud',
-      providerName: 'SoundCloud',
-      sourceUrl: (json['permalink_url'] ?? '').toString(),
-      attribution:
-          '"${(json['title'] ?? 'Untitled track').toString()}" by '
-          '${mediaArtist.isNotEmpty ? mediaArtist : userArtist}. '
-          'SoundCloud creator/source credit.',
-      recordingId: (json['publisher_metadata'] is Map
-              ? (json['publisher_metadata']['isrc'] ?? '')
-              : '')
-          .toString(),
-      isPlayable: access == 'playable' ||
-          (access.isEmpty && json['streamable'] == true),
-      playbackHeaders: accessToken.isEmpty
-          ? const {}
-          : {'Authorization': 'OAuth $accessToken'},
-    );
-  }
-
-  factory Track.fromSpotify(Map<String, dynamic> json) {
-    final artists = json['artists'];
-    final artistNames = artists is List
-        ? artists
-            .whereType<Map>()
-            .map((artist) => (artist['name'] ?? '').toString())
-            .where((name) => name.isNotEmpty)
-            .join(', ')
-        : '';
-    final album = json['album'];
-    final images = album is Map ? album['images'] : null;
-    final artwork = images is List && images.isNotEmpty && images.first is Map
-        ? (images.first['url'] ?? '').toString()
-        : '';
-
-    return Track(
-      id: 'spotify-${json['id'] ?? ''}',
-      title: (json['name'] ?? 'Unknown track').toString(),
-      artist: artistNames.isEmpty ? 'Unknown artist' : artistNames,
-      album: album is Map ? (album['name'] ?? '').toString() : '',
-      artworkUrl: artwork,
-      durationMs: (json['duration_ms'] as num?)?.round() ?? 0,
-      providerId: 'spotify',
-      providerName: 'Spotify',
-      sourceUrl: json['external_urls'] is Map
-          ? (json['external_urls']['spotify'] ?? '').toString()
-          : '',
-      recordingId: json['external_ids'] is Map
-          ? (json['external_ids']['isrc'] ?? '').toString()
-          : '',
-      isPlayable: false,
-      isMetadataOnly: true,
-    );
-  }
-
-  factory Track.fromAppleMusic(Map<String, dynamic> json) {
-    final attributes = json['attributes'];
-    if (attributes is! Map) {
-      return const Track(
-        id: 'apple-music-unknown',
-
-        title: 'Unknown track',
-
-        artist: 'Unknown artist',
-
-        providerId: 'apple_music',
-
-        providerName: 'Apple Music',
-
-        isPlayable: false,
-
-        isMetadataOnly: true,
-
-      );
-    }
-    final artwork = attributes['artwork'];
-    var artworkUrl = artwork is Map
-        ? (artwork['url'] ?? '').toString()
-        : '';
-    if (artworkUrl.isNotEmpty) {
-      artworkUrl = artworkUrl
-          .replaceAll('{w}', '600')
-          .replaceAll('{h}', '600');
-    }
-
-    return Track(
-      id: 'apple-music-${json['id'] ?? ''}',
-      title: (attributes['name'] ?? 'Unknown track').toString(),
-      artist: (attributes['artistName'] ?? 'Unknown artist').toString(),
-      album: (attributes['albumName'] ?? '').toString(),
-      artworkUrl: artworkUrl,
-      durationMs: (attributes['durationInMillis'] as num?)?.round() ?? 0,
-      providerId: 'apple_music',
-      providerName: 'Apple Music',
-      sourceUrl: (attributes['url'] ?? '').toString(),
-      recordingId: (attributes['isrc'] ?? '').toString(),
       isPlayable: false,
       isMetadataOnly: true,
     );
   }
 
   factory Track.fromOpenverse(Map<String, dynamic> json) {
-    final rawUrl = (json['url'] ?? '').toString().trim();
     final license = (json['license'] ?? '').toString().trim().toLowerCase();
     final licenseUrl = (json['license_url'] ?? '').toString().trim();
     final attribution = (json['attribution'] ?? '').toString().trim();
-    const reusableLicenses = {'by', 'by-sa', 'cc0', 'pdm'};
-    final licenseUri = Uri.tryParse(licenseUrl);
-    final licensePath = licenseUri?.path.toLowerCase() ?? '';
-    final licenseLocationIsValid = licenseUri != null &&
-        licenseUri.scheme == 'https' &&
-        licenseUri.host.toLowerCase() == 'creativecommons.org' &&
-        switch (license) {
-          'by' => licensePath.contains('/licenses/by/'),
-          'by-sa' => licensePath.contains('/licenses/by-sa/'),
-          'cc0' => licensePath.contains('/publicdomain/zero/'),
-          'pdm' => licensePath.contains('/publicdomain/mark/'),
-          _ => false,
-        };
-    const audioFileTypes = {
-      'mp3',
-      'ogg',
-      'opus',
-      'wav',
-      'm4a',
-      'aac',
-      'flac',
-    };
-    final allowed = reusableLicenses.contains(license) &&
-        licenseLocationIsValid;
     final id = (json['id'] ?? '').toString().trim();
     final duration = json['duration'];
-    final fileType = (json['filetype'] ?? '').toString().toLowerCase();
-    final mediaUri = Uri.tryParse(rawUrl);
-    final landingUri =
-        Uri.tryParse((json['foreign_landing_url'] ?? '').toString());
-    final playable = id.isNotEmpty &&
-        mediaUri != null &&
-        mediaUri.scheme == 'https' &&
-        mediaUri.host.isNotEmpty &&
-        audioFileTypes.contains(fileType) &&
-        (json['category'] ?? '').toString().toLowerCase() == 'music';
-    final safeLandingUrl = landingUri != null &&
+    final landingUri = Uri.tryParse(
+      (json['foreign_landing_url'] ?? '').toString(),
+    );
+    final safeLandingUrl =
+        landingUri != null &&
             landingUri.scheme == 'https' &&
-            landingUri.host.isNotEmpty
+            landingUri.host.isNotEmpty &&
+            landingUri.userInfo.isEmpty
         ? landingUri.toString()
         : '';
 
@@ -367,19 +286,21 @@ class Track {
       title: (json['title'] ?? 'Unknown track').toString(),
       artist: (json['creator'] ?? 'Unknown creator').toString(),
       artworkUrl: (json['thumbnail'] ?? '').toString(),
-      // The API's search filter is only a discovery hint. Verify the
-      // individual work's licence before exposing any direct audio URL.
-      streamUrl: playable && allowed ? mediaUri.toString() : '',
-      downloadUrl: playable && allowed ? mediaUri.toString() : '',
+      // Openverse explicitly disclaims licence verification. Preserve
+      // discovery metadata only until AUREL verifies the source page and host
+      // terms independently.
+      streamUrl: '',
+      downloadUrl: '',
       licenseUrl: licenseUrl,
       licenseName: license,
       attribution: attribution,
       durationMs: duration is num ? duration.round() : 0,
-      downloadAllowed: playable && allowed && _isSecureHttpsUrl(rawUrl),
+      downloadAllowed: false,
       providerId: 'openverse',
       providerName: 'Openverse',
       sourceUrl: safeLandingUrl,
-      isPlayable: playable && allowed,
+      isPlayable: false,
+      isMetadataOnly: true,
     );
   }
 
@@ -395,27 +316,26 @@ class Track {
     required String licenseName,
     String attribution = '',
     required int durationMs,
-  }) =>
-      Track(
-        id: 'internet-archive-$identifier',
-        title: title.isEmpty ? 'Untitled audio' : title,
-        artist: artist.isEmpty ? 'Internet Archive contributor' : artist,
-        album: album,
-        artworkUrl: artworkUrl,
-        streamUrl: mediaUrl,
-        downloadUrl: mediaUrl,
-        licenseUrl: licenseUrl,
-        licenseName: licenseName,
-        attribution: attribution.isEmpty
-            ? '$title by $artist — Internet Archive. $licenseUrl'
-            : attribution,
-        durationMs: durationMs,
-        downloadAllowed: _isSecureHttpsUrl(mediaUrl),
-        providerId: 'internet_archive',
-        providerName: 'Internet Archive',
-        sourceUrl: sourceUrl,
-        isPlayable: mediaUrl.isNotEmpty,
-      );
+  }) => Track(
+    id: 'internet-archive-$identifier',
+    title: title.isEmpty ? 'Untitled audio' : title,
+    artist: artist.isEmpty ? 'Internet Archive contributor' : artist,
+    album: album,
+    artworkUrl: artworkUrl,
+    streamUrl: mediaUrl,
+    downloadUrl: mediaUrl,
+    licenseUrl: licenseUrl,
+    licenseName: licenseName,
+    attribution: attribution.isEmpty
+        ? '$title by $artist — Internet Archive. $licenseUrl'
+        : attribution,
+    durationMs: durationMs,
+    downloadAllowed: _isSecureHttpsUrl(mediaUrl),
+    providerId: 'internet_archive',
+    providerName: 'Internet Archive',
+    sourceUrl: sourceUrl,
+    isPlayable: mediaUrl.isNotEmpty,
+  );
 
   factory Track.fromWikimediaCommons({
     required String pageId,
@@ -427,24 +347,77 @@ class Track {
     required String licenseUrl,
     required String attribution,
     required int durationMs,
-  }) =>
-      Track(
-        id: 'wikimedia-commons-$pageId',
-        title: title.isEmpty ? 'Untitled audio' : title,
-        artist: artist.isEmpty ? 'Open audio contributor' : artist,
-        streamUrl: mediaUrl,
-        downloadUrl: mediaUrl,
-        licenseUrl: licenseUrl,
-        licenseName: licenseName,
-        attribution: attribution,
-        durationMs: durationMs,
-        downloadAllowed: _isSecureHttpsUrl(mediaUrl) &&
-            _isSecureHttpsUrl(licenseUrl),
-        providerId: 'wikimedia_commons',
-        providerName: 'Open audio collection',
-        sourceUrl: sourceUrl,
-        isPlayable: mediaUrl.isNotEmpty,
-      );
+  }) => Track(
+    id: 'wikimedia-commons-$pageId',
+    title: title.isEmpty ? 'Untitled audio' : title,
+    artist: artist.isEmpty ? 'Open audio contributor' : artist,
+    streamUrl: mediaUrl,
+    downloadUrl: mediaUrl,
+    licenseUrl: licenseUrl,
+    licenseName: licenseName,
+    attribution: attribution,
+    durationMs: durationMs,
+    downloadAllowed:
+        _isSecureHttpsUrl(mediaUrl) && _isSecureHttpsUrl(licenseUrl),
+    providerId: 'wikimedia_commons',
+    providerName: 'Open audio collection',
+    sourceUrl: sourceUrl,
+    isPlayable: mediaUrl.isNotEmpty,
+  );
+
+  factory Track.fromAurelCatalogIndex(
+    Map<String, dynamic> json, {
+    int popularityRank = 0,
+  }) {
+    final rawMbid = (json['mbid'] ?? '').toString().trim();
+    final mbid = _isValidMusicBrainzId(rawMbid) ? rawMbid.toLowerCase() : '';
+    final rawIsrcs = json['isrcs'];
+    final recordingIsrcs = rawIsrcs is List
+        ? rawIsrcs
+              .map((value) => value.toString().trim())
+              .where((value) => value.isNotEmpty)
+              .toList(growable: false)
+        : const <String>[];
+    final isrc = recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
+    final rawLength = json['length_ms'];
+    final durationMs = rawLength is num
+        ? rawLength.round()
+        : int.tryParse(rawLength?.toString() ?? '') ?? 0;
+    final artistCredit = (json['artist_credit'] ?? '').toString().trim();
+    final popularityCount =
+        (json['popularity_listen_count'] as num?)?.toInt() ?? 0;
+    final popularityWindow = (json['popularity_window'] ?? '')
+        .toString()
+        .trim();
+    final popularitySource = (json['popularity_source'] ?? '')
+        .toString()
+        .trim();
+    final popularityScope = (json['popularity_scope'] ?? '').toString().trim();
+    final hasPopularity = popularityCount > 0 && popularityRank > 0;
+
+    return Track(
+      id: 'aurel-index-$mbid',
+      title: (json['title'] ?? 'Unknown recording').toString(),
+      artist: artistCredit.isEmpty ? 'Unknown artist' : artistCredit,
+      durationMs: durationMs,
+      providerId: 'aurel_catalog_index',
+      providerName: 'AUREL Catalogue Index',
+      sourceUrl: mbid.isEmpty ? '' : 'https://musicbrainz.org/recording/$mbid',
+      recordingId: isrc,
+      recordingIsrcs: recordingIsrcs,
+      recordingMbid: mbid,
+      popularityScore: popularityCount.toDouble(),
+      popularityTier: hasPopularity ? 5 : 0,
+      popularityRank: hasPopularity ? popularityRank : 0,
+      popularitySource: hasPopularity ? popularitySource : '',
+      popularityChart: hasPopularity
+          ? 'ListenBrainz $popularityWindow public listens'
+          : '',
+      popularityScope: hasPopularity ? popularityScope : '',
+      isPlayable: false,
+      isMetadataOnly: true,
+    );
+  }
 
   factory Track.fromMusicBrainz(Map<String, dynamic> json) {
     final rawCredit = json['artist-credit'];
@@ -469,10 +442,14 @@ class Track {
       }
     }
     final artistName = artistCredit.toString().trim();
-    final isrcs = json['isrcs'];
-    final recordingId = isrcs is List && isrcs.isNotEmpty
-        ? isrcs.first.toString()
-        : '';
+    final rawIsrcs = json['isrcs'];
+    final recordingIsrcs = rawIsrcs is List
+        ? rawIsrcs
+              .map((value) => value.toString().trim())
+              .where((value) => value.isNotEmpty)
+              .toList(growable: false)
+        : const <String>[];
+    final recordingId = recordingIsrcs.isEmpty ? '' : recordingIsrcs.first;
     final length = (json['length'] as num?)?.round() ?? 0;
     final id = (json['id'] ?? '').toString();
 
@@ -485,12 +462,12 @@ class Track {
       providerName: 'Recording metadata',
       sourceUrl: id.isEmpty ? '' : 'https://musicbrainz.org/recording/$id',
       recordingId: recordingId,
+      recordingIsrcs: recordingIsrcs,
       recordingMbid: _isValidMusicBrainzId(id) ? id : '',
       isPlayable: false,
       isMetadataOnly: true,
     );
   }
-
 
   factory Track.fromLastFm(Map<String, dynamic> json) {
     final rawArtist = json['artist'];
@@ -519,7 +496,8 @@ class Track {
         ? Uri.tryParse('https://$source')
         : parsedSource;
     final sourceHost = sourceUri?.host.toLowerCase() ?? '';
-    final safeSource = sourceUri != null &&
+    final safeSource =
+        sourceUri != null &&
             sourceUri.scheme == 'https' &&
             (sourceHost == 'last.fm' || sourceHost.endsWith('.last.fm'))
         ? sourceUri.toString()
@@ -528,8 +506,8 @@ class Track {
     final stableKey = mbid.isNotEmpty
         ? mbid
         : safeSource.isNotEmpty
-            ? safeSource
-            : '${artist.toLowerCase()}::${title.toLowerCase()}';
+        ? safeSource
+        : '${artist.toLowerCase()}::${title.toLowerCase()}';
 
     return Track(
       id: 'lastfm-$stableKey',
@@ -541,14 +519,14 @@ class Track {
       providerId: 'lastfm',
       providerName: 'Last.fm',
       sourceUrl: safeSource,
-      attribution: 'Metadata provided by Last.fm. No audio is supplied by this source.',
+      attribution:
+          'Metadata provided by Last.fm. No audio is supplied by this source.',
       // Last.fm's MBID is a MusicBrainz recording UUID, not an ISRC.
       recordingMbid: _isValidMusicBrainzId(mbid) ? mbid : '',
       isPlayable: false,
       isMetadataOnly: true,
     );
   }
-
 
   factory Track.fromListenBrainz(Map<String, dynamic> json) {
     final recordingMbid = (json['recording_mbid'] ?? '').toString().trim();
@@ -590,8 +568,18 @@ class Track {
   }
 
   factory Track.fromJson(Map<String, dynamic> json) {
-    final providerId = (json['providerId'] ?? 'jamendo').toString();
+    final providerId = (json['providerId'] ?? 'unknown').toString();
     final id = (json['id'] ?? '').toString();
+    final recordingId = (json['recordingId'] ?? '').toString();
+    final rawRecordingIsrcs = json['recordingIsrcs'];
+    final recordingIsrcs = rawRecordingIsrcs is List
+        ? rawRecordingIsrcs
+              .map((value) => value.toString().trim())
+              .where((value) => value.isNotEmpty)
+              .toList(growable: false)
+        : recordingId.trim().isEmpty
+        ? const <String>[]
+        : <String>[recordingId.trim()];
 
     if (json['isDeviceTrack'] == true ||
         providerId == 'device' ||
@@ -611,24 +599,33 @@ class Track {
       downloadUrl: (json['downloadUrl'] ?? '').toString(),
       licenseUrl: (json['licenseUrl'] ?? '').toString(),
       durationMs: (json['durationMs'] as num?)?.round() ?? 0,
+      popularityScore: (json['popularityScore'] as num?)?.toDouble() ?? 0,
+      popularityTier: (json['popularityTier'] as num?)?.toInt() ?? 0,
+      popularityRank: (json['popularityRank'] as num?)?.toInt() ?? 0,
+      popularitySource: (json['popularitySource'] ?? '').toString(),
+      popularityChart: (json['popularityChart'] ?? '').toString(),
+      popularityScope: (json['popularityScope'] ?? '').toString(),
       downloadAllowed: json['downloadAllowed'] == true,
       isDownloaded: false,
       localPath: null,
       providerId: providerId,
-      providerName: (json['providerName'] ?? 'Jamendo').toString(),
+      providerName: (json['providerName'] ?? 'Unknown source').toString(),
       sourceUrl: (json['sourceUrl'] ?? '').toString(),
-      recordingId: (json['recordingId'] ?? '').toString(),
+      recordingId: recordingId,
+      recordingIsrcs: recordingIsrcs,
       recordingMbid: (json['recordingMbid'] ?? '').toString(),
       licenseName: (json['licenseName'] ?? '').toString(),
       attribution: (json['attribution'] ?? '').toString(),
       isPlayable: json['isPlayable'] != false,
       isPreviewOnly: json['isPreviewOnly'] == true,
       isMetadataOnly: json['isMetadataOnly'] == true,
-      matchedSources: (json['matchedSources'] as List?)
+      matchedSources:
+          (json['matchedSources'] as List?)
               ?.map((value) => value.toString())
               .toList(growable: false) ??
           const [],
-      alternatives: (json['alternatives'] as List?)
+      alternatives:
+          (json['alternatives'] as List?)
               ?.whereType<Map>()
               .map((value) {
                 try {
@@ -645,6 +642,20 @@ class Track {
     );
   }
 
+  /// Parses a saved personal-library entry, migrating old AUREL-managed
+  /// offline records to metadata-only entries. Explicit legacy downloads are
+  /// never reinterpreted as online streams after their local files are removed.
+  factory Track.fromLibraryJson(Map<String, dynamic> json) {
+    final normalized = Map<String, dynamic>.from(json);
+    if (normalized['isDownloaded'] == true) {
+      normalized['streamUrl'] = '';
+      normalized['downloadUrl'] = '';
+      normalized['downloadAllowed'] = false;
+      normalized['isPlayable'] = false;
+    }
+    return Track.fromJson(normalized);
+  }
+
   factory Track.fromDownloadedJson(Map<String, dynamic> json) {
     if (json['isDownloaded'] != true) {
       throw const FormatException(
@@ -653,6 +664,11 @@ class Track {
     }
 
     final track = Track.fromJson(json);
+    if (!track.canDownloadDirectly) {
+      throw const FormatException(
+        'The saved recording has no verified offline-download permission.',
+      );
+    }
     final path = (json['localPath'] ?? '').toString().trim();
     if (path.isEmpty) {
       throw const FormatException(
@@ -660,40 +676,44 @@ class Track {
       );
     }
 
-    return track.copyWith(
-      isDownloaded: true,
-      localPath: path,
-    );
+    return track.copyWith(isDownloaded: true, localPath: path);
   }
 
   Map<String, dynamic> toJson() => {
-        'id': id,
-        'title': title,
-        'artist': artist,
-        'album': album,
-        'artworkUrl': artworkUrl,
-        'streamUrl': streamUrl,
-        'downloadUrl': downloadUrl,
-        'licenseUrl': licenseUrl,
-        'durationMs': durationMs,
-        'downloadAllowed': downloadAllowed,
-        'isDownloaded': isDownloaded,
-        'localPath': localPath,
-        'providerId': providerId,
-        'providerName': providerName,
-        'sourceUrl': sourceUrl,
-        'recordingId': recordingId,
-        'recordingMbid': recordingMbid,
-        'licenseName': licenseName,
-        'attribution': attribution,
-        'isPlayable': isPlayable,
-        'isPreviewOnly': isPreviewOnly,
-        'isMetadataOnly': isMetadataOnly,
-        'matchedSources': matchedSources,
-        'alternatives': alternatives
-            .map((track) => track.copyWith(alternatives: const []).toJson())
-            .toList(growable: false),
-      };
+    'id': id,
+    'title': title,
+    'artist': artist,
+    'album': album,
+    'artworkUrl': artworkUrl,
+    'streamUrl': streamUrl,
+    'downloadUrl': downloadUrl,
+    'licenseUrl': licenseUrl,
+    'durationMs': durationMs,
+    'popularityScore': popularityScore,
+    'popularityTier': popularityTier,
+    'popularityRank': popularityRank,
+    'popularitySource': popularitySource,
+    'popularityChart': popularityChart,
+    'popularityScope': popularityScope,
+    'downloadAllowed': downloadAllowed,
+    'isDownloaded': isDownloaded,
+    'localPath': localPath,
+    'providerId': providerId,
+    'providerName': providerName,
+    'sourceUrl': sourceUrl,
+    'recordingId': recordingId,
+    'recordingIsrcs': recordingIsrcs,
+    'recordingMbid': recordingMbid,
+    'licenseName': licenseName,
+    'attribution': attribution,
+    'isPlayable': isPlayable,
+    'isPreviewOnly': isPreviewOnly,
+    'isMetadataOnly': isMetadataOnly,
+    'matchedSources': matchedSources,
+    'alternatives': alternatives
+        .map((track) => track.copyWith(alternatives: const []).toJson())
+        .toList(growable: false),
+  };
 
   Track copyWith({
     String? id,
@@ -705,56 +725,145 @@ class Track {
     bool? isDownloaded,
     String? streamUrl,
     int? durationMs,
+    double? popularityScore,
+    int? popularityTier,
+    int? popularityRank,
+    String? popularitySource,
+    String? popularityChart,
+    String? popularityScope,
     String? recordingId,
+    List<String>? recordingIsrcs,
     String? recordingMbid,
     List<String>? matchedSources,
     List<Track>? alternatives,
     Map<String, String>? playbackHeaders,
-  }) =>
-      Track(
-        id: id ?? this.id,
-        title: title ?? this.title,
-        artist: artist ?? this.artist,
-        album: album ?? this.album,
-        artworkUrl: artworkUrl ?? this.artworkUrl,
-        streamUrl: streamUrl ?? this.streamUrl,
-        downloadUrl: downloadUrl,
-        licenseUrl: licenseUrl,
-        durationMs: durationMs ?? this.durationMs,
-        downloadAllowed: downloadAllowed,
-        isDownloaded: isDownloaded ?? this.isDownloaded,
-        localPath: localPath ?? this.localPath,
-        providerId: providerId,
-        providerName: providerName,
-        sourceUrl: sourceUrl,
-        recordingId: recordingId ?? this.recordingId,
-        recordingMbid: recordingMbid ?? this.recordingMbid,
-        licenseName: licenseName,
-        attribution: attribution,
-        isPlayable: isPlayable,
-        isPreviewOnly: isPreviewOnly,
-        isMetadataOnly: isMetadataOnly,
-        matchedSources: matchedSources ?? this.matchedSources,
-        alternatives: alternatives ?? this.alternatives,
-        playbackHeaders: playbackHeaders ?? this.playbackHeaders,
-      );
+  }) => Track(
+    id: id ?? this.id,
+    title: title ?? this.title,
+    artist: artist ?? this.artist,
+    album: album ?? this.album,
+    artworkUrl: artworkUrl ?? this.artworkUrl,
+    streamUrl: streamUrl ?? this.streamUrl,
+    downloadUrl: downloadUrl,
+    licenseUrl: licenseUrl,
+    durationMs: durationMs ?? this.durationMs,
+    popularityScore: popularityScore ?? this.popularityScore,
+    popularityTier: popularityTier ?? this.popularityTier,
+    popularityRank: popularityRank ?? this.popularityRank,
+    popularitySource: popularitySource ?? this.popularitySource,
+    popularityChart: popularityChart ?? this.popularityChart,
+    popularityScope: popularityScope ?? this.popularityScope,
+    downloadAllowed: downloadAllowed,
+    isDownloaded: isDownloaded ?? this.isDownloaded,
+    localPath: localPath ?? this.localPath,
+    providerId: providerId,
+    providerName: providerName,
+    sourceUrl: sourceUrl,
+    recordingId: recordingId ?? this.recordingId,
+    recordingIsrcs: recordingIsrcs ?? this.recordingIsrcs,
+    recordingMbid: recordingMbid ?? this.recordingMbid,
+    licenseName: licenseName,
+    attribution: attribution,
+    isPlayable: isPlayable,
+    isPreviewOnly: isPreviewOnly,
+    isMetadataOnly: isMetadataOnly,
+    matchedSources: matchedSources ?? this.matchedSources,
+    alternatives: alternatives ?? this.alternatives,
+    playbackHeaders: playbackHeaders ?? this.playbackHeaders,
+  );
 }
 
-
 bool _isValidMusicBrainzId(String value) {
-  final parts = value.split('-');
-  const expectedLengths = [8, 4, 4, 4, 12];
-  if (parts.length != expectedLengths.length) return false;
-  for (var index = 0; index < parts.length; index++) {
-    if (parts[index].length != expectedLengths[index] ||
-        int.tryParse(parts[index], radix: 16) == null) {
-      return false;
-    }
-  }
-  return true;
+  final normalized = value.trim();
+  return normalized.length == 36 &&
+      RegExp(
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
+      ).hasMatch(normalized);
 }
 
 bool _isSecureHttpsUrl(String value) {
   final uri = Uri.tryParse(value.trim());
-  return uri != null && uri.scheme == 'https' && uri.host.isNotEmpty;
+  return uri != null &&
+      uri.scheme == 'https' &&
+      uri.host.isNotEmpty &&
+      uri.userInfo.isEmpty &&
+      (!uri.hasPort || uri.port == 443);
+}
+
+/// Full playback URLs must be served by the approved provider's own media
+/// infrastructure, not an unrelated HTTPS host attached to a valid licence.
+bool _isApprovedProviderMediaUrl(String providerId, String value) {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null || !_isSecureHttpsUrl(value)) return false;
+
+  final host = uri.host.toLowerCase();
+  switch (providerId.toLowerCase()) {
+    case 'internet_archive':
+      return host == 'archive.org' ||
+          host == 'www.archive.org' ||
+          host.endsWith('.archive.org');
+    case 'wikimedia_commons':
+      return host == 'upload.wikimedia.org';
+    default:
+      return false;
+  }
+}
+
+/// Licences that permit redistribution when their attribution/share-alike
+/// obligations are followed. Non-commercial and no-derivatives licences fail.
+String _normalizeWikimediaFileName(String value) =>
+    value.replaceAll('_', ' ').trim().toLowerCase();
+
+bool _isReusableCreativeCommonsLicense(String name, String url) {
+  final uri = Uri.tryParse(url.trim());
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.toLowerCase() != 'creativecommons.org' ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment ||
+      (uri.hasPort && uri.port != 443)) {
+    return false;
+  }
+
+  final segments = uri.pathSegments
+      .where((part) => part.isNotEmpty)
+      .toList(growable: false);
+  final normalizedName = name.trim().toLowerCase();
+  if (segments.length != 3 ||
+      !RegExp(r'^[0-9]+(?:\.[0-9]+)*$').hasMatch(segments[2])) {
+    return false;
+  }
+
+  final version = segments[2];
+
+  if (segments[0] == 'licenses') {
+    final expectedCode = segments[1];
+    if (expectedCode != 'by' && expectedCode != 'by-sa') return false;
+
+    final match = RegExp(
+      r'^(?:cc )?(by(?:-sa)?)(?: ([0-9]+(?:\.[0-9]+)*))?$',
+    ).firstMatch(normalizedName);
+    if (match == null || match.group(1) != expectedCode) return false;
+
+    final declaredVersion = match.group(2);
+    return declaredVersion == null || declaredVersion == version;
+  }
+
+  if (segments[0] == 'publicdomain') {
+    if (segments[1] == 'zero') {
+      final match = RegExp(
+        r'^cc0(?: ([0-9]+(?:\.[0-9]+)*))?$',
+      ).firstMatch(normalizedName);
+      return match != null &&
+          (match.group(1) == null || match.group(1) == version);
+    }
+    if (segments[1] == 'mark') {
+      return normalizedName == 'pdm' ||
+          normalizedName == 'public domain mark' ||
+          normalizedName == 'public domain';
+    }
+  }
+
+  return false;
 }

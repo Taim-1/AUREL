@@ -77,16 +77,15 @@ Select the same Firebase project ID used in the GitHub secret. The rules allow e
 
 The cloud restore includes the previous-download list and track metadata. It does not upload raw audio files. Android removes AUREL's private audio files on uninstall; after reinstall AUREL checks the catalogue and obtains a fresh file only if its provider still authorizes that download.
 
-## 7. Optional music catalogue credentials
+## 7. Music catalogue configuration
 
-Provider credentials are separate from account sign-in:
+The current app does not require a Jamendo, Audius, SoundCloud, Spotify or Apple Music developer key. Those integrations are not wired into the active catalogue. The enabled Internet Archive and Wikimedia Commons adapters use their public catalogue endpoints and apply item-level licence, source-page and file-host checks before a recording becomes playable or downloadable.
 
-- Jamendo's registered application ID is a build-time client value.
-- Spotify, SoundCloud and Apple Music developer credentials belong in Firebase Functions Secret Manager, never the APK.
-- Last.fm remains disabled until its required approval and attribution conditions are satisfied.
-- A licensed lyrics API key can be configured from AUREL's own settings.
+Openverse is used for discovery metadata only; its media URLs never enter the player or Downloads path. MusicBrainz and ListenBrainz provide identity/popularity metadata only.
 
-See `FIREBASE_AUTH_AND_SYNC.md` and `../architecture/MUSIC_CATALOG.md` for provider-specific behavior.
+A licensed lyrics API key is optional and can be configured from AUREL's own settings. It is separate from Firebase account authentication and is stored on the device.
+
+See `FIREBASE_AUTH_AND_SYNC.md` and `../architecture/MUSIC_CATALOG.md` for current provider roles.
 
 ## 8. Verify account security flows
 

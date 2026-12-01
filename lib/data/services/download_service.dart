@@ -9,110 +9,116 @@ class DownloadService {
   DownloadService({
     Dio? dio,
     Future<Directory> Function()? documentsDirectoryProvider,
-  })  : _dio = dio ??
-            Dio(
-              BaseOptions(
-                connectTimeout: const Duration(seconds: 20),
-                receiveTimeout: const Duration(minutes: 5),
-                sendTimeout: const Duration(seconds: 20),
-              ),
-            ),
-        _documentsDirectoryProvider =
-            documentsDirectoryProvider ?? getApplicationDocumentsDirectory;
+  }) : _dio = dio ?? Dio(),
+       _documentsDirectoryProvider =
+           documentsDirectoryProvider ?? getApplicationDocumentsDirectory;
 
   final Dio _dio;
   final Future<Directory> Function() _documentsDirectoryProvider;
 
+  /// Saves only a source that has already passed the item-level download
+  /// policy. Redirects are followed manually so HTTPS is enforced at every
+  /// hop and partial/error responses never enter the offline library.
   Future<Track> download(
     Track track, {
     CancelToken? cancelToken,
     void Function(int received, int total)? onProgress,
   }) async {
-    final downloadUri = Uri.tryParse(track.downloadUrl.trim());
-    if (!track.canDownloadDirectly ||
-        downloadUri == null ||
-        downloadUri.scheme != 'https' ||
-        downloadUri.host.isEmpty) {
+    if (cancelToken?.isCancelled ?? false) {
+      throw const DownloadException('Download cancelled.');
+    }
+    if (!track.canDownloadDirectly) {
       throw const DownloadException(
-        'Offline download is not permitted for this recording.',
+        'This recording does not pass AUREL’s source and licence checks.',
+      );
+    }
+
+    final initialUri = Uri.tryParse(track.downloadUrl.trim());
+    if (initialUri == null ||
+        !isAllowedProviderDownloadUri(track, initialUri)) {
+      throw const DownloadException(
+        'The download URL is not hosted by this recording’s approved provider.',
       );
     }
 
     final root = await _documentsDirectoryProvider();
-    final folder = Directory('${root.path}/AUREL Downloads');
-    if (!await folder.exists()) {
-      await folder.create(recursive: true);
-    }
-
-    final safeArtist = _safeFilePart(track.artist);
-    final safeTitle = _safeFilePart(track.title);
-    final safeId = _safeFilePart(track.id);
-    final extension = audioFileExtensionFromUrl(track.downloadUrl);
-    final file = File(
-      '${folder.path}/$safeArtist' '_$safeTitle' '_$safeId.$extension',
+    final directory = Directory(
+      '${root.path}${Platform.pathSeparator}AUREL Downloads',
     );
-    final temporaryFile = File('${file.path}.part');
+    await directory.create(recursive: true);
+    final resolvedDirectory = await directory.resolveSymbolicLinks();
+    final timestamp = DateTime.now().microsecondsSinceEpoch;
+    final safeId = track.id
+        .replaceAll(RegExp(r'[^A-Za-z0-9._-]+'), '_')
+        .replaceAll(RegExp(r'^\.+'), '')
+        .trim();
+    final fileStem = 'aurel_${safeId.isEmpty ? 'track' : safeId}_$timestamp';
+    final temporaryFile = File(
+      '$resolvedDirectory${Platform.pathSeparator}.$fileStem.part',
+    );
 
+    var currentUri = initialUri;
     try {
-      if (await temporaryFile.exists()) {
-        await temporaryFile.delete();
-      }
-
-      var requestUri = downloadUri;
-      final requestHeaders = Map<String, String>.of(track.playbackHeaders);
       Response<dynamic>? response;
-
-      // Follow redirects manually so an HTTPS request can never silently
-      // continue to an HTTP target. Provider authorization is not forwarded
-      // when a redirect crosses an origin boundary.
       for (var redirectCount = 0; redirectCount <= 5; redirectCount++) {
-        if (!isSecureDownloadUri(requestUri)) {
+        if (cancelToken?.isCancelled ?? false) {
+          throw const DownloadException('Download cancelled.');
+        }
+        if (!isAllowedProviderDownloadUri(track, currentUri)) {
           throw const DownloadException(
-            'The download server redirected to an insecure address.',
+            'The download server redirected outside the approved provider.',
           );
         }
 
+        if (await temporaryFile.exists()) {
+          await temporaryFile.delete();
+        }
+
         response = await _dio.download(
-          requestUri.toString(),
+          currentUri.toString(),
           temporaryFile.path,
           cancelToken: cancelToken,
+          deleteOnError: true,
           onReceiveProgress: onProgress,
           options: Options(
-            headers: requestHeaders.isEmpty ? null : requestHeaders,
             followRedirects: false,
-            maxRedirects: 0,
-            validateStatus: (status) =>
-                status != null && status >= 200 && status < 400,
+            receiveTimeout: const Duration(minutes: 5),
+            sendTimeout: const Duration(seconds: 30),
+            // Never forward source credentials to a different redirect host.
+            headers:
+                currentUri.host.toLowerCase() == initialUri.host.toLowerCase()
+                ? track.playbackHeaders
+                : const <String, String>{},
+            validateStatus: (status) => status != null && status < 500,
           ),
         );
 
         final status = response.statusCode ?? 0;
-        if (status >= 200 && status < 300) break;
-        if (!_isRedirectStatus(status)) {
+        if (status == HttpStatus.ok) break;
+        if (status == HttpStatus.partialContent) {
+          throw const DownloadException(
+            'The source returned only part of the recording.',
+          );
+        }
+
+        const redirects = {301, 302, 303, 307, 308};
+        if (!redirects.contains(status)) {
           throw DownloadException(
-            'The download server returned HTTP $status.',
+            'The source refused the download (HTTP $status).',
           );
         }
         if (redirectCount == 5) {
           throw const DownloadException(
-            'The download server redirected too many times.',
+            'The download source redirected too many times.',
           );
         }
 
-        final nextUri = resolveSecureDownloadRedirect(
-          requestUri,
-          response.headers.value('location'),
-        );
-        if (!_sameDownloadOrigin(requestUri, nextUri)) {
-          requestHeaders.removeWhere(
-            (key, _) =>
-                key.toLowerCase() == 'authorization' ||
-                key.toLowerCase() == 'cookie',
+        final location = response.headers.value('location');
+        currentUri = resolveSecureDownloadRedirect(currentUri, location);
+        if (!isAllowedProviderDownloadUri(track, currentUri)) {
+          throw const DownloadException(
+            'The download server redirected outside the approved provider.',
           );
-        }
-        requestUri = nextUri;
-        if (await temporaryFile.exists()) {
-          await temporaryFile.delete();
         }
       }
 
@@ -120,24 +126,36 @@ class DownloadService {
           response.statusCode == null ||
           response.statusCode! < 200 ||
           response.statusCode! >= 300) {
-        throw const DownloadException(
-          'The download server did not return an audio file.',
-        );
-      }
-      if (!isSecureDownloadUri(response.realUri)) {
-        throw const DownloadException(
-          'The download server redirected to an insecure address.',
-        );
+        throw const DownloadException('The download did not complete.');
       }
 
-      if (!await temporaryFile.exists() || await temporaryFile.length() == 0) {
+      if (cancelToken?.isCancelled ?? false) {
+        throw const DownloadException('Download cancelled.');
+      }
+
+      final contentType = response.headers.value('content-type');
+      if (!isAllowedAudioContentType(contentType)) {
+        throw const DownloadException(
+          'The source did not return an audio file.',
+        );
+      }
+      if (!await temporaryFile.exists() || await temporaryFile.length() < 4) {
         throw const DownloadException('The downloaded audio file is empty.');
       }
 
-      final contentType = response.headers.value(Headers.contentTypeHeader);
-      if (!isAllowedAudioContentType(contentType)) {
+      final actualLength = await temporaryFile.length();
+      final expectedLength = int.tryParse(
+        response.headers.value(Headers.contentLengthHeader) ?? '',
+      );
+      final contentEncoding = (response.headers.value('content-encoding') ?? '')
+          .trim()
+          .toLowerCase();
+      if (expectedLength != null &&
+          expectedLength > 0 &&
+          (contentEncoding.isEmpty || contentEncoding == 'identity') &&
+          actualLength != expectedLength) {
         throw const DownloadException(
-          'The download server did not return an audio file.',
+          'The downloaded recording is incomplete.',
         );
       }
 
@@ -148,57 +166,63 @@ class DownloadService {
       } finally {
         await handle.close();
       }
-
-      final detectedExtension = audioFileExtensionFromSignature(header);
-      if (detectedExtension == null) {
+      final extension = audioFileExtensionFromSignature(header);
+      if (extension == null) {
         throw const DownloadException(
-          'The downloaded content is not a supported audio format.',
+          'The downloaded content is not a supported audio recording.',
         );
       }
 
-      // Trust the actual file signature rather than a misleading URL suffix.
-      final destination = detectedExtension == extension
-          ? file
-          : File(
-              '${folder.path}/$safeArtist' '_$safeTitle' '_$safeId.$detectedExtension',
-            );
-      if (await destination.exists()) {
-        await destination.delete();
+      final destination = File(
+        '$resolvedDirectory${Platform.pathSeparator}$fileStem.$extension',
+      );
+      final savedFile = await temporaryFile.rename(destination.path);
+      final canonicalPath = await savedFile.resolveSymbolicLinks();
+      if (!isWithinAurelDownloadsDirectory(canonicalPath, resolvedDirectory)) {
+        await File(canonicalPath).delete();
+        throw const DownloadException(
+          'The downloaded file could not be stored in AUREL private storage.',
+        );
       }
-      await temporaryFile.rename(destination.path);
 
-      return track.copyWith(
-        localPath: destination.path,
-        isDownloaded: true,
-      );
-    } on DioException catch (error) {
-      if (await temporaryFile.exists()) await temporaryFile.delete();
-      if (error.type == DioExceptionType.cancel) {
-        throw const DownloadException('Download cancelled.');
+      return track.copyWith(isDownloaded: true, localPath: canonicalPath);
+    } catch (error) {
+      if (await temporaryFile.exists()) {
+        try {
+          await temporaryFile.delete();
+        } on FileSystemException {
+          // A concurrent cancellation or cleanup may already have removed it.
+        }
       }
-      throw DownloadException(
-        error.response?.statusCode == 403
-            ? 'The download is no longer available for this track.'
-            : 'Download failed. Check your connection and try again.',
-      );
-    } catch (_) {
-      if (await temporaryFile.exists()) await temporaryFile.delete();
+      if (error is DownloadException) rethrow;
+      if (error is DioException) {
+        if (error.type == DioExceptionType.cancel ||
+            (cancelToken?.isCancelled ?? false)) {
+          throw const DownloadException('Download cancelled.');
+        }
+        final status = error.response?.statusCode;
+        throw DownloadException(
+          status == null
+              ? 'The download failed. Check your connection and try again.'
+              : 'The download source returned HTTP $status.',
+        );
+      }
       rethrow;
     }
   }
 
-  String _safeFilePart(String value) {
-    final clean = value
-        .replaceAll(RegExp(r'[\\/:*?"<>|]'), '')
-        .trim()
-        .replaceAll(RegExp(r'\s+'), '_');
-    if (clean.isEmpty) return 'track';
-    return clean.length > 64 ? clean.substring(0, 64) : clean;
+  /// Removes only the private folder used by older AUREL offline downloads.
+  Future<void> clearManagedDownloads() async {
+    final root = await _documentsDirectoryProvider();
+    final directory = Directory(
+      '${root.path}${Platform.pathSeparator}AUREL Downloads',
+    );
+    if (await directory.exists()) {
+      await directory.delete(recursive: true);
+    }
   }
 
-  Future<List<Track>> validateSavedDownloads(
-    Iterable<Track> tracks,
-  ) async {
+  Future<List<Track>> validateSavedDownloads(Iterable<Track> tracks) async {
     final root = await _documentsDirectoryProvider();
     final directory = Directory(
       '${root.path}${Platform.pathSeparator}AUREL Downloads',
@@ -209,7 +233,11 @@ class DownloadService {
     final validTracks = <Track>[];
 
     for (final track in tracks) {
-      if (!track.isDownloaded || !track.hasLocalPlaybackUri) continue;
+      if (!track.isDownloaded ||
+          !track.hasLocalPlaybackUri ||
+          !track.canDownloadDirectly) {
+        continue;
+      }
 
       final rawPath = track.localPath?.trim() ?? '';
       if (rawPath.isEmpty) continue;
@@ -220,16 +248,13 @@ class DownloadService {
       final candidate = uri.scheme == 'file'
           ? File.fromUri(uri)
           : uri.scheme.isEmpty
-              ? File(rawPath)
-              : null;
+          ? File(rawPath)
+          : null;
       if (candidate == null) continue;
 
       try {
         final resolvedPath = await candidate.resolveSymbolicLinks();
-        if (!isWithinAurelDownloadsDirectory(
-          resolvedPath,
-          resolvedDirectory,
-        )) {
+        if (!isWithinAurelDownloadsDirectory(resolvedPath, resolvedDirectory)) {
           continue;
         }
 
@@ -247,10 +272,7 @@ class DownloadService {
         if (audioFileExtensionFromSignature(header) == null) continue;
 
         validTracks.add(
-          track.copyWith(
-            isDownloaded: true,
-            localPath: resolvedPath,
-          ),
+          track.copyWith(isDownloaded: true, localPath: resolvedPath),
         );
       } on FileSystemException {
         continue;
@@ -271,8 +293,8 @@ class DownloadService {
     final file = uri.scheme == 'file'
         ? File.fromUri(uri)
         : uri.scheme.isEmpty
-            ? File(path)
-            : null;
+        ? File(path)
+        : null;
     if (file == null || !await file.exists()) return;
 
     final root = await _documentsDirectoryProvider();
@@ -284,10 +306,7 @@ class DownloadService {
     try {
       final resolvedDirectory = await downloadsDirectory.resolveSymbolicLinks();
       final resolvedFile = await file.resolveSymbolicLinks();
-      if (!isWithinAurelDownloadsDirectory(
-        resolvedFile,
-        resolvedDirectory,
-      )) {
+      if (!isWithinAurelDownloadsDirectory(resolvedFile, resolvedDirectory)) {
         return;
       }
 
@@ -404,17 +423,6 @@ class DownloadException implements Exception {
   String toString() => message;
 }
 
-bool _isRedirectStatus(int status) =>
-    status == 300 ||
-    status == 301 ||
-    status == 302 ||
-    status == 303 ||
-    status == 307 ||
-    status == 308;
-
-bool _sameDownloadOrigin(Uri a, Uri b) =>
-    a.scheme == b.scheme && a.host == b.host && a.port == b.port;
-
 /// Resolves a redirect target and rejects insecure or malformed destinations
 /// before AUREL sends the next request.
 Uri resolveSecureDownloadRedirect(Uri source, String? location) {
@@ -435,4 +443,26 @@ Uri resolveSecureDownloadRedirect(Uri source, String? location) {
 
 /// Confirms that the final resolved download URL remains HTTPS after redirects.
 bool isSecureDownloadUri(Uri uri) =>
-    uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty;
+    uri.scheme == 'https' &&
+    uri.host.isNotEmpty &&
+    uri.userInfo.isEmpty &&
+    (!uri.hasPort || uri.port == 443);
+
+/// Restricts every download request and redirect to the selected provider's
+/// own delivery hosts. HTTPS alone is not enough: a permitted source URL must
+/// not redirect AUREL to an unrelated server.
+bool isAllowedProviderDownloadUri(Track track, Uri uri) {
+  if (!isSecureDownloadUri(uri)) return false;
+
+  final host = uri.host.toLowerCase();
+  switch (track.providerId.toLowerCase()) {
+    case 'internet_archive':
+      return host == 'archive.org' ||
+          host == 'www.archive.org' ||
+          host.endsWith('.archive.org');
+    case 'wikimedia_commons':
+      return host == 'upload.wikimedia.org';
+    default:
+      return false;
+  }
+}

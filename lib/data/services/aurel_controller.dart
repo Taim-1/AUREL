@@ -11,8 +11,8 @@ import '../catalog/catalog_ranking.dart';
 import '../catalog/local_track_priority.dart';
 import '../repositories/library_repository.dart';
 import 'aurel_account_service.dart';
+import 'cloud_track_codec.dart';
 import 'download_service.dart';
-import '../catalog/providers/jamendo_service.dart';
 import '../catalog/music_catalog_service.dart';
 import 'lyrics_service.dart';
 import 'library_collection_service.dart';
@@ -27,7 +27,6 @@ class AurelController extends ChangeNotifier {
 
   AurelController({
     required this.repository,
-    required this.jamendo,
     required this.downloads,
     required this.playback,
     required this.lyrics,
@@ -46,6 +45,20 @@ class AurelController extends ChangeNotifier {
   }
 
   String? _lastHistoryTrackId;
+
+  List<Track> _sanitizeLibraryTracks(Iterable<Track> tracks) =>
+      List<Track>.unmodifiable(
+        tracks.map((track) => CloudTrackCodec.fromCloudJson(track.toJson())),
+      );
+
+  List<MusicPlaylist> _sanitizeLibraryPlaylists(
+    Iterable<MusicPlaylist> source,
+  ) => List<MusicPlaylist>.unmodifiable(
+    source.map(
+      (playlist) =>
+          playlist.copyWith(tracks: _sanitizeLibraryTracks(playlist.tracks)),
+    ),
+  );
 
   void _onPlaybackChanged() {
     if (_disposed) return;
@@ -125,7 +138,6 @@ class AurelController extends ChangeNotifier {
   }
 
   final LibraryRepository repository;
-  final JamendoService jamendo;
   final DownloadService downloads;
   final PlaybackController playback;
   final LyricsService lyrics;
@@ -142,11 +154,15 @@ class AurelController extends ChangeNotifier {
   // out of order and restore operations cannot leave older snapshots last.
   Future<void> _cloudSyncTail = Future<void>.value();
   int _cloudSyncRevision = 0;
+  bool _accountDeletionInProgress = false;
 
   List<Track> discoverTracks = [];
   List<Track> searchResults = [];
   List<Track> favoriteTracks = [];
   List<Track> downloadedTracks = [];
+  final Map<String, Track> activeDownloads = {};
+  final Map<String, double?> downloadProgress = {};
+  final Map<String, CancelToken> _downloadTokens = {};
   List<Track> recentlyPlayed = [];
   List<Track> previouslyDownloadedTracks = [];
   List<MusicPlaylist> playlists = [];
@@ -157,10 +173,6 @@ class AurelController extends ChangeNotifier {
   String? lyricsError;
   String? _lyricsTrackId;
   int _lyricsRequestGeneration = 0;
-
-  final Set<String> downloadingIds = {};
-  final Map<String, double> downloadProgress = {};
-  final Map<String, CancelToken> _downloadTokens = {};
 
   bool isLoadingDiscover = false;
   bool isLoadingMoreDiscover = false;
@@ -182,23 +194,34 @@ class AurelController extends ChangeNotifier {
   int selectedTab = 0;
 
   Future<void> initialize() async {
-    await jamendo.initialize();
     await lyrics.initialize();
     await repository.setAccountScope(account.currentUser?.uid);
     _activeLibraryUid = account.currentUser?.uid;
-    favoriteTracks = await repository.loadFavorites();
-    final storedDownloads = await repository.loadDownloads();
-    downloadedTracks = await downloads.validateSavedDownloads(storedDownloads);
+    favoriteTracks = _sanitizeLibraryTracks(await repository.loadFavorites());
+
+    // Restore only files that still exist inside AUREL's private directory
+    // and pass an audio-signature check. Invalid entries are dropped.
+    final savedDownloads = await repository.loadDownloads();
+    downloadedTracks = await downloads.validateSavedDownloads(savedDownloads);
     await repository.saveDownloads(downloadedTracks);
-    recentlyPlayed = await repository.loadRecentlyPlayed();
-    previouslyDownloadedTracks = await repository.loadDownloadHistory();
-    previouslyDownloadedTracks = _mergeDownloadHistory(
-      previouslyDownloadedTracks,
-      downloadedTracks,
+
+    recentlyPlayed = _sanitizeLibraryTracks(
+      await repository.loadRecentlyPlayed(),
     );
+    previouslyDownloadedTracks = _sanitizeLibraryTracks(
+      await repository.loadDownloadHistory(),
+    );
+    playlists = _sanitizeLibraryPlaylists(await repository.loadPlaylists());
+    await repository.saveFavorites(favoriteTracks);
+    await repository.saveRecentlyPlayed(recentlyPlayed);
     await repository.saveDownloadHistory(previouslyDownloadedTracks);
-    playlists = await repository.loadPlaylists();
-    offlineMode = await repository.loadOfflineMode();
+    await repository.savePlaylists(playlists);
+
+    // Keep the user's offline preference only when at least one valid local
+    // recording is available on this device.
+    offlineMode =
+        await repository.loadOfflineMode() && downloadedTracks.isNotEmpty;
+    await repository.saveOfflineMode(offlineMode);
     if (account.isSignedIn) {
       await restoreCloudLibrary();
     }
@@ -211,15 +234,28 @@ class AurelController extends ChangeNotifier {
   Future<void> restoreCloudLibrary() async {
     final userId = account.currentUser?.uid;
     if (userId == null) return;
+    if (account.isDeletionPending) {
+      cloudSyncError =
+          'Account deletion is pending. Retry Delete AUREL account to finish.';
+      _notifySafely();
+      return;
+    }
 
     // Switch the local namespace before reading collections so accounts
     // signing in on the same device never inherit one another's library.
     if (_activeLibraryUid != userId) {
       await repository.setAccountScope(userId);
-      favoriteTracks = await repository.loadFavorites();
-      recentlyPlayed = await repository.loadRecentlyPlayed();
-      previouslyDownloadedTracks = await repository.loadDownloadHistory();
-      playlists = await repository.loadPlaylists();
+      favoriteTracks = _sanitizeLibraryTracks(await repository.loadFavorites());
+      recentlyPlayed = _sanitizeLibraryTracks(
+        await repository.loadRecentlyPlayed(),
+      );
+      previouslyDownloadedTracks = _sanitizeLibraryTracks(
+        await repository.loadDownloadHistory(),
+      );
+      playlists = _sanitizeLibraryPlaylists(await repository.loadPlaylists());
+      await repository.saveFavorites(favoriteTracks);
+      await repository.saveRecentlyPlayed(recentlyPlayed);
+      await repository.savePlaylists(playlists);
       _activeLibraryUid = userId;
     }
 
@@ -231,13 +267,14 @@ class AurelController extends ChangeNotifier {
       }
 
       favoriteTracks = _appendUnique(favoriteTracks, cloud.favorites);
-      recentlyPlayed = _appendUnique(recentlyPlayed, cloud.recentlyPlayed)
-          .take(100)
-          .toList(growable: false);
-      previouslyDownloadedTracks = _mergeDownloadHistory(
+      recentlyPlayed = _appendUnique(
+        recentlyPlayed,
+        cloud.recentlyPlayed,
+      ).take(100).toList(growable: false);
+      previouslyDownloadedTracks = _appendUnique(
         previouslyDownloadedTracks,
         cloud.downloadHistory,
-      );
+      ).take(500).toList(growable: false);
 
       final mergedPlaylists = <String, MusicPlaylist>{
         for (final playlist in cloud.playlists) playlist.id: playlist,
@@ -258,16 +295,41 @@ class AurelController extends ChangeNotifier {
 
   Future<void> syncCloudLibrary() {
     final accountUid = account.currentUser?.uid;
-    if (accountUid == null) return Future<void>.value();
+    if (accountUid == null || account.isDeletionPending) {
+      return Future<void>.value();
+    }
 
     return _enqueueCloudWrite(accountUid, () {
       return account.saveCloudLibrary(
         favorites: List<Track>.unmodifiable(favoriteTracks),
         playlists: List<MusicPlaylist>.unmodifiable(playlists),
         recentlyPlayed: List<Track>.unmodifiable(recentlyPlayed),
-        downloadHistory:
-            List<Track>.unmodifiable(previouslyDownloadedTracks),
+        downloadHistory: List<Track>.unmodifiable(previouslyDownloadedTracks),
       );
+    });
+  }
+
+  Future<void> syncCloudFavorites() {
+    final accountUid = account.currentUser?.uid;
+    if (accountUid == null) return Future<void>.value();
+
+    return _enqueueCloudWrite(accountUid, () {
+      return account.saveCloudFavorites(
+        List<Track>.unmodifiable(favoriteTracks),
+      );
+    });
+  }
+
+  Future<void> syncCloudPlaylist(String playlistId) {
+    final accountUid = account.currentUser?.uid;
+    if (accountUid == null) return Future<void>.value();
+
+    return _enqueueCloudWrite(accountUid, () {
+      final index = playlists.indexWhere(
+        (playlist) => playlist.id == playlistId,
+      );
+      if (index < 0) return account.deleteCloudPlaylist(playlistId);
+      return account.saveCloudPlaylist(playlists[index], sortOrder: index);
     });
   }
 
@@ -288,10 +350,19 @@ class AurelController extends ChangeNotifier {
     String accountUid,
     Future<void> Function() write,
   ) {
+    if (_accountDeletionInProgress || account.isDeletionPending) {
+      return Future<void>.value();
+    }
+
     final revision = ++_cloudSyncRevision;
     final operation = _cloudSyncTail.then((_) async {
-      // Never replay a pending write under a different Firebase identity.
-      if (account.currentUser?.uid != accountUid) return;
+      // Drop queued writes when deletion begins or the Firebase identity changes.
+      if (_accountDeletionInProgress ||
+          account.isDeletionPending ||
+          revision != _cloudSyncRevision ||
+          account.currentUser?.uid != accountUid) {
+        return;
+      }
 
       await write();
       if (revision == _cloudSyncRevision) cloudSyncError = null;
@@ -308,13 +379,59 @@ class AurelController extends ChangeNotifier {
     return operation;
   }
 
+  /// Coordinates account deletion with any queued Firestore library writes.
+  /// The account service re-authenticates, clears cloud documents, then deletes
+  /// the Firebase Auth identity. A failed delete never silently signs out.
+  Future<void> deleteAccount({String? currentPassword}) async {
+    if (_accountDeletionInProgress) {
+      throw StateError('AUREL account deletion is already in progress.');
+    }
+
+    _accountDeletionInProgress = true;
+    ++_cloudSyncRevision;
+    _notifySafely();
+    try {
+      await _cloudSyncTail;
+      await account.deleteAccount(currentPassword: currentPassword);
+    } finally {
+      // The active operation ends even when Auth deletion fails. The
+      // durable account.isDeletionPending marker keeps cloud writes blocked
+      // while allowing the user to retry the deletion action.
+      _accountDeletionInProgress = false;
+      _notifySafely();
+    }
+  }
+
+  /// Removes the deleted account's cached collections while preserving the
+  /// device-owned Downloads directory and its validated file index.
+  Future<void> onAccountDeleted(String deletedUserId) async {
+    ++_cloudSyncRevision;
+    _activeLibraryUid = null;
+
+    await repository.clearAccountData(deletedUserId);
+    await repository.setAccountScope(null);
+
+    favoriteTracks = await repository.loadFavorites();
+    recentlyPlayed = await repository.loadRecentlyPlayed();
+    previouslyDownloadedTracks = await repository.loadDownloadHistory();
+    playlists = await repository.loadPlaylists();
+    offlineMode =
+        await repository.loadOfflineMode() && downloadedTracks.isNotEmpty;
+    await repository.saveOfflineMode(offlineMode);
+
+    _lastHistoryTrackId = null;
+    cloudSyncError = null;
+    _notifySafely();
+  }
+
   Future<void> onAccountSignedOut() async {
     ++_cloudSyncRevision;
     _activeLibraryUid = null;
     await repository.setAccountScope(null);
     favoriteTracks = await repository.loadFavorites();
     recentlyPlayed = await repository.loadRecentlyPlayed();
-    previouslyDownloadedTracks = await repository.loadDownloadHistory();
+    previouslyDownloadedTracks = const [];
+    await repository.saveDownloadHistory(const []);
     playlists = await repository.loadPlaylists();
     _lastHistoryTrackId = null;
     cloudSyncError = null;
@@ -335,28 +452,10 @@ class AurelController extends ChangeNotifier {
     ];
   }
 
-  List<Track> _mergeDownloadHistory(
-    List<Track> current,
-    List<Track> incoming,
-  ) {
-    final merged = current.toList(growable: true);
-    for (final track in incoming) {
-      final index = merged.indexWhere(
-        (saved) => CatalogIdentity.matches(saved, track),
-      );
-      if (index < 0) {
-        merged.add(track);
-      } else {
-        // Prefer the latest metadata and provider URL for one recording.
-        merged[index] = track;
-      }
-    }
-    return List<Track>.unmodifiable(merged);
-  }
-
   Future<void> refreshDiscover() async {
     if (offlineMode) return;
     _discoverCancelToken?.cancel('A newer discovery request started');
+    catalog.clearDiscoveryCache();
     final cancelToken = CancelToken();
     _discoverCancelToken = cancelToken;
     final generation = ++_discoverGeneration;
@@ -391,7 +490,10 @@ class AurelController extends ChangeNotifier {
   }
 
   Future<void> loadMoreDiscover() async {
-    if (offlineMode || !hasMoreDiscover || isLoadingDiscover || isLoadingMoreDiscover) {
+    if (offlineMode ||
+        !hasMoreDiscover ||
+        isLoadingDiscover ||
+        isLoadingMoreDiscover) {
       return;
     }
     final generation = _discoverGeneration;
@@ -452,11 +554,14 @@ class AurelController extends ChangeNotifier {
       final term = normalized.toLowerCase();
       searchResults = term.isEmpty
           ? localTracks
-          : localTracks.where((track) {
-              final searchable =
-                  '${track.title} ${track.artist} ${track.album}'.toLowerCase();
-              return searchable.contains(term);
-            }).toList(growable: false);
+          : localTracks
+                .where((track) {
+                  final searchable =
+                      '${track.title} ${track.artist} ${track.album}'
+                          .toLowerCase();
+                  return searchable.contains(term);
+                })
+                .toList(growable: false);
       hasMoreSearch = false;
       isSearching = false;
       _notifySafely();
@@ -543,77 +648,94 @@ class AurelController extends ChangeNotifier {
     }
   }
 
-  List<Track> _mergeCatalogResults(
-    List<Track> current,
-    List<Track> incoming,
-  ) {
+  List<Track> _mergeCatalogResults(List<Track> current, List<Track> incoming) {
     // Pagination must retain alternatives already found on earlier pages.
-    final byId = <String, Track>{};
+    final byProviderRecord = <String, Track>{};
     for (final track in [...current, ...incoming]) {
-      byId[track.id] = track;
+      byProviderRecord[CatalogIdentity.providerKeyOf(track)] = track;
       for (final alternative in track.alternatives) {
-        byId[alternative.id] = alternative;
+        byProviderRecord[CatalogIdentity.providerKeyOf(alternative)] =
+            alternative;
       }
     }
 
-    final groups = CatalogIdentity.group(byId.values.toList(growable: false));
-    return groups.map((group) {
-      final ranked = [...group]..sort(CatalogRanking.compare);
-      final selected = ranked.first;
-      final sources = ranked
-          .expand((track) => [
-                ...track.matchedSources,
-                track.providerName,
-              ])
-          .where((source) => source.trim().isNotEmpty)
-          .toSet()
-          .toList(growable: false);
-      final artwork = ranked
-          .firstWhere(
-            (track) => track.artworkUrl.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .artworkUrl;
-      final album = ranked
-          .firstWhere(
-            (track) => track.album.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .album;
-      final duration = ranked
-          .firstWhere(
-            (track) => track.durationMs > 0,
-            orElse: () => selected,
-          )
-          .durationMs;
-      final recordingId = ranked
-          .firstWhere(
-            (track) => track.recordingId.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .recordingId;
-      final recordingMbid = ranked
-          .firstWhere(
-            (track) => track.recordingMbid.trim().isNotEmpty,
-            orElse: () => selected,
-          )
-          .recordingMbid;
-      return selected.copyWith(
-        artworkUrl: selected.artworkUrl.trim().isEmpty
-            ? artwork
-            : selected.artworkUrl,
-        album: selected.album.trim().isEmpty ? album : selected.album,
-        durationMs: selected.durationMs > 0 ? selected.durationMs : duration,
-        recordingId: selected.recordingId.trim().isEmpty
-            ? recordingId
-            : selected.recordingId,
-        recordingMbid: selected.recordingMbid.trim().isEmpty
-            ? recordingMbid
-            : selected.recordingMbid,
-        matchedSources: sources,
-        alternatives: ranked.skip(1).toList(growable: false),
-      );
-    }).toList(growable: false);
+    final groups = CatalogIdentity.group(
+      byProviderRecord.values.toList(growable: false),
+    );
+    return groups
+        .map((group) {
+          final ranked = [...group]..sort(CatalogRanking.compare);
+          final selected = ranked.first;
+          final sources = ranked
+              .expand((track) => [...track.matchedSources, track.providerName])
+              .where((source) => source.trim().isNotEmpty)
+              .toSet()
+              .toList(growable: false);
+          final artwork = ranked
+              .firstWhere(
+                (track) => track.artworkUrl.trim().isNotEmpty,
+                orElse: () => selected,
+              )
+              .artworkUrl;
+          final album = ranked
+              .firstWhere(
+                (track) => track.album.trim().isNotEmpty,
+                orElse: () => selected,
+              )
+              .album;
+          final duration = ranked
+              .firstWhere(
+                (track) => track.durationMs > 0,
+                orElse: () => selected,
+              )
+              .durationMs;
+          final recordingIsrcs = CatalogIdentity.mergeIsrcs(
+            ranked,
+            primaryIsrc: selected.recordingId,
+          );
+          final recordingId = recordingIsrcs.isEmpty
+              ? ''
+              : recordingIsrcs.first;
+          final recordingMbid = ranked
+              .firstWhere(
+                (track) => track.recordingMbid.trim().isNotEmpty,
+                orElse: () => selected,
+              )
+              .recordingMbid;
+          var strongestEvidence = selected;
+          for (final candidate in ranked.skip(1)) {
+            if (CatalogRanking.comparePopularityEvidence(
+                  candidate,
+                  strongestEvidence,
+                ) <
+                0) {
+              strongestEvidence = candidate;
+            }
+          }
+          return selected.copyWith(
+            artworkUrl: selected.artworkUrl.trim().isEmpty
+                ? artwork
+                : selected.artworkUrl,
+            album: selected.album.trim().isEmpty ? album : selected.album,
+            durationMs: selected.durationMs > 0
+                ? selected.durationMs
+                : duration,
+            recordingId: recordingId,
+            recordingIsrcs: recordingIsrcs,
+            recordingMbid: selected.recordingMbid.trim().isEmpty
+                ? recordingMbid
+                : selected.recordingMbid,
+            popularityScore: strongestEvidence.popularityScore,
+            popularityTier: strongestEvidence.popularityTier,
+            popularityRank: strongestEvidence.popularityRank,
+            popularitySource: strongestEvidence.popularitySource,
+            popularityChart: strongestEvidence.popularityChart,
+            popularityScope: strongestEvidence.popularityScope,
+            matchedSources: sources,
+            alternatives: ranked.skip(1).toList(growable: false),
+          );
+        })
+        .toList(growable: false);
   }
 
   Future<void> toggleFavorite(Track track) async {
@@ -622,7 +744,7 @@ class AurelController extends ChangeNotifier {
       track,
     );
     await repository.saveFavorites(favoriteTracks);
-    await syncCloudLibrary();
+    await syncCloudFavorites();
     _notifySafely();
   }
 
@@ -639,7 +761,7 @@ class AurelController extends ChangeNotifier {
     );
     playlists = [...playlists, playlist];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
@@ -657,7 +779,7 @@ class AurelController extends ChangeNotifier {
         if (i == index) updated else playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
@@ -680,7 +802,7 @@ class AurelController extends ChangeNotifier {
         if (i == index) updated else playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
@@ -690,8 +812,9 @@ class AurelController extends ChangeNotifier {
     Track track,
     Track relativeTrack,
   ) async {
-    final playlistIndex =
-        playlists.indexWhere((playlist) => playlist.id == playlistId);
+    final playlistIndex = playlists.indexWhere(
+      (playlist) => playlist.id == playlistId,
+    );
     if (playlistIndex < 0) return;
 
     final playlist = playlists[playlistIndex];
@@ -716,7 +839,7 @@ class AurelController extends ChangeNotifier {
         if (i == playlistIndex) updated else playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlist.id);
     _notifySafely();
   }
 
@@ -727,18 +850,20 @@ class AurelController extends ChangeNotifier {
     if (index < 0) return;
     playlists = [
       for (var i = 0; i < playlists.length; i++)
-        if (i == index) playlists[i].copyWith(name: normalized)
-        else playlists[i],
+        if (i == index)
+          playlists[i].copyWith(name: normalized)
+        else
+          playlists[i],
     ];
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlistId);
     _notifySafely();
   }
 
   Future<void> removePlaylist(String playlistId) async {
     playlists = playlists.where((item) => item.id != playlistId).toList();
     await repository.savePlaylists(playlists);
-    await syncCloudLibrary();
+    await syncCloudPlaylist(playlistId);
     _notifySafely();
   }
 
@@ -750,13 +875,14 @@ class AurelController extends ChangeNotifier {
   List<Track> get _availableLocalTracks => downloadedTracks;
 
   bool _isTrustedDownload(Track track) => downloadedTracks.any(
-        (saved) =>
-            saved.id == track.id &&
-            saved.localPath == track.localPath &&
-            saved.isDownloaded &&
-            saved.isLocal &&
-            saved.canPlay,
-      );
+    (saved) =>
+        saved.id == track.id &&
+        saved.localPath == track.localPath &&
+        saved.isDownloaded &&
+        saved.isLocal &&
+        saved.canDownloadDirectly &&
+        saved.canPlay,
+  );
 
   Track _preferLocalCopy(Track track) {
     final local = LocalTrackPriority.findLocalCopy(
@@ -764,10 +890,7 @@ class AurelController extends ChangeNotifier {
       _availableLocalTracks,
     );
     if (local != null) {
-      return LocalTrackPriority.preferLocalCopy(
-        track,
-        _availableLocalTracks,
-      );
+      return LocalTrackPriority.preferLocalCopy(track, _availableLocalTracks);
     }
     if (track.isDownloaded) {
       return Track.fromJson(track.toJson());
@@ -790,10 +913,11 @@ class AurelController extends ChangeNotifier {
   bool hasPlayableSource(Track track) {
     final localCopy = hasLocalPlayableCopy(track);
     if (offlineMode) return localCopy;
-    return track.canPlay ||
-        track.alternatives.any((alternative) => alternative.canPlay) ||
-        localCopy;
+    return catalog.hasPlayableSource(track) || localCopy;
   }
+
+  bool hasDownloadableSource(Track track) =>
+      !hasDownloadedCopy(track) && catalog.hasDownloadableSource(track);
 
   Future<void> addToQueue(Track track) async {
     final selected = _preferLocalCopy(track);
@@ -822,7 +946,8 @@ class AurelController extends ChangeNotifier {
         'Download this track inside AUREL before playing it in Offline mode.',
       );
     }
-    final source = queue ??
+    final source =
+        queue ??
         (selectedTrack.isDownloaded ? downloadedTracks : discoverTracks);
 
     // Substitute local copies throughout the queue while preserving one
@@ -845,8 +970,8 @@ class AurelController extends ChangeNotifier {
 
     final tracks = offlineMode
         ? sourceWithSelection
-            .where((item) => item.isLocal && item.canPlay)
-            .toList(growable: false)
+              .where((item) => item.isLocal && item.canPlay)
+              .toList(growable: false)
         : sourceWithSelection;
     final prepared = await catalog.prepareQueue(
       tracks,
@@ -865,215 +990,194 @@ class AurelController extends ChangeNotifier {
   }
 
   Future<void> setOfflineMode(bool enabled) async {
-    if (offlineMode == enabled) return;
-    offlineMode = enabled;
-    await repository.saveOfflineMode(enabled);
-
-    if (enabled) {
-      _discoverCancelToken?.cancel('Offline mode enabled');
-      _searchCancelToken?.cancel('Offline mode enabled');
-      _discoverCancelToken = null;
-      _searchCancelToken = null;
-      _discoverGeneration++;
-      _searchGeneration++;
-      isLoadingDiscover = false;
-      isLoadingMoreDiscover = false;
-      hasMoreDiscover = false;
-      isSearching = false;
-      isLoadingMoreSearch = false;
-      hasMoreSearch = false;
-      searchResults = [];
-      searchError = null;
-      searchMoreError = null;
-      discoverError = null;
-
-      // Switch the current online copy to its saved AUREL file when one is
-      // available, preserving the current position and pause/play state.
-      final current = playback.currentTrack;
-      if (current != null) {
-        final wasPlaying = playback.isPlaying;
-        final position = playback.player.position;
-        final localCopy = _preferLocalCopy(current);
-        if (localCopy.isLocal && localCopy.canPlay) {
-          if (!_isTrustedDownload(current) ||
-              current.id != localCopy.id ||
-              current.localPath != localCopy.localPath) {
-            try {
-              await playTrack(localCopy, queue: playback.queue);
-              try {
-                await playback.seek(position);
-              } catch (_) {
-                // The saved copy may have a slightly different duration.
-              }
-              if (!wasPlaying) await playback.player.pause();
-            } catch (_) {
-              await playback.player.stop();
-              playback.queue = const [];
-              playback.currentIndex = -1;
-            }
-          }
-        } else if (!localCopy.isLocal || !localCopy.canPlay) {
-          await playback.player.stop();
-          playback.queue = const [];
-          playback.currentIndex = -1;
-        }
-      }
+    if (enabled && downloadedTracks.isEmpty) {
+      offlineMode = false;
+      await repository.saveOfflineMode(false);
+      _notifySafely();
+      return;
     }
 
-    _notifySafely();
-    if (!enabled) {
+    offlineMode = enabled;
+    await repository.saveOfflineMode(offlineMode);
+    if (!offlineMode && !isLoadingDiscover) {
       await refreshDiscover();
     }
+    _notifySafely();
   }
 
+  String _downloadOperationKey(Track track) => CatalogIdentity.keyOf(track);
+
+  bool isDownloading(Track track) =>
+      _downloadTokens.containsKey(_downloadOperationKey(track));
+
+  double? downloadProgressFor(Track track) =>
+      downloadProgress[_downloadOperationKey(track)];
+
+  void cancelDownload(Track track) {
+    _downloadTokens[_downloadOperationKey(track)]?.cancel('Cancelled by user');
+  }
+
+  /// Downloads the selected recording only after the catalogue resolves a
+  /// source that independently satisfies AUREL's download-first policy.
+  /// Progress is reported per recording and cancellation removes partial files.
+  /// Returns null on success, otherwise a user-safe error message.
   Future<String?> downloadTrack(Track track) async {
     if (offlineMode) return 'Turn off Offline mode to download more music.';
-    if (!track.hasDownloadableSource) {
-      return 'Downloads are not enabled for this track.';
+    if (hasDownloadedCopy(track)) return null;
+
+    final key = _downloadOperationKey(track);
+    if (_downloadTokens.containsKey(key)) {
+      return 'This recording is already downloading.';
     }
-    if (downloadedTracks.any((item) => item.id == track.id) ||
-        hasLocalPlayableCopy(track)) {
-      return 'This track is already in your downloads.';
-    }
-    if (downloadingIds.contains(track.id)) {
-      return 'This track is already downloading.';
+    if (!catalog.hasDownloadableSource(track)) {
+      return 'This recording does not pass AUREL’s source and licence checks.';
     }
 
     final token = CancelToken();
-    _downloadTokens[track.id] = token;
-    downloadingIds.add(track.id);
-    downloadProgress[track.id] = 0;
-    Track? saved;
+    _downloadTokens[key] = token;
+    activeDownloads[key] = track;
+    downloadProgress[key] = null;
     _notifySafely();
 
     try {
-      final preparedTrack = await catalog.prepareTrackForDownload(track);
-      saved = await downloads.download(
-        preparedTrack,
+      final authorizedSource = await catalog.prepareTrackForDownload(track);
+      if (token.isCancelled) return 'Download cancelled.';
+
+      final saved = await downloads.download(
+        authorizedSource,
         cancelToken: token,
         onProgress: (received, total) {
-          if (total <= 0 || token.isCancelled) return;
+          if (_disposed || token.isCancelled) return;
+          if (total <= 0) {
+            if (downloadProgress[key] != null) {
+              downloadProgress[key] = null;
+              _notifySafely();
+            }
+            return;
+          }
           final next = (received / total).clamp(0.0, 1.0).toDouble();
-          final previous = downloadProgress[track.id] ?? 0;
-          if (next >= 1 || next - previous >= 0.03) {
-            downloadProgress[track.id] = next;
+          final previous = downloadProgress[key] ?? 0;
+          if ((next - previous).abs() >= 0.01 || next >= 1) {
+            downloadProgress[key] = next;
             _notifySafely();
           }
         },
       );
 
-      final updated = [...downloadedTracks, saved];
-      await repository.saveDownloads(updated);
-      downloadedTracks = updated;
-      previouslyDownloadedTracks = _mergeDownloadHistory(
-        previouslyDownloadedTracks,
-        [saved],
-      );
-      try {
-        await repository.saveDownloadHistory(previouslyDownloadedTracks);
-        await syncCloudLibrary();
-      } catch (error) {
-        // A cloud-history write must not undo a successfully downloaded local
-        // file. The actual AUREL download remains usable on this device.
-        cloudSyncError = error.toString().replaceFirst('Exception: ', '');
-      }
+      downloadedTracks = [
+        ...downloadedTracks.where(
+          (existing) =>
+              existing.id != saved.id &&
+              !CatalogIdentity.matches(existing, saved),
+        ),
+        saved,
+      ];
+      await repository.saveDownloads(downloadedTracks);
+      downloadProgress[key] = 1;
+      _notifySafely();
+
+      // Keep re-download metadata, never local paths or audio bytes, in the
+      // account library and cloud sync.
+      final historyJson = saved.toJson()
+        ..['isDownloaded'] = false
+        ..['localPath'] = null
+        ..['streamUrl'] = ''
+        ..['isPlayable'] = false
+        ..['isMetadataOnly'] = true
+        ..['alternatives'] = const <Map<String, dynamic>>[];
+      final historyRecord = Track.fromJson(historyJson);
+      previouslyDownloadedTracks = [
+        historyRecord,
+        ...previouslyDownloadedTracks.where(
+          (item) => item.id != historyRecord.id,
+        ),
+      ].take(500).toList(growable: false);
+      await repository.saveDownloadHistory(previouslyDownloadedTracks);
+      await syncCloudLibrary();
       return null;
     } catch (error) {
-      if (saved != null) {
-        try {
-          await downloads.delete(saved);
-        } catch (_) {
-          // Keep the original error visible; a stale file can be cleaned up
-          // by the next AUREL-managed download maintenance pass.
-        }
-      }
-      return error.toString();
+      if (token.isCancelled) return 'Download cancelled.';
+      return error.toString().replaceFirst('Exception: ', '');
     } finally {
-      _downloadTokens.remove(track.id);
-      downloadingIds.remove(track.id);
-      downloadProgress.remove(track.id);
+      if (identical(_downloadTokens[key], token)) {
+        _downloadTokens.remove(key);
+        activeDownloads.remove(key);
+        downloadProgress.remove(key);
+      }
       _notifySafely();
-    }
-  }
-
-  void cancelDownload(String trackId) {
-    final token = _downloadTokens[trackId];
-    if (token != null && !token.isCancelled) {
-      token.cancel('Cancelled by user');
     }
   }
 
   Future<void> removeDownload(Track track) async {
-    final previous = downloadedTracks;
-    final updated =
-        previous.where((item) => item.id != track.id).toList(growable: false);
-    if (updated.length == previous.length) return;
-
-    await repository.saveDownloads(updated);
-    downloadedTracks = updated;
-    try {
-      if (playback.currentTrack?.id == track.id) {
-        await playback.removeCurrentTrackFromQueue();
-      }
-      await downloads.delete(track);
-    } catch (_) {
-      downloadedTracks = previous;
-      await repository.saveDownloads(previous);
-      rethrow;
-    }
-    _notifySafely();
-  }
-
-  Future<void> removeDownloadHistoryTrack(Track track) async {
-    final key = CatalogIdentity.providerKeyOf(track);
-    previouslyDownloadedTracks = previouslyDownloadedTracks
-        .where((saved) => CatalogIdentity.providerKeyOf(saved) != key)
+    final matches = downloadedTracks
+        .where(
+          (saved) =>
+              saved.id == track.id || CatalogIdentity.matches(saved, track),
+        )
         .toList(growable: false);
+    if (matches.isEmpty) return;
+
+    final localPaths = matches
+        .map((saved) => saved.localPath?.trim() ?? '')
+        .where((path) => path.isNotEmpty)
+        .toSet();
+    // Evict the active and upcoming queue references before deleting files.
+    await playback.removeDownloadedFilesFromQueue(localPaths);
+
+    for (final saved in matches) {
+      await downloads.delete(saved);
+    }
+    downloadedTracks = downloadedTracks
+        .where(
+          (saved) =>
+              !matches.any((removed) => removed.localPath == saved.localPath),
+        )
+        .toList(growable: false);
+
+    // Favourites, history and playlists may still hold an older copy of the
+    // downloaded Track model. Remove only its local-file marker so the item
+    // returns to its own approved online source instead of a deleted path.
+    Track clearLocalReference(Track item) {
+      final isRemovedLocalCopy =
+          item.isDownloaded &&
+          item.hasLocalPlaybackUri &&
+          matches.any((saved) => CatalogIdentity.matches(saved, item));
+      return isRemovedLocalCopy
+          ? item.copyWith(isDownloaded: false, localPath: null)
+          : item;
+    }
+
+    favoriteTracks = favoriteTracks
+        .map(clearLocalReference)
+        .toList(growable: false);
+    recentlyPlayed = recentlyPlayed
+        .map(clearLocalReference)
+        .toList(growable: false);
+    previouslyDownloadedTracks = previouslyDownloadedTracks
+        .map(clearLocalReference)
+        .toList(growable: false);
+    playlists = playlists
+        .map(
+          (playlist) => playlist.copyWith(
+            tracks: playlist.tracks
+                .map(clearLocalReference)
+                .toList(growable: false),
+          ),
+        )
+        .toList(growable: false);
+
+    await repository.saveDownloads(downloadedTracks);
+    await repository.saveFavorites(favoriteTracks);
+    await repository.saveRecentlyPlayed(recentlyPlayed);
     await repository.saveDownloadHistory(previouslyDownloadedTracks);
+    await repository.savePlaylists(playlists);
+
+    if (downloadedTracks.isEmpty && offlineMode) {
+      offlineMode = false;
+      await repository.saveOfflineMode(false);
+    }
     await syncCloudLibrary();
     _notifySafely();
-  }
-
-  final Set<String> restoringDownloadIds = {};
-
-  /// Rechecks a previous download against current catalogue permissions and
-  /// refreshes expiring provider URLs before downloading again.
-  Future<String?> redownloadPreviousTrack(Track previous) async {
-    if (offlineMode) {
-      return 'Turn off Offline mode before downloading this track again.';
-    }
-    if (restoringDownloadIds.contains(previous.id)) {
-      return 'This download is already being restored.';
-    }
-
-    restoringDownloadIds.add(previous.id);
-    _notifySafely();
-    try {
-      final query = '${previous.title} ${previous.artist}'.trim();
-      final page = await catalog.search(query, page: 0);
-      final candidates = page.tracks
-          .where((candidate) => CatalogIdentity.matches(previous, candidate))
-          .where((candidate) => candidate.hasDownloadableSource)
-          .toList(growable: false);
-
-      if (candidates.isEmpty) {
-        return 'This recording no longer has a permitted AUREL download source.';
-      }
-
-      Object? lastError;
-      for (final candidate in candidates) {
-        final message = await downloadTrack(candidate);
-        if (message == null) return null;
-        lastError = message;
-      }
-      return lastError?.toString() ??
-          'AUREL could not find a permitted download source for this recording.';
-    } catch (error) {
-      return error.toString().replaceFirst('Exception: ', '');
-    } finally {
-      restoringDownloadIds.remove(previous.id);
-      _notifySafely();
-    }
   }
 
   bool get hasLyricsApiKey => lyrics.hasApiKey;
@@ -1093,15 +1197,9 @@ class AurelController extends ChangeNotifier {
     _lyricsRequestGeneration++;
     currentLyrics = null;
     isLoadingLyrics = false;
-    lyricsError = 'Add your Musixmatch API key in Profile to load licensed lyrics.';
+    lyricsError =
+        'Add your Musixmatch API key in Profile to load licensed lyrics.';
     _notifySafely();
-  }
-
-  Future<void> saveJamendoClientId(String value) async {
-    await jamendo.setClientId(value);
-    catalog.clearCache();
-    discoverError = null;
-    await refreshDiscover();
   }
 
   void selectTab(int index) {
@@ -1115,7 +1213,7 @@ class AurelController extends ChangeNotifier {
     _discoverCancelToken?.cancel('AUREL is closing');
     _searchCancelToken?.cancel('AUREL is closing');
     for (final token in _downloadTokens.values) {
-      if (!token.isCancelled) token.cancel('AUREL is closing');
+      token.cancel('AUREL is closing');
     }
     playback.removeListener(_onPlaybackChanged);
     playback.dispose();

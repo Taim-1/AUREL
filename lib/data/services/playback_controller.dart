@@ -6,13 +6,7 @@ import 'package:just_audio/just_audio.dart';
 
 import '../models/track.dart';
 
-enum AurelEqualizerPreset {
-  balanced,
-  bass,
-  vocal,
-  treble,
-  acoustic,
-}
+enum AurelEqualizerPreset { balanced, bass, vocal, treble, acoustic }
 
 class PlaybackController extends ChangeNotifier {
   bool _disposed = false;
@@ -78,14 +72,18 @@ class PlaybackController extends ChangeNotifier {
     return 'Repeat off';
   }
 
-  Track? get currentTrack =>
-      currentIndex >= 0 && currentIndex < queue.length
-          ? queue[currentIndex]
-          : null;
+  Track? get currentTrack => currentIndex >= 0 && currentIndex < queue.length
+      ? queue[currentIndex]
+      : null;
 
   Future<void> playTrack(Track track, List<Track> sourceQueue) async {
-    final tracks =
-        sourceQueue.isEmpty ? <Track>[track] : List<Track>.of(sourceQueue);
+    if (!track.canPlay) {
+      throw const PlaybackException(
+        'This recording does not have an AUREL-approved downloadable audio source.',
+      );
+    }
+
+    final tracks = sourceQueue.where((candidate) => candidate.canPlay).toList();
     final index = tracks.indexWhere((item) => item.id == track.id);
     if (index < 0) tracks.insert(0, track);
 
@@ -95,10 +93,7 @@ class PlaybackController extends ChangeNotifier {
     final sources = tracks.map(_audioSource).toList(growable: false);
 
     try {
-      await player.setAudioSources(
-        sources,
-        initialIndex: currentIndex,
-      );
+      await player.setAudioSources(sources, initialIndex: currentIndex);
       unawaited(player.play());
       _notifySafely();
     } on PlayerException catch (error) {
@@ -181,6 +176,11 @@ class PlaybackController extends ChangeNotifier {
 
   /// Appends a track to the active queue without interrupting playback.
   Future<void> addToQueue(Track track) async {
+    if (!track.canPlay) {
+      throw const PlaybackException(
+        'Only recordings with an allowed offline-download path can enter the queue.',
+      );
+    }
     if (queue.isEmpty || currentIndex < 0) {
       await playTrack(track, [track]);
       return;
@@ -195,6 +195,11 @@ class PlaybackController extends ChangeNotifier {
   /// Queue reordering is disabled while shuffle is active because the visible
   /// sequence and the original playlist indices are different in that mode.
   Future<void> playNext(Track track) async {
+    if (!track.canPlay) {
+      throw const PlaybackException(
+        'Only recordings with an allowed offline-download path can be played next.',
+      );
+    }
     if (isShuffleEnabled) {
       throw const PlaybackException(
         'Turn off shuffle before choosing a track to play next.',
@@ -224,10 +229,42 @@ class PlaybackController extends ChangeNotifier {
     final index = currentIndex;
     await player.stop();
     await player.removeAudioSourceAt(index);
-    queue = [
-      ...queue.take(index),
-      ...queue.skip(index + 1),
+    queue = [...queue.take(index), ...queue.skip(index + 1)];
+    currentIndex = player.currentIndex ?? -1;
+    _notifySafely();
+  }
+
+  /// Removes every queued reference to AUREL-managed files that are
+  /// about to be deleted. Removing sources from the end preserves the indices
+  /// of all remaining entries, including when shuffle is active.
+  Future<void> removeDownloadedFilesFromQueue(Set<String> localPaths) async {
+    final paths = localPaths
+        .map((path) => path.trim())
+        .where((path) => path.isNotEmpty)
+        .toSet();
+    if (paths.isEmpty || queue.isEmpty) return;
+
+    bool isRemovedFile(Track track) =>
+        track.isDownloaded && paths.contains(track.localPath?.trim() ?? '');
+
+    final indexes = <int>[
+      for (var index = 0; index < queue.length; index++)
+        if (isRemovedFile(queue[index])) index,
     ];
+    if (indexes.isEmpty) return;
+
+    final removesCurrent = indexes.contains(currentIndex);
+    if (removesCurrent) {
+      // Never let the audio engine keep reading a file while AUREL deletes it.
+      await player.stop();
+    }
+
+    for (final index in indexes.reversed) {
+      await player.removeAudioSourceAt(index);
+      final updated = List<Track>.of(queue)..removeAt(index);
+      queue = updated;
+    }
+
     currentIndex = player.currentIndex ?? -1;
     _notifySafely();
   }
@@ -241,10 +278,7 @@ class PlaybackController extends ChangeNotifier {
     if (index <= currentIndex || index < 0 || index >= queue.length) return;
 
     await player.removeAudioSourceAt(index);
-    queue = [
-      ...queue.take(index),
-      ...queue.skip(index + 1),
-    ];
+    queue = [...queue.take(index), ...queue.skip(index + 1)];
     _notifySafely();
   }
 
@@ -290,15 +324,17 @@ class PlaybackController extends ChangeNotifier {
         title: track.title,
         artist: track.artist,
         album: track.album,
-        artUri: artUri != null &&
+        artUri:
+            artUri != null &&
                 (artUri.scheme == 'https' || artUri.scheme == 'content')
             ? artUri
             : null,
         artHeaders: const {'Accept': 'image/*'},
         displayTitle: track.title,
         displaySubtitle: track.artist,
-        displayDescription:
-            track.album.isEmpty ? 'AUREL · Feel the Music' : track.album,
+        displayDescription: track.album.isEmpty
+            ? 'AUREL · Feel the Music'
+            : track.album,
         duration: Duration(milliseconds: track.durationMs),
       ),
     );
@@ -384,8 +420,9 @@ class PlaybackController extends ChangeNotifier {
   Future<void> setEqualizerBand(int index, double gain) async {
     final parameters = await equalizer.parameters;
     if (index < 0 || index >= parameters.bands.length) return;
-    final value =
-        gain.clamp(parameters.minDecibels, parameters.maxDecibels).toDouble();
+    final value = gain
+        .clamp(parameters.minDecibels, parameters.maxDecibels)
+        .toDouble();
     await parameters.bands[index].setGain(value);
     _notifySafely();
   }
@@ -396,26 +433,32 @@ class PlaybackController extends ChangeNotifier {
       final frequency = band.centerFrequency;
       final double gain = switch (preset) {
         AurelEqualizerPreset.balanced => 0,
-        AurelEqualizerPreset.bass => frequency < 160
-            ? 4.0
-            : frequency < 500
-                ? 2.0
-                : frequency < 2000
-                    ? 0
-                    : -1.0,
+        AurelEqualizerPreset.bass =>
+          frequency < 160
+              ? 4.0
+              : frequency < 500
+              ? 2.0
+              : frequency < 2000
+              ? 0
+              : -1.0,
         AurelEqualizerPreset.vocal =>
           frequency >= 250 && frequency <= 4000 ? 2.5 : -1.0,
         AurelEqualizerPreset.treble =>
-          frequency >= 4000 ? 3.0 : frequency < 160 ? -1.5 : 0,
+          frequency >= 4000
+              ? 3.0
+              : frequency < 160
+              ? -1.5
+              : 0,
         AurelEqualizerPreset.acoustic =>
           frequency >= 250 && frequency <= 8000
               ? 1.5
               : frequency < 160
-                  ? 1.0
-                  : 0,
+              ? 1.0
+              : 0,
       };
-      final normalized =
-          gain.clamp(parameters.minDecibels, parameters.maxDecibels).toDouble();
+      final normalized = gain
+          .clamp(parameters.minDecibels, parameters.maxDecibels)
+          .toDouble();
       await band.setGain(normalized);
     }
     _notifySafely();

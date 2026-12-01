@@ -9,6 +9,11 @@ Track recording({
   required String title,
   required String artist,
   String streamUrl = '',
+  String downloadUrl = '',
+  bool downloadAllowed = false,
+  String sourceUrl = '',
+  String licenseName = '',
+  String licenseUrl = '',
   String recordingId = '',
   String recordingMbid = '',
   String? localPath,
@@ -25,6 +30,11 @@ Track recording({
     providerId: providerId,
     providerName: providerName,
     streamUrl: streamUrl,
+    downloadUrl: downloadUrl,
+    downloadAllowed: downloadAllowed,
+    sourceUrl: sourceUrl,
+    licenseName: licenseName,
+    licenseUrl: licenseUrl,
     recordingId: recordingId,
     recordingMbid: recordingMbid,
     localPath: localPath,
@@ -38,32 +48,46 @@ Track recording({
 
 void main() {
   group('LocalTrackPriority', () {
-    final onlineJamendo = recording(
-      id: 'jamendo-21',
-      providerId: 'jamendo',
-      providerName: 'Jamendo',
+    final onlineCommons = recording(
+      id: 'commons-21',
+      providerId: 'wikimedia_commons',
+      providerName: 'Wikimedia Commons',
       title: 'Midnight Avenue',
       artist: 'Aurel Ensemble',
-      streamUrl: 'https://audio.example/jamendo-21.mp3',
+      streamUrl:
+          'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+      downloadUrl:
+          'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+      downloadAllowed: true,
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
+      licenseName: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
       recordingId: 'USABC2600001',
     );
 
     final savedDownload = recording(
       id: 'download-51',
-      providerId: 'jamendo',
-      providerName: 'Jamendo',
+      providerId: 'wikimedia_commons',
+      providerName: 'Wikimedia Commons',
       title: 'Midnight Avenue',
       artist: 'Aurel Ensemble',
+      streamUrl:
+          'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+      downloadUrl:
+          'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+      downloadAllowed: true,
+      sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
+      licenseName: 'CC BY-SA 4.0',
+      licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
       localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/51.mp3',
       isDownloaded: true,
       recordingId: 'USABC2600001',
     );
 
     test('selects an AUREL download ahead of an online stream', () {
-      final selected = LocalTrackPriority.preferLocalCopy(
-        onlineJamendo,
-        [savedDownload],
-      );
+      final selected = LocalTrackPriority.preferLocalCopy(onlineCommons, [
+        savedDownload,
+      ]);
 
       expect(selected.id, 'download-51');
       expect(selected.isDownloaded, isTrue);
@@ -71,15 +95,14 @@ void main() {
       expect(selected.canPlay, isTrue);
     });
 
-    test('retains the online recording as an automatic recovery source', () {
-      final selected = LocalTrackPriority.preferLocalCopy(
-        onlineJamendo,
-        [savedDownload],
-      );
+    test('retains the permitted online recording as a recovery source', () {
+      final selected = LocalTrackPriority.preferLocalCopy(onlineCommons, [
+        savedDownload,
+      ]);
 
       expect(selected.alternatives, hasLength(1));
-      expect(selected.alternatives.single.id, 'jamendo-21');
-      expect(selected.alternatives.single.providerId, 'jamendo');
+      expect(selected.alternatives.single.id, 'commons-21');
+      expect(selected.alternatives.single.providerId, 'wikimedia_commons');
       expect(selected.alternatives.single.canPlay, isTrue);
     });
 
@@ -92,7 +115,7 @@ void main() {
         artist: 'Aurel Ensemble',
         isPlayable: false,
         isMetadataOnly: true,
-        alternatives: [onlineJamendo],
+        alternatives: [onlineCommons],
       );
 
       expect(
@@ -100,13 +123,12 @@ void main() {
         'download-51',
       );
 
-      final selected = LocalTrackPriority.preferLocalCopy(
-        metadata,
-        [savedDownload],
-      );
+      final selected = LocalTrackPriority.preferLocalCopy(metadata, [
+        savedDownload,
+      ]);
 
       expect(selected.id, 'download-51');
-      expect(selected.alternatives.single.id, 'jamendo-21');
+      expect(selected.alternatives.single.id, 'commons-21');
     });
 
     test('recognizes a saved download only when its file still exists', () {
@@ -121,15 +143,12 @@ void main() {
       );
 
       expect(
-        LocalTrackPriority.findLocalCopy(onlineJamendo, [brokenDownload]),
+        LocalTrackPriority.findLocalCopy(onlineCommons, [brokenDownload]),
         isNull,
       );
       expect(
-        LocalTrackPriority.preferLocalCopy(
-          onlineJamendo,
-          [brokenDownload],
-        ).id,
-        'jamendo-21',
+        LocalTrackPriority.preferLocalCopy(onlineCommons, [brokenDownload]).id,
+        'commons-21',
       );
     });
 
@@ -145,15 +164,12 @@ void main() {
       );
 
       expect(
-        LocalTrackPriority.findLocalCopy(onlineJamendo, [externalFile]),
+        LocalTrackPriority.findLocalCopy(onlineCommons, [externalFile]),
         isNull,
       );
       expect(
-        LocalTrackPriority.preferLocalCopy(
-          onlineJamendo,
-          [externalFile],
-        ).id,
-        'jamendo-21',
+        LocalTrackPriority.preferLocalCopy(onlineCommons, [externalFile]).id,
+        'commons-21',
       );
     });
 
@@ -180,23 +196,27 @@ void main() {
       );
 
       expect(
-        LocalTrackPriority.findLocalCopy(
-          onlineWithoutId,
-          [unrelatedLocal],
-        ),
+        LocalTrackPriority.findLocalCopy(onlineWithoutId, [unrelatedLocal]),
         isNull,
       );
     });
 
-    test('keeps no-ID alternatives from different providers distinct', () {
+    test('keeps only verified downloadable sources in local playback fallbacks', () {
       final onlineWithoutId = recording(
         id: '',
-        providerId: 'jamendo',
-        providerName: 'Jamendo',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
         title: 'Quiet Horizon',
         artist: 'Aurel Ensemble',
-        streamUrl: 'https://audio.example/jamendo.mp3',
-        recordingMbid: 'recording-no-id-001',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:quiet-horizon.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        recordingId: 'USABC2600001',
       );
       final audiusAlternative = recording(
         id: '',
@@ -218,14 +238,22 @@ void main() {
       );
       final localDownload = recording(
         id: '',
-        providerId: 'jamendo',
-        providerName: 'Jamendo',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
         title: 'Quiet Horizon',
         artist: 'Aurel Ensemble',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:quiet-horizon.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
         localPath:
             '/data/user/0/com.aurel.aurel/files/AUREL Downloads/quiet.mp3',
         isDownloaded: true,
-        recordingMbid: 'recording-no-id-001',
+        recordingId: 'USABC2600001',
       );
 
       final selected = LocalTrackPriority.preferLocalCopy(
@@ -236,26 +264,34 @@ void main() {
       );
 
       expect(selected.isLocal, isTrue);
-      expect(
-        selected.alternatives.map((item) => item.providerId).toSet(),
-        {'jamendo', 'audius', 'soundcloud'},
-      );
-      expect(selected.alternatives, hasLength(3));
+      expect(selected.alternatives.map((item) => item.providerId).toSet(), {
+        'wikimedia_commons',
+      });
+      expect(selected.alternatives, hasLength(1));
     });
 
     test('never substitutes a different recording version', () {
       final liveVersion = recording(
         id: 'download-live',
-        providerId: 'jamendo',
-        providerName: 'Jamendo',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
         title: 'Midnight Avenue (Live)',
         artist: 'Aurel Ensemble',
-        localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/live.mp3',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/live.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/live.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Live.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        localPath:
+            '/data/user/0/com.aurel.aurel/files/AUREL Downloads/live.mp3',
         isDownloaded: true,
       );
 
       expect(
-        LocalTrackPriority.findLocalCopy(onlineJamendo, [liveVersion]),
+        LocalTrackPriority.findLocalCopy(onlineCommons, [liveVersion]),
         isNull,
       );
     });
@@ -263,20 +299,27 @@ void main() {
     test('local download metadata fills gaps without changing its identity', () {
       final sparseDownload = recording(
         id: 'download-53',
-        providerId: 'jamendo',
-        providerName: 'Jamendo',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
         title: 'Midnight Avenue',
         artist: 'Aurel Ensemble',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
+        licenseName: 'CC BY-SA 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
         localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/53.mp3',
         isDownloaded: true,
         durationMs: 0,
         recordingId: 'USABC2600001',
       );
 
-      final selected = LocalTrackPriority.preferLocalCopy(
-        onlineJamendo,
-        [sparseDownload],
-      );
+      final selected = LocalTrackPriority.preferLocalCopy(onlineCommons, [
+        sparseDownload,
+      ]);
 
       expect(selected.id, 'download-53');
       expect(selected.isLocal, isTrue);
@@ -284,10 +327,45 @@ void main() {
       expect(selected.artist, 'Aurel Ensemble');
       expect(selected.durationMs, 180000);
       expect(selected.recordingId, 'USABC2600001');
-      expect(selected.matchedSources, contains('Jamendo'));
+      expect(selected.matchedSources, contains('Wikimedia Commons'));
     });
 
-    test('keeps fallback sources in deterministic AUREL priority order', () {
+    test('keeps ISRCs from both local and online fallback alternatives', () {
+      final localAlternative = recording(
+        id: 'local-alt-53',
+        providerId: 'internet_archive',
+        providerName: 'Internet Archive',
+        title: 'Midnight Avenue',
+        artist: 'Aurel Ensemble',
+        streamUrl: 'https://archive.org/download/alt-midnight/midnight.mp3',
+        downloadUrl: 'https://archive.org/download/alt-midnight/midnight.mp3',
+        downloadAllowed: true,
+        sourceUrl: 'https://archive.org/details/alt-midnight',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+      ).copyWith(recordingIsrcs: ['USABC2600003']);
+      final savedWithAlternative = savedDownload.copyWith(
+        recordingIsrcs: ['USABC2600002'],
+        alternatives: [localAlternative],
+      );
+      final onlineWithIsrc = onlineCommons.copyWith(
+        recordingIsrcs: ['USABC2600004'],
+      );
+
+      final selected = LocalTrackPriority.preferLocalCopy(onlineWithIsrc, [
+        savedWithAlternative,
+      ]);
+
+      expect(selected.recordingIsrcs, [
+        'USABC2600001',
+        'USABC2600002',
+        'USABC2600003',
+        'USABC2600004',
+      ]);
+      expect(selected.recordingId, 'USABC2600001');
+    });
+
+    test('drops unsupported providers from local playback fallbacks', () {
       final audius = recording(
         id: 'audius-21',
         providerId: 'audius',
@@ -307,14 +385,13 @@ void main() {
         recordingId: 'USABC2600001',
       );
       final selected = LocalTrackPriority.preferLocalCopy(
-        onlineJamendo.copyWith(alternatives: [soundcloud, audius]),
+        onlineCommons.copyWith(alternatives: [soundcloud, audius]),
         [savedDownload],
       );
 
-      expect(
-        selected.alternatives.map((track) => track.providerId).toList(),
-        ['audius', 'jamendo', 'soundcloud'],
-      );
+      expect(selected.alternatives.map((track) => track.providerId).toList(), [
+        'wikimedia_commons',
+      ]);
     });
   });
 }

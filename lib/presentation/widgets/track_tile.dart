@@ -12,40 +12,76 @@ class TrackTile extends StatelessWidget {
     super.key,
     required this.track,
     this.queue,
-    this.showDownload = true,
     this.compact = false,
+    this.downloadOnly = false,
   });
 
   final Track track;
   final List<Track>? queue;
-  final bool showDownload;
   final bool compact;
+  final bool downloadOnly;
+
+  Future<void> _openReference(
+    BuildContext context,
+    String rawUrl,
+    String label,
+  ) async {
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        uri.host.isEmpty ||
+        uri.userInfo.isNotEmpty ||
+        (uri.hasPort && uri.port != 443)) {
+      return;
+    }
+
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened && context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open the $label.')));
+      }
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open the $label.')));
+      }
+    }
+  }
 
   void _showTrackInformation(BuildContext context) {
     final details = <String>[
+      if (track.providerId == 'openverse')
+        'Metadata provided by Openverse. AUREL is independent and is not endorsed or certified by Openverse.',
       'Artist: ${track.artist}',
       if (track.album.isNotEmpty) 'Album: ${track.album}',
       if (track.durationMs > 0)
         'Duration: ${Duration(milliseconds: track.durationMs).inMinutes}:'
             '${(Duration(milliseconds: track.durationMs).inSeconds % 60).toString().padLeft(2, '0')}',
       if (track.licenseName.isNotEmpty) 'Usage license: ${track.licenseName}',
+      if (track.licenseUrl.isNotEmpty) 'Licence reference: ${track.licenseUrl}',
       if (track.attribution.isNotEmpty) 'Required credit: ${track.attribution}',
+      if (track.sourceUrl.isNotEmpty) 'Source page: ${track.sourceUrl}',
       if (track.providerId == 'lastfm') 'Catalogue source: Last.fm',
-      if (track.sourceUrl.isNotEmpty && track.attribution.isNotEmpty)
-        'Source page: ${track.sourceUrl}',
-      if (track.hasDownloadableSource) 'Offline download: Available',
-      if (!track.hasDownloadableSource) 'Offline download: Not available for this recording',
+      'Playback: AUREL only plays recordings that pass its source and downloadable-licence checks.',
+      'Download: The full file is saved in AUREL private app storage when the source permits it.',
+      'Audio storage: AUREL private app storage',
+      if (track.providerId == 'internet_archive')
+        'Rights notice: Internet Archive says rights information is often supplied by the uploader and it cannot guarantee an item’s copyright status. Review the item page and creator information before reuse.',
+      if (track.providerId == 'wikimedia_commons')
+        'Rights notice: The licence and author details are shown on the individual Commons file page. Review that page and follow its attribution and ShareAlike requirements.',
+      if (track.canDownloadDirectly)
+        'Download eligibility: The source URL and listed licence pass AUREL’s current technical policy checks. This is not a legal certification of the uploader’s ownership.',
+      if (track.sourceUrl.isNotEmpty) 'Original source: ${track.sourceUrl}',
     ];
 
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AurelColors.surfaceRaised,
-        title: Text(
-          track.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text(track.title, maxLines: 2, overflow: TextOverflow.ellipsis),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -59,36 +95,34 @@ class TrackTile extends StatelessWidget {
                   height: 1.5,
                 ),
               ),
-              if (track.providerId == 'lastfm' &&
-                  Uri.tryParse(track.sourceUrl)?.host.endsWith('last.fm') ==
-                      true) ...[
+              if (track.licenseUrl.isNotEmpty ||
+                  track.sourceUrl.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    onPressed: () async {
-                      final uri = Uri.tryParse(track.sourceUrl);
-                      if (uri == null ||
-                          uri.scheme != 'https' ||
-                          !(uri.host == 'last.fm' ||
-                              uri.host.endsWith('.last.fm'))) {
-                        return;
-                      }
-                      final opened = await launchUrl(
-                        uri,
-                        mode: LaunchMode.externalApplication,
-                      );
-                      if (!opened && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Could not open the Last.fm page.'),
-                          ),
-                        );
-                      }
-                    },
-                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                    label: const Text('View on Last.fm'),
-                  ),
+                Wrap(
+                  spacing: 9,
+                  runSpacing: 8,
+                  children: [
+                    if (track.licenseUrl.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => _openReference(
+                          context,
+                          track.licenseUrl,
+                          'licence page',
+                        ),
+                        icon: const Icon(Icons.policy_outlined, size: 16),
+                        label: const Text('View licence'),
+                      ),
+                    if (track.sourceUrl.isNotEmpty)
+                      OutlinedButton.icon(
+                        onPressed: () => _openReference(
+                          context,
+                          track.sourceUrl,
+                          'source page',
+                        ),
+                        icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                        label: const Text('View source'),
+                      ),
+                  ],
                 ),
               ],
             ],
@@ -111,6 +145,25 @@ class TrackTile extends StatelessWidget {
       _showTrackInformation(context);
       return;
     }
+    if (value == '__download__') {
+      if (controller.isDownloading(track)) return;
+      final error = await controller.downloadTrack(track);
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error ?? 'Downloaded to AUREL')));
+      }
+      return;
+    }
+    if (value == '__remove_download__') {
+      await controller.removeDownload(track);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Removed from AUREL Downloads')),
+        );
+      }
+      return;
+    }
     if (value == '__play_next__' || value == '__queue__') {
       try {
         if (value == '__play_next__') {
@@ -131,9 +184,9 @@ class TrackTile extends StatelessWidget {
         }
       } catch (error) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error.toString())),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error.toString())));
         }
       }
       return;
@@ -178,9 +231,9 @@ class TrackTile extends StatelessWidget {
 
     await controller.addTrackToPlaylist(value, track);
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Added to playlist')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Added to playlist')));
     }
   }
 
@@ -188,13 +241,25 @@ class TrackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
     final favorite = controller.isFavorite(track);
-    final downloading = controller.downloadingIds.contains(track.id);
-    final alreadyDownloaded = controller.hasDownloadedCopy(track);
+    final isDownloading = controller.isDownloading(track);
+    final downloadProgress = controller.downloadProgressFor(track);
 
     return InkWell(
       borderRadius: BorderRadius.circular(17),
       onTap: () async {
-        if (!controller.hasPlayableSource(track)) {
+        if (isDownloading) return;
+        final canDownload = controller.hasDownloadableSource(track);
+        final canPlay = controller.hasPlayableSource(track);
+        if (downloadOnly || (!canPlay && canDownload)) {
+          final error = await controller.downloadTrack(track);
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text(error ?? 'Downloaded to AUREL')),
+            );
+          }
+          return;
+        }
+        if (!canPlay) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
@@ -209,9 +274,9 @@ class TrackTile extends StatelessWidget {
           await context.read<AurelController>().playTrack(track, queue: queue);
         } catch (error) {
           if (context.mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(error.toString())),
-            );
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(error.toString())));
           }
         }
       },
@@ -254,13 +319,80 @@ class TrackTile extends StatelessWidget {
             ),
             IconButton(
               tooltip: favorite ? 'Remove from favorites' : 'Add to favorites',
-              onPressed: () => context.read<AurelController>().toggleFavorite(track),
+              onPressed: () =>
+                  context.read<AurelController>().toggleFavorite(track),
               icon: Icon(
-                favorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                favorite
+                    ? Icons.favorite_rounded
+                    : Icons.favorite_border_rounded,
                 color: favorite ? const Color(0xFFE58A9C) : AurelColors.muted,
                 size: 20,
               ),
             ),
+            if (isDownloading)
+              IconButton(
+                tooltip: downloadProgress != null && downloadProgress >= 1
+                    ? 'Saving download'
+                    : 'Cancel download',
+                onPressed: downloadProgress != null && downloadProgress >= 1
+                    ? null
+                    : () => controller.cancelDownload(track),
+                icon: SizedBox(
+                  width: 21,
+                  height: 21,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CircularProgressIndicator(
+                        value: downloadProgress,
+                        strokeWidth: 2.2,
+                        color: AurelColors.champagne,
+                        backgroundColor: AurelColors.divider,
+                      ),
+                      if (downloadProgress == null || downloadProgress < 1)
+                        const Icon(
+                          Icons.close_rounded,
+                          size: 10,
+                          color: AurelColors.champagneLight,
+                        )
+                      else
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 11,
+                          color: AurelColors.champagneLight,
+                        ),
+                    ],
+                  ),
+                ),
+              )
+            else if (!controller.hasDownloadedCopy(track) &&
+                controller.hasDownloadableSource(track))
+              IconButton(
+                tooltip: 'Download for offline',
+                onPressed: () async {
+                  final error = await controller.downloadTrack(track);
+                  if (!context.mounted) return;
+                  if (error != null) {
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(error)));
+                  }
+                },
+                icon: const Icon(
+                  Icons.download_for_offline_rounded,
+                  color: AurelColors.champagne,
+                  size: 20,
+                ),
+              )
+            else if (controller.hasDownloadedCopy(track))
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 9),
+                child: Icon(
+                  Icons.offline_pin_rounded,
+                  color: AurelColors.champagne,
+                  size: 20,
+                ),
+              ),
             PopupMenuButton<String>(
               tooltip: 'Track actions',
               icon: const Icon(
@@ -286,12 +418,22 @@ class TrackTile extends StatelessWidget {
                   child: Text('Create new playlist'),
                 ),
                 const PopupMenuDivider(),
+                if (controller.hasDownloadedCopy(track))
+                  const PopupMenuItem<String>(
+                    value: '__remove_download__',
+                    child: Text('Remove download'),
+                  )
+                else if (!isDownloading &&
+                    controller.hasDownloadableSource(track))
+                  const PopupMenuItem<String>(
+                    value: '__download__',
+                    child: Text('Download for offline'),
+                  ),
                 const PopupMenuItem<String>(
                   value: '__track_info__',
                   child: Text('Track information'),
                 ),
-                if (controller.playlists.isNotEmpty)
-                  const PopupMenuDivider(),
+                if (controller.playlists.isNotEmpty) const PopupMenuDivider(),
                 ...controller.playlists.map(
                   (playlist) => PopupMenuItem<String>(
                     value: playlist.id,
@@ -304,67 +446,14 @@ class TrackTile extends StatelessWidget {
                 ),
               ],
             ),
-            if (showDownload)
-              IconButton(
-                tooltip: downloading
-                    ? 'Cancel download'
-                    : alreadyDownloaded
-                        ? 'Saved offline'
-                        : controller.offlineMode
-                            ? 'Turn off Offline mode to download'
-                             : track.hasDownloadableSource
-                                ? 'Download for offline listening'
-                                : 'Download not allowed',
-                onPressed: downloading
-                    ? () => context
-                        .read<AurelController>()
-                        .cancelDownload(track.id)
-                    : alreadyDownloaded ||
-                            !track.hasDownloadableSource ||
-                            controller.offlineMode
-                        ? null
-                        : () async {
-                            final message = await context
-                                .read<AurelController>()
-                                .downloadTrack(track);
-                            if (!context.mounted) return;
-                            if (message != null) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(message)),
-                              );
-                            } else {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Saved for offline listening'),
-                                ),
-                              );
-                            }
-                          },
-                icon: downloading
-                    ? SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          value: controller.downloadProgress[track.id],
-                          strokeWidth: 2.2,
-                          color: AurelColors.champagne,
-                          backgroundColor: AurelColors.divider,
-                        ),
-                      )
-                    : Icon(
-                        alreadyDownloaded
-                            ? Icons.download_done_rounded
-                            : track.hasDownloadableSource
-                                ? Icons.download_rounded
-                                : Icons.download_for_offline_outlined,
-                        color: alreadyDownloaded || track.hasDownloadableSource
-                            ? AurelColors.champagne
-                            : AurelColors.muted.withValues(alpha: 0.45),
-                        size: 20,
-                      ),
-              ),
-            if (!showDownload)
-              const Icon(Icons.chevron_right_rounded, color: AurelColors.muted),
+            Icon(
+              downloadOnly && !isDownloading
+                  ? Icons.download_for_offline_rounded
+                  : Icons.chevron_right_rounded,
+              color: downloadOnly && !isDownloading
+                  ? AurelColors.champagne
+                  : AurelColors.muted,
+            ),
           ],
         ),
       ),

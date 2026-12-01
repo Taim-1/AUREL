@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/aurel_theme.dart';
 import '../../data/services/aurel_controller.dart';
 import 'account_screen.dart';
+import 'privacy_policy_screen.dart';
 import '../widgets/aurel_settings_sheet.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -29,11 +30,7 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Appearance'),
         content: const Text(
           'AUREL uses its approved Champagne Noir identity: deep black surfaces, champagne highlights, warm silver details and the ribbon-A mark.',
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 13,
-            height: 1.5,
-          ),
+          style: TextStyle(color: AurelColors.muted, fontSize: 13, height: 1.5),
         ),
         actions: [
           TextButton(
@@ -53,11 +50,7 @@ class ProfileScreen extends StatelessWidget {
         title: const Text('Notifications'),
         content: const Text(
           'AUREL uses Android media notifications for the current song, artwork and playback controls. You can also manage notification permission in Android settings.',
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 13,
-            height: 1.5,
-          ),
+          style: TextStyle(color: AurelColors.muted, fontSize: 13, height: 1.5),
         ),
         actions: [
           TextButton(
@@ -69,19 +62,15 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
-  void _showPremiumFeatures(BuildContext context) {
+  void _showListeningFeatures(BuildContext context) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: AurelColors.surfaceRaised,
-        title: const Text('Premium Features'),
+        title: const Text('Free Listening'),
         content: const Text(
-          'AUREL’s current listening features are free to use. Account sync, playlists, favourites, licensed lyrics and permitted offline downloads are part of the listening experience.',
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 13,
-            height: 1.5,
-          ),
+          'AUREL is free to use. Browse the catalogue, keep favourites and playlists, and sync your library when signed in. Every recording that can play must also pass the same-file full-download checks. Eligible recordings can be saved privately on this device for offline listening. No subscription is required.',
+          style: TextStyle(color: AurelColors.muted, fontSize: 13, height: 1.5),
         ),
         actions: [
           TextButton(
@@ -111,7 +100,7 @@ class ProfileScreen extends StatelessWidget {
         Text('Feel the Music'),
         SizedBox(height: 8),
         Text(
-          'A refined music experience with discovery, playback, account sync and private offline listening.',
+          'A refined music experience with rights-checked playback, private offline downloads, account sync and personal collections.',
         ),
       ],
     );
@@ -139,8 +128,9 @@ class ProfileScreen extends StatelessWidget {
               CircleAvatar(
                 radius: 39,
                 backgroundColor: const Color(0xFF3B3025),
-                backgroundImage:
-                    user?.photoURL == null ? null : NetworkImage(user!.photoURL!),
+                backgroundImage: user?.photoURL == null
+                    ? null
+                    : NetworkImage(user!.photoURL!),
                 child: user?.photoURL == null
                     ? const Icon(
                         Icons.person_rounded,
@@ -151,7 +141,7 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 13),
               Text(
-                '${controller.account.userName} 👑',
+                controller.account.userName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -163,7 +153,7 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 5),
               const Text(
-                'Music Lover ♫',
+                'AUREL Member',
                 style: TextStyle(color: AurelColors.muted, fontSize: 12),
               ),
             ],
@@ -177,21 +167,19 @@ class ProfileScreen extends StatelessWidget {
               ? 'Connect Google or email and save your library'
               : 'Signed in as ${controller.account.userName}',
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => const AccountScreen(),
-            ),
+            MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
           ),
         ),
         _ProfileMenuItem(
-          icon: Icons.workspace_premium_rounded,
-          title: 'Premium Features',
-          subtitle: 'Free Forever',
-          onTap: () => _showPremiumFeatures(context),
+          icon: Icons.headphones_rounded,
+          title: 'Listening Features',
+          subtitle: 'Free to use • Offline downloads where licensed',
+          onTap: () => _showListeningFeatures(context),
         ),
         _ProfileMenuItem(
           icon: Icons.settings_outlined,
           title: 'Settings',
-          subtitle: 'Music, offline mode and lyrics',
+          subtitle: 'Music, playback and lyrics',
           onTap: () => _openSettings(context),
         ),
         _ProfileMenuItem(
@@ -205,6 +193,16 @@ class ProfileScreen extends StatelessWidget {
           title: 'Notifications',
           subtitle: 'Playback and lock-screen controls',
           onTap: () => _showNotifications(context),
+        ),
+        _ProfileMenuItem(
+          icon: Icons.shield_outlined,
+          title: 'Privacy & Data',
+          subtitle: 'What stays on this device and what syncs',
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => const PrivacyPolicyScreen(),
+            ),
+          ),
         ),
         _ProfileMenuItem(
           icon: Icons.info_outline_rounded,
@@ -232,11 +230,8 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
               Text(
-                '${controller.favoriteTracks.length} liked • ${controller.downloadedTracks.length} offline',
-                style: const TextStyle(
-                  color: AurelColors.muted,
-                  fontSize: 10,
-                ),
+                '${controller.favoriteTracks.length} liked • ${controller.recentlyPlayed.length} played',
+                style: const TextStyle(color: AurelColors.muted, fontSize: 10),
               ),
             ],
           ),
@@ -270,10 +265,7 @@ class _ProfileMenuItem extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(15),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 13,
-              vertical: 13,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
             child: Row(
               children: [
                 Icon(icon, color: AurelColors.champagne, size: 21),

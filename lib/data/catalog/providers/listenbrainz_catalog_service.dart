@@ -6,19 +6,20 @@ import '../../models/track.dart';
 /// This is a popularity index, not an audio host; entries remain metadata-only.
 class ListenBrainzCatalogService {
   ListenBrainzCatalogService({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: 'https://api.listenbrainz.org/1/',
-                connectTimeout: const Duration(seconds: 10),
-                receiveTimeout: const Duration(seconds: 18),
-                responseType: ResponseType.json,
-                headers: const {
-                  'Accept': 'application/json',
-                  'User-Agent': 'AUREL/1.0.0 (https://github.com/Taim-1/AUREL)',
-                },
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://api.listenbrainz.org/1/',
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 18),
+              responseType: ResponseType.json,
+              headers: const {
+                'Accept': 'application/json',
+                'User-Agent': 'AUREL/1.0.0 (https://github.com/Taim-1/AUREL)',
+              },
+            ),
+          );
 
   final Dio _dio;
 
@@ -41,13 +42,25 @@ class ListenBrainzCatalogService {
       final payload = response.data?['payload'];
       final recordings = payload is Map ? payload['recordings'] : null;
       if (recordings is! List) return const [];
-      return recordings
+      final tracks = recordings
           .whereType<Map>()
-          .map((item) => Track.fromListenBrainz(
-                Map<String, dynamic>.from(item),
-              ))
+          .map(
+            (item) => Track.fromListenBrainz(Map<String, dynamic>.from(item)),
+          )
           .where((track) => track.id.isNotEmpty)
           .toList(growable: false);
+
+      // Global listening-statistics chart, not an audio host. Keep its
+      // provenance and actual one-based rank; do not invent a shared score.
+      return List<Track>.generate(tracks.length, (index) {
+        return tracks[index].copyWith(
+          popularityTier: 5,
+          popularityRank: offset + index + 1,
+          popularitySource: 'listenbrainz',
+          popularityChart: 'sitewide top recordings',
+          popularityScope: 'global all-time',
+        );
+      }, growable: false);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
       if (error.response?.statusCode == 204) return const [];

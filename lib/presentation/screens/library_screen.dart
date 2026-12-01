@@ -6,33 +6,8 @@ import '../../data/models/music_playlist.dart';
 import '../../data/models/track.dart';
 import '../../data/services/aurel_controller.dart';
 import '../../data/services/library_collection_service.dart';
-import '../../data/catalog/local_track_priority.dart';
 import '../widgets/album_art.dart';
 import '../widgets/track_tile.dart';
-
-List<Track> _tracksAvailableForMode(
-  Iterable<Track> tracks,
-  AurelController controller,
-) {
-  if (!controller.offlineMode) {
-    return List<Track>.unmodifiable(tracks);
-  }
-
-  final availableDownloads = controller.downloadedTracks.where(
-    (track) => track.isDownloaded && track.isLocal && track.canPlay,
-  );
-
-  return List<Track>.unmodifiable(
-    tracks
-        .map(
-          (track) => LocalTrackPriority.findLocalCopy(
-            track,
-            availableDownloads,
-          ),
-        )
-        .whereType<Track>(),
-  );
-}
 
 class LibraryScreen extends StatefulWidget {
   const LibraryScreen({super.key});
@@ -59,17 +34,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   List<Track> _filterTracks(Iterable<Track> tracks) =>
-      LibraryCollectionService.filterTracks(
-        tracks,
-        query: _query,
-        sort: _sort,
-      );
+      LibraryCollectionService.filterTracks(tracks, query: _query, sort: _sort);
 
   List<MusicPlaylist> _filterPlaylists(Iterable<MusicPlaylist> playlists) =>
-      LibraryCollectionService.filterPlaylists(
-        playlists,
-        query: _query,
-      );
+      LibraryCollectionService.filterPlaylists(playlists, query: _query);
 
   Future<void> _createPlaylist(BuildContext context) async {
     final controller = TextEditingController();
@@ -115,7 +83,6 @@ class _LibraryScreenState extends State<LibraryScreen> {
     final unique = <String, Track>{};
     for (final track in [
       ...controller.favoriteTracks,
-      ...controller.downloadedTracks,
       ...controller.recentlyPlayed,
     ]) {
       final key = LibraryCollectionService.trackKey(track);
@@ -127,23 +94,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
-    final savedSource = controller.offlineMode
-        ? controller.downloadedTracks
-        : _savedTracks(controller);
-    final saved = _filterTracks(savedSource);
-    final favorites = _filterTracks(
-      _tracksAvailableForMode(controller.favoriteTracks, controller),
-    );
-    final recent = _filterTracks(
-      _tracksAvailableForMode(controller.recentlyPlayed, controller),
-    );
-    final playlists = _filterPlaylists(
-      controller.playlists.map(
-        (playlist) => playlist.copyWith(
-          tracks: _tracksAvailableForMode(playlist.tracks, controller),
-        ),
-      ),
-    );
+    final saved = _filterTracks(_savedTracks(controller));
+    final favorites = _filterTracks(controller.favoriteTracks);
+    final recent = _filterTracks(controller.recentlyPlayed);
+    final downloads = _filterTracks(controller.downloadedTracks);
+    final playlists = _filterPlaylists(controller.playlists);
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 25, 20, 28),
@@ -227,10 +182,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                 child: TextField(
                   controller: _searchController,
                   onChanged: (value) => setState(() => _query = value),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                  ),
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
                   cursorColor: AurelColors.champagne,
                   decoration: InputDecoration(
                     hintText: 'Search your library',
@@ -304,19 +256,19 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
           const SizedBox(height: 13),
           _LibrarySummary(
-            title: 'Downloads',
-            subtitle: '${_filterTracks(controller.downloadedTracks).length} songs saved by AUREL',
-            icon: Icons.download_rounded,
-            tint: const Color(0xFF594A39),
-            onTap: () => controller.selectTab(3),
-          ),
-          const SizedBox(height: 9),
-          _LibrarySummary(
-            title: 'Recently Played',
-            subtitle: '${recent.length} listening memories',
+            title: 'Listening History',
+            subtitle: '${recent.length} recently played',
             icon: Icons.history_rounded,
             tint: const Color(0xFF394A50),
             onTap: () => setState(() => _selectedTab = 4),
+          ),
+          const SizedBox(height: 13),
+          _LibrarySummary(
+            title: 'Downloads',
+            subtitle: '${downloads.length} available offline',
+            icon: Icons.download_for_offline_rounded,
+            tint: const Color(0xFF4A4437),
+            onTap: () => controller.selectTab(3),
           ),
           const SizedBox(height: 13),
           if (controller.playlists.isEmpty)
@@ -330,7 +282,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
           else if (playlists.isEmpty)
             _LibraryEmptyState(
               title: 'No matching playlists',
-              message: 'Try another search to find a playlist or one of its songs.',
+              message:
+                  'Try another search to find a playlist or one of its songs.',
               action: 'Clear search',
               onTap: _clearSearch,
             )
@@ -362,23 +315,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
             _LibraryEmptyState(
               title: _query.isNotEmpty
                   ? 'No matching songs'
-                  : controller.offlineMode
-                      ? 'No liked downloads yet'
-                      : 'No liked songs yet',
+                  : 'No liked songs yet',
               message: _query.isNotEmpty
                   ? 'Try a different title, artist or album name.'
-                  : controller.offlineMode
-                      ? 'Liked songs appear here in Offline mode after you save an allowed download inside AUREL.'
-                      : 'Tap the heart on any track to save it to your collection.',
+                  : 'Tap the heart on any track to save it to your collection.',
               action: _query.isEmpty ? null : 'Clear search',
               onTap: _query.isEmpty ? null : _clearSearch,
             )
           else
             ...favorites.map(
-              (track) => TrackTile(
-                track: track,
-                queue: favorites,
-              ),
+              (track) => TrackTile(track: track, queue: favorites),
             ),
         ] else if (_selectedTab == 2) ...[
           const _LibrarySectionHeading(title: 'Albums', count: 'Saved music'),
@@ -389,7 +335,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
         ] else if (_selectedTab == 3) ...[
           _LibrarySectionHeading(
             title: 'Artists',
-            count: '${LibraryCollectionService.groupByArtist(saved).length} artists',
+            count:
+                '${LibraryCollectionService.groupByArtist(saved).length} artists',
           ),
           ..._buildGroups(
             context,
@@ -402,7 +349,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
           if (recent.isEmpty)
             _LibraryEmptyState(
-              title: _query.isEmpty ? 'Your listening history starts here' : 'No listening matches',
+              title: _query.isEmpty
+                  ? 'Your listening history starts here'
+                  : 'No listening matches',
               message: _query.isEmpty
                   ? 'Songs you play in AUREL will appear here, ready to continue where you left off.'
                   : 'Try a different title, artist or album name.',
@@ -410,12 +359,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
               onTap: _query.isEmpty ? null : _clearSearch,
             )
           else
-            ...recent.map(
-              (track) => TrackTile(
-                track: track,
-                queue: recent,
-              ),
-            ),
+            ...recent.map((track) => TrackTile(track: track, queue: recent)),
         ],
       ],
     );
@@ -429,8 +373,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
       return const [
         _LibraryEmptyState(
           title: 'Your collection is growing',
-          message:
-              'Albums and artists from your saved music will appear here.',
+          message: 'Albums and artists from your saved music will appear here.',
         ),
       ];
     }
@@ -475,10 +418,7 @@ class _LibraryTab extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(30),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 15,
-              vertical: 9,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
             child: Text(
               label,
               style: TextStyle(
@@ -495,10 +435,7 @@ class _LibraryTab extends StatelessWidget {
 }
 
 class _LibrarySectionHeading extends StatelessWidget {
-  const _LibrarySectionHeading({
-    required this.title,
-    required this.count,
-  });
+  const _LibrarySectionHeading({required this.title, required this.count});
 
   final String title;
   final String count;
@@ -521,10 +458,7 @@ class _LibrarySectionHeading extends StatelessWidget {
           ),
           Text(
             count,
-            style: const TextStyle(
-              color: AurelColors.muted,
-              fontSize: 11,
-            ),
+            style: const TextStyle(color: AurelColors.muted, fontSize: 11),
           ),
         ],
       ),
@@ -576,10 +510,7 @@ class _LibraryEmptyState extends StatelessWidget {
           ),
           if (action != null) ...[
             const SizedBox(height: 12),
-            TextButton(
-              onPressed: onTap,
-              child: Text(action!),
-            ),
+            TextButton(onPressed: onTap, child: Text(action!)),
           ],
         ],
       ),
@@ -588,10 +519,7 @@ class _LibraryEmptyState extends StatelessWidget {
 }
 
 class _CollectionRow extends StatelessWidget {
-  const _CollectionRow({
-    required this.group,
-    required this.onTap,
-  });
+  const _CollectionRow({required this.group, required this.onTap});
 
   final LibraryTrackGroup group;
   final VoidCallback onTap;
@@ -611,10 +539,7 @@ class _CollectionRow extends StatelessWidget {
             padding: const EdgeInsets.all(9),
             child: Row(
               children: [
-                _LibraryArtwork(
-                  tracks: group.tracks,
-                  size: 52,
-                ),
+                _LibraryArtwork(tracks: group.tracks, size: 52),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -733,10 +658,7 @@ class _LibraryArtwork extends StatelessWidget {
 }
 
 class _CollectionDetailPage extends StatelessWidget {
-  const _CollectionDetailPage({
-    required this.title,
-    required this.tracks,
-  });
+  const _CollectionDetailPage({required this.title, required this.tracks});
 
   final String title;
   final List<Track> tracks;
@@ -745,18 +667,18 @@ class _CollectionDetailPage extends StatelessWidget {
     BuildContext context,
     AurelController controller,
   ) async {
-    final playable = tracks.where(controller.hasPlayableSource).toList(
-      growable: false,
-    );
+    final playable = tracks
+        .where(controller.hasPlayableSource)
+        .toList(growable: false);
     if (playable.isEmpty) return;
 
     try {
       await controller.playTrack(playable.first, queue: tracks);
     } catch (error) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -797,11 +719,7 @@ class _CollectionDetailPage extends StatelessWidget {
             ),
             child: Column(
               children: [
-                AlbumArt(
-                  imageUrl: artwork,
-                  size: 188,
-                  radius: 21,
-                ),
+                AlbumArt(imageUrl: artwork, size: 188, radius: 21),
                 const SizedBox(height: 17),
                 const Text(
                   'YOUR COLLECTION',
@@ -852,22 +770,14 @@ class _CollectionDetailPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 23),
-          _LibrarySectionHeading(
-            title: 'Tracks',
-            count: '${tracks.length}',
-          ),
+          _LibrarySectionHeading(title: 'Tracks', count: '${tracks.length}'),
           if (tracks.isEmpty)
             const _LibraryEmptyState(
               title: 'No tracks',
               message: 'This collection is currently empty.',
             )
           else
-            ...tracks.map(
-              (track) => TrackTile(
-                track: track,
-                queue: tracks,
-              ),
-            ),
+            ...tracks.map((track) => TrackTile(track: track, queue: tracks)),
         ],
       ),
     );
@@ -917,18 +827,29 @@ class _LibrarySummary extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title,
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w700)),
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                   const SizedBox(height: 4),
-                  Text(subtitle,
-                      style: const TextStyle(
-                          color: AurelColors.muted, fontSize: 12)),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: AurelColors.muted,
+                      fontSize: 12,
+                    ),
+                  ),
                 ],
               ),
             ),
-            const Icon(Icons.arrow_forward_ios_rounded,
-                color: AurelColors.muted, size: 16),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              color: AurelColors.muted,
+              size: 16,
+            ),
           ],
         ),
       ),
@@ -1014,6 +935,7 @@ class PlaylistDetailScreen extends StatelessWidget {
         backgroundColor: AurelColors.surfaceRaised,
         title: const Text('Rename playlist'),
         content: TextField(
+          // ignore: prefer_const_constructors
           controller: nameController,
           autofocus: true,
           maxLength: 32,
@@ -1044,16 +966,14 @@ class PlaylistDetailScreen extends StatelessWidget {
     AurelController controller,
   ) async {
     final firstPlayable = tracks.cast<Track?>().firstWhere(
-          (track) => track != null && controller.hasPlayableSource(track),
-          orElse: () => null,
-        );
+      (track) => track != null && controller.hasPlayableSource(track),
+      orElse: () => null,
+    );
     if (firstPlayable == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
+        const SnackBar(
           content: Text(
-            controller.offlineMode
-                ? 'No downloaded tracks from this playlist are available offline.'
-                : 'No tracks in this playlist are currently playable.',
+            'No tracks in this playlist are currently playable from an authorized source.',
           ),
         ),
       );
@@ -1063,9 +983,9 @@ class PlaylistDetailScreen extends StatelessWidget {
       await controller.playTrack(firstPlayable, queue: tracks);
     } catch (error) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(error.toString())),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error.toString())));
       }
     }
   }
@@ -1081,9 +1001,7 @@ class PlaylistDetailScreen extends StatelessWidget {
       }
     }
     final selectedPlaylist = playlist;
-    final playlistTracks = selectedPlaylist == null
-        ? const <Track>[]
-        : _tracksAvailableForMode(selectedPlaylist.tracks, controller);
+    final playlistTracks = selectedPlaylist?.tracks ?? const <Track>[];
     final firstArtwork = playlistTracks.isNotEmpty
         ? playlistTracks.first.artworkUrl
         : '';
@@ -1098,9 +1016,9 @@ class PlaylistDetailScreen extends StatelessWidget {
                 if (value == 'rename') {
                   await _renamePlaylist(context, selectedPlaylist);
                 } else if (value == 'delete') {
-                  await context
-                      .read<AurelController>()
-                      .removePlaylist(playlistId);
+                  await context.read<AurelController>().removePlaylist(
+                    playlistId,
+                  );
                   if (context.mounted) Navigator.pop(context);
                 }
               },
@@ -1125,11 +1043,7 @@ class PlaylistDetailScreen extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
-                      AlbumArt(
-                        imageUrl: firstArtwork,
-                        size: 92,
-                        radius: 17,
-                      ),
+                      AlbumArt(imageUrl: firstArtwork, size: 92, radius: 17),
                       const SizedBox(width: 15),
                       Expanded(
                         child: Column(
@@ -1168,10 +1082,10 @@ class PlaylistDetailScreen extends StatelessWidget {
                               onPressed: playlistTracks.isEmpty
                                   ? null
                                   : () => _playPlaylist(
-                                        context,
-                                        playlistTracks,
-                                        controller,
-                                      ),
+                                      context,
+                                      playlistTracks,
+                                      controller,
+                                    ),
                               icon: const Icon(Icons.play_arrow_rounded),
                               label: const Text('Play playlist'),
                             ),
@@ -1183,14 +1097,12 @@ class PlaylistDetailScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 19),
                 if (playlistTracks.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 25),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 25),
                     child: Center(
                       child: Text(
-                        controller.offlineMode
-                            ? 'No tracks from this playlist have been downloaded inside AUREL yet.'
-                            : 'No tracks yet. Add music from Search or Discover.',
-                        style: const TextStyle(color: AurelColors.muted),
+                        'No tracks yet. Add music from Search or Discover.',
+                        style: TextStyle(color: AurelColors.muted),
                       ),
                     ),
                   )
@@ -1217,12 +1129,12 @@ class PlaylistDetailScreen extends StatelessWidget {
                                 onPressed: index == 0
                                     ? null
                                     : () => context
-                                        .read<AurelController>()
-                                        .moveTrackInPlaylist(
-                                          playlistId,
-                                          track,
-                                          playlistTracks[index - 1],
-                                        ),
+                                          .read<AurelController>()
+                                          .moveTrackInPlaylist(
+                                            playlistId,
+                                            track,
+                                            playlistTracks[index - 1],
+                                          ),
                                 icon: const Icon(
                                   Icons.keyboard_arrow_up_rounded,
                                   size: 20,
@@ -1250,12 +1162,12 @@ class PlaylistDetailScreen extends StatelessWidget {
                                 onPressed: index == playlistTracks.length - 1
                                     ? null
                                     : () => context
-                                        .read<AurelController>()
-                                        .moveTrackInPlaylist(
-                                          playlistId,
-                                          track,
-                                          playlistTracks[index + 1],
-                                        ),
+                                          .read<AurelController>()
+                                          .moveTrackInPlaylist(
+                                            playlistId,
+                                            track,
+                                            playlistTracks[index + 1],
+                                          ),
                                 icon: const Icon(
                                   Icons.keyboard_arrow_down_rounded,
                                   size: 20,

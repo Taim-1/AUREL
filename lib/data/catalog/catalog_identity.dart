@@ -3,22 +3,124 @@ import '../models/track.dart';
 /// Recording identity rules shared by search, discovery and catalogue tests.
 ///
 /// A matching MusicBrainz recording MBID is authoritative, followed by an
-/// exact ISRC. Otherwise title, credited artist and a close duration must all
-/// agree. Version words remain in the normalized title, so Live/Remix/Acoustic
-/// releases stay distinct.
+/// exact ISRC. Explicitly different performance versions remain separate even
+/// when a provider accidentally reuses an identifier.
 class CatalogIdentity {
   const CatalogIdentity._();
 
   static const int durationToleranceMs = 5000;
 
-  /// Canonical recording key. Verified cross-provider IDs are shared; when
-  /// neither exists the source identity remains part of the fallback key.
+  /// Explicit alternate-performance markers. A remaster is intentionally not
+  /// included because a remastered edition commonly retains the same
+  /// underlying performance and can enrich the original recording.
+  static final Map<String, RegExp> _alternateVersionPatterns = {
+    'live': RegExp(
+      r'[\(\[][^)\]]*\blive\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)live(?:\s+(?:at|from|in|version|recording|session)\b.*)?$|(?:^|\s)mtv\s+unplugged\b',
+      caseSensitive: false,
+    ),
+    'remix': RegExp(
+      r'[\(\[][^)\]]*\bremix(?:ed|es)?\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)remix(?:ed|es)?\s*$|(?:^|\s)the\s+remixes(?:\s|$)',
+      caseSensitive: false,
+    ),
+    'acoustic': RegExp(
+      r'[\(\[][^)\]]*\bacoustic\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)acoustic(?:\s+(?:version|sessions?))?\s*$',
+      caseSensitive: false,
+    ),
+    'demo': RegExp(
+      r'[\(\[][^)\]]*\bdemo\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)demo(?:\s+version)?\s*$',
+      caseSensitive: false,
+    ),
+    'instrumental': RegExp(
+      r'[\(\[][^)\]]*\binstrumental\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)instrumental(?:\s+version)?\s*$',
+      caseSensitive: false,
+    ),
+    'sped_up': RegExp(
+      r'[\(\[][^)\]]*\b(?:sped\s*up|speed\s*up)\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)(?:sped\s*up|speed\s*up)\s*$',
+      caseSensitive: false,
+    ),
+    'slowed': RegExp(
+      r'[\(\[][^)\]]*\bslowed(?:\s+down)?\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)slowed(?:\s+down)?\s*$',
+      caseSensitive: false,
+    ),
+    'nightcore': RegExp(
+      r'[\(\[][^)\]]*\bnightcore\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)nightcore\s*$',
+      caseSensitive: false,
+    ),
+    '8d': RegExp(
+      r'[\(\[][^)\]]*\b8d\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)8d(?:\s+audio)?\s*$',
+      caseSensitive: false,
+    ),
+    'cover': RegExp(
+      r'[\(\[][^)\]]*\bcover\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)cover(?:\s+version)?\s*$',
+      caseSensitive: false,
+    ),
+    'karaoke': RegExp(
+      r'[\(\[][^)\]]*\bkaraoke\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)karaoke\s*$',
+      caseSensitive: false,
+    ),
+    'radio_edit': RegExp(
+      r'[\(\[][^)\]]*\bradio\s+edit\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)radio\s+edit\s*$',
+      caseSensitive: false,
+    ),
+    'extended_mix': RegExp(
+      r'[\(\[][^)\]]*\bextended\s+(?:mix|version)\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)extended\s+(?:mix|version)\s*$',
+      caseSensitive: false,
+    ),
+    'alternate': RegExp(
+      r'[\(\[][^)\]]*\b(?:alternate|alternative)\s+version\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)(?:alternate|alternative)\s+version\s*$',
+      caseSensitive: false,
+    ),
+    'rework': RegExp(
+      r'[\(\[][^)\]]*\brework\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)rework\s*$',
+      caseSensitive: false,
+    ),
+    'bootleg': RegExp(
+      r'[\(\[][^)\]]*\bbootleg\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)bootleg\s*$',
+      caseSensitive: false,
+    ),
+    'mashup': RegExp(
+      r'[\(\[][^)\]]*\bmash\s*up\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)mash\s*up\s*$',
+      caseSensitive: false,
+    ),
+    'reverb': RegExp(
+      r'[\(\[][^)\]]*\breverb\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)reverb\s*$',
+      caseSensitive: false,
+    ),
+    'bass_boosted': RegExp(
+      r'[\(\[][^)\]]*\bbass\s*boosted\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)bass\s*boosted\s*$',
+      caseSensitive: false,
+    ),
+    'chipmunk': RegExp(
+      r'[\(\[][^)\]]*\bchipmunk\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)chipmunk\s*$',
+      caseSensitive: false,
+    ),
+    'pitch_shifted': RegExp(
+      r'[\(\[][^)\]]*\bpitch\s*shifted\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)pitch\s*shifted\s*$',
+      caseSensitive: false,
+    ),
+    'piano_version': RegExp(
+      r'[\(\[][^)\]]*\bpiano\s+version\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)piano\s+version\s*$',
+      caseSensitive: false,
+    ),
+    'orchestral_version': RegExp(
+      r'[\(\[][^)\]]*\borchestral\s+version\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)orchestral\s+version\s*$',
+      caseSensitive: false,
+    ),
+    'guitar_version': RegExp(
+      r'[\(\[][^)\]]*\bguitar\s+version\b[^)\]]*[\)\]]|(?:^|\s[-–—|:]\s*|\s+)guitar\s+version\s*$',
+      caseSensitive: false,
+    ),
+  };
+
+  /// Canonical recording key. Verified cross-provider IDs are shared, but an
+  /// explicitly labelled alternate version gets a separate identity suffix.
   static String keyOf(Track track) {
-    final mbid = track.recordingMbid.trim().toLowerCase();
-    if (mbid.isNotEmpty) return 'mbid:$mbid';
+    final versionKey = _versionKey(track);
+    final mbid = _normalizeMbid(track.recordingMbid);
+    if (mbid.isNotEmpty) return 'mbid:$mbid$versionKey';
 
     final isrc = _normalizeIsrc(track.recordingId);
-    if (isrc.isNotEmpty) return 'isrc:$isrc';
+    if (isrc.isNotEmpty) return 'isrc:$isrc$versionKey';
 
     if (track.id.trim().isNotEmpty) {
       return '${track.providerId}:${track.id.trim()}';
@@ -39,10 +141,11 @@ class CatalogIdentity {
     final id = track.id.trim();
     if (id.isNotEmpty) return '${track.providerId}:$id';
 
+    final isrcs = _normalizedIsrcs(track).toList()..sort();
     return [
       track.providerId,
-      track.recordingMbid.trim().toLowerCase(),
-      _normalizeIsrc(track.recordingId),
+      _normalizeMbid(track.recordingMbid),
+      ...isrcs,
       normalizeText(track.title),
       normalizeText(track.artist),
       normalizeText(track.album),
@@ -50,8 +153,8 @@ class CatalogIdentity {
     ].join(':');
   }
 
-  /// Conflicting verified identifiers are a hard boundary. A weak metadata
-  /// result must never bridge two groups that identify different recordings.
+  /// Conflicting identifiers and conflicting explicit performance-version
+  /// labels are hard boundaries; weak metadata must never bridge them.
   static bool _hasIdentifierConflict(Track a, Track b) {
     final aId = a.id.trim();
     final bId = b.id.trim();
@@ -59,22 +162,21 @@ class CatalogIdentity {
       return false;
     }
 
-    final aIsrc = _normalizeIsrc(a.recordingId);
-    final bIsrc = _normalizeIsrc(b.recordingId);
-    final bothHaveIsrc = aIsrc.isNotEmpty && bIsrc.isNotEmpty;
+    if (!_sameExplicitVersion(a, b)) return true;
 
-    if (bothHaveIsrc && aIsrc != bIsrc) return true;
+    final aIsrcs = _normalizedIsrcs(a);
+    final bIsrcs = _normalizedIsrcs(b);
+    final bothHaveIsrcs = aIsrcs.isNotEmpty && bIsrcs.isNotEmpty;
+    final sharesIsrc = aIsrcs.any(bIsrcs.contains);
+    if (bothHaveIsrcs && !sharesIsrc) return true;
 
-    final aMbid = a.recordingMbid.trim().toLowerCase();
-    final bMbid = b.recordingMbid.trim().toLowerCase();
+    final aMbid = _normalizeMbid(a.recordingMbid);
+    final bMbid = _normalizeMbid(b.recordingMbid);
     final bothHaveMbid = aMbid.isNotEmpty && bMbid.isNotEmpty;
 
-    // An exact ISRC is allowed to reconcile different catalogue MBIDs, but
-    // two conflicting MBIDs without that shared ISRC must remain separate.
-    if (bothHaveMbid && aMbid != bMbid) {
-      return !bothHaveIsrc || aIsrc != bIsrc;
-    }
-
+    // A shared exact ISRC may reconcile duplicate catalogue MBIDs, but it
+    // cannot override an explicit difference such as Studio vs Live/Remix.
+    if (bothHaveMbid && aMbid != bMbid) return !sharesIsrc;
     return false;
   }
 
@@ -82,26 +184,24 @@ class CatalogIdentity {
     final aId = a.id.trim();
     final bId = b.id.trim();
 
-    // A provider's own stable track ID is authoritative even when that
-    // provider omits duration and recording identifiers.
-    if (a.providerId == b.providerId &&
-        aId.isNotEmpty &&
-        aId == bId) {
+    // A provider's own stable track ID is authoritative for that provider
+    // record, even when duration and recording identifiers are unavailable.
+    if (a.providerId == b.providerId && aId.isNotEmpty && aId == bId) {
       return true;
     }
 
     if (_hasIdentifierConflict(a, b)) return false;
 
-    final aMbid = a.recordingMbid.trim().toLowerCase();
-    final bMbid = b.recordingMbid.trim().toLowerCase();
+    final aMbid = _normalizeMbid(a.recordingMbid);
+    final bMbid = _normalizeMbid(b.recordingMbid);
     if (aMbid.isNotEmpty && bMbid.isNotEmpty && aMbid == bMbid) {
       return true;
     }
 
-    final aIsrc = _normalizeIsrc(a.recordingId);
-    final bIsrc = _normalizeIsrc(b.recordingId);
-    if (aIsrc.isNotEmpty && bIsrc.isNotEmpty) {
-      return aIsrc == bIsrc;
+    final aIsrcs = _normalizedIsrcs(a);
+    final bIsrcs = _normalizedIsrcs(b);
+    if (aIsrcs.isNotEmpty && bIsrcs.isNotEmpty) {
+      return aIsrcs.any(bIsrcs.contains);
     }
 
     final aTitle = normalizeText(a.title);
@@ -123,8 +223,7 @@ class CatalogIdentity {
   }
 
   /// Groups cross-source matches conservatively. Every existing member must
-  /// be compatible with a new candidate, not just one member. That prevents
-  /// an identifier-free result from joining two different known recordings.
+  /// be compatible with a new candidate, not just one member.
   static List<List<Track>> group(List<Track> tracks) {
     final groups = <List<Track>>[];
     for (final track in tracks) {
@@ -155,6 +254,79 @@ class CatalogIdentity {
       .replaceAll(RegExp(r'\s+'), ' ')
       .trim();
 
-  static String _normalizeIsrc(String value) =>
-      value.trim().toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+  static Set<String> _normalizedIsrcs(Track track) => [
+    track.recordingId,
+    ...track.recordingIsrcs,
+  ].map(_normalizeIsrc).where((value) => value.isNotEmpty).toSet();
+
+  /// Returns the union of valid ISRCs found across provider copies.
+  ///
+  /// [primaryIsrc] is preserved as the first item when valid; all remaining
+  /// identifiers retain their source order and duplicates are removed.
+  /// Malformed identifiers are never propagated into canonical track data.
+  static List<String> mergeIsrcs(
+    Iterable<Track> tracks, {
+    String primaryIsrc = '',
+  }) {
+    final merged = <String>[];
+    final seen = <String>{};
+
+    void add(String value) {
+      final normalized = _normalizeIsrc(value);
+      if (normalized.isNotEmpty && seen.add(normalized)) {
+        merged.add(normalized);
+      }
+    }
+
+    add(primaryIsrc);
+    for (final track in tracks) {
+      add(track.recordingId);
+      for (final isrc in track.recordingIsrcs) {
+        add(isrc);
+      }
+    }
+
+    return List<String>.unmodifiable(merged);
+  }
+
+  static Set<String> _versionQualifiers(Track track) {
+    final text = '${track.title}\n${track.album}';
+    return {
+      for (final entry in _alternateVersionPatterns.entries)
+        if (entry.value.hasMatch(text)) entry.key,
+    };
+  }
+
+  static bool _sameExplicitVersion(Track a, Track b) {
+    final aVersions = _versionQualifiers(a);
+    final bVersions = _versionQualifiers(b);
+    if (aVersions.isEmpty && bVersions.isEmpty) return true;
+    return aVersions.length == bVersions.length &&
+        aVersions.containsAll(bVersions);
+  }
+
+  static String _versionKey(Track track) {
+    final versions = _versionQualifiers(track).toList()..sort();
+    return versions.isEmpty ? '' : ':version:${versions.join('+')}';
+  }
+
+  static String _normalizeMbid(String value) {
+    final normalized = value.trim().toLowerCase();
+    if (normalized.length != 36) return '';
+    return RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+        ).hasMatch(normalized)
+        ? normalized
+        : '';
+  }
+
+  static String _normalizeIsrc(String value) {
+    final normalized = value.trim().toUpperCase().replaceAll(
+      RegExp(r'[^A-Z0-9]'),
+      '',
+    );
+    return RegExp(r'^[A-Z]{2}[A-Z0-9]{3}[0-9]{7}$').hasMatch(normalized)
+        ? normalized
+        : '';
+  }
 }
