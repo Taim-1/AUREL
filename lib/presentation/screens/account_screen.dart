@@ -210,6 +210,111 @@ class _AccountScreenState extends State<AccountScreen> {
     }
   });
 
+  Future<void> _deleteAccount() async {
+    final controller = context.read<AurelController>();
+    final account = controller.account;
+    final userId = account.currentUser?.uid;
+    if (userId == null) return;
+
+    final requiresPassword = account.linkedProviders.contains('password');
+    final password = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: AurelColors.surfaceRaised,
+        title: const Text('Delete AUREL account?'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'This permanently deletes your AUREL sign-in account, cloud profile, favourites, playlists and listening history. This cannot be undone.',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  height: 1.5,
+                ),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Music files already downloaded to this device will remain in AUREL Downloads. Remove those separately before uninstalling if you do not want to keep them.',
+                style: TextStyle(
+                  color: AurelColors.muted,
+                  fontSize: 12,
+                  height: 1.5,
+                ),
+              ),
+              if (requiresPassword) ...[
+                const SizedBox(height: 16),
+                TextField(
+                  controller: password,
+                  autofocus: true,
+                  obscureText: true,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Current password',
+                    prefixIcon: Icon(Icons.lock_outline_rounded),
+                  ),
+                ),
+              ] else ...[
+                const SizedBox(height: 12),
+                const Text(
+                  'Google will ask you to confirm your identity before deletion.',
+                  style: TextStyle(
+                    color: AurelColors.champagneLight,
+                    fontSize: 12,
+                    height: 1.45,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF8F3D43),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete account'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) {
+      password.dispose();
+      return;
+    }
+
+    await _run(() async {
+      await controller.deleteAccount(
+        currentPassword: requiresPassword ? password.text : null,
+      );
+      await controller.onAccountDeleted(userId);
+      _usernameController.text = account.userName;
+      _emailController.clear();
+      _passwordController.clear();
+      _confirmPasswordController.clear();
+      if (mounted) {
+        setState(() {
+          _message =
+              'Your AUREL account and cloud data have been deleted. Device downloads remain on this phone.';
+          _error = null;
+        });
+      }
+    });
+
+    password.dispose();
+  });
+
   Future<void> _resetPassword() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
@@ -681,6 +786,7 @@ class _AccountScreenState extends State<AccountScreen> {
               onUnlinkGoogle: () => _unlinkProvider('google.com', 'Google'),
               onUnlinkEmail: () =>
                   _unlinkProvider('password', 'Email & password'),
+              onDeleteAccount: _deleteAccount,
             ),
           if (_error != null) ...[
             const SizedBox(height: 13),
@@ -1032,6 +1138,7 @@ class _SignedInCard extends StatelessWidget {
     required this.onChangeEmail,
     required this.onUnlinkGoogle,
     required this.onUnlinkEmail,
+    required this.onDeleteAccount,
   });
 
   final User user;
@@ -1050,6 +1157,7 @@ class _SignedInCard extends StatelessWidget {
   final VoidCallback onChangeEmail;
   final VoidCallback onUnlinkGoogle;
   final VoidCallback onUnlinkEmail;
+  final VoidCallback onDeleteAccount;
 
   @override
   Widget build(BuildContext context) {
@@ -1244,6 +1352,14 @@ class _SignedInCard extends StatelessWidget {
             child: const Text(
               'Sign out',
               style: TextStyle(color: AurelColors.muted),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: busy ? null : onDeleteAccount,
+            icon: const Icon(Icons.delete_outline_rounded, size: 17),
+            label: const Text('Delete AUREL account'),
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFE18B91),
             ),
           ),
         ],
