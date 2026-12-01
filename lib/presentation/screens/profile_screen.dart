@@ -355,7 +355,7 @@ class _CatalogIndexCard extends StatelessWidget {
           Text(
             stats?.globalCountVerified == true
                 ? 'Verified global total: ' +
-                    stats!.verifiedGlobalUniqueRecordings!.toString()
+                      stats!.verifiedGlobalUniqueRecordings!.toString()
                 : 'The global catalogue total is not verified. The target is not a current count.',
             style: const TextStyle(
               color: AurelColors.muted,
@@ -367,10 +367,7 @@ class _CatalogIndexCard extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               'Latest source: ' + stats!.latestSourceSnapshot!,
-              style: const TextStyle(
-                color: AurelColors.muted,
-                fontSize: 9,
-              ),
+              style: const TextStyle(color: AurelColors.muted, fontSize: 9),
             ),
           ],
         ],
