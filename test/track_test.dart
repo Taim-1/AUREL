@@ -1013,6 +1013,47 @@ void main() {
       expect(mismatchedFile.canPlay, isFalse);
     });
 
+    test('rejects an Internet Archive file linked to a different item page', () {
+      const wrongArchiveItem = Track(
+        id: 'wrong-archive-item',
+        title: 'Source item mismatch',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        streamUrl:
+            'https://archive.org/download/licensed-item/audio.mp3',
+        downloadUrl:
+            'https://archive.org/download/licensed-item/audio.mp3',
+        sourceUrl: 'https://archive.org/details/different-item',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+
+      expect(wrongArchiveItem.canDownloadDirectly, isFalse);
+      expect(wrongArchiveItem.canPlay, isFalse);
+    });
+
+    test('rejects a Wikimedia file page for a different media filename', () {
+      const wrongCommonsFile = Track(
+        id: 'wrong-commons-file',
+        title: 'Source file mismatch',
+        artist: 'AUREL Test',
+        providerId: 'wikimedia_commons',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/other-audio.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/other-audio.ogg',
+        sourceUrl:
+            'https://commons.wikimedia.org/wiki/File:licensed-audio.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+
+      expect(wrongCommonsFile.canDownloadDirectly, isFalse);
+      expect(wrongCommonsFile.canPlay, isFalse);
+    });
+
     test('rejects provider URLs that are not item and original-media paths', () {
       const archiveSearchUrl = Track(
         id: 'archive-search-url',
