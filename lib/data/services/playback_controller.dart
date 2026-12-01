@@ -271,6 +271,7 @@ class PlaybackController extends ChangeNotifier {
 
   /// Keeps only AUREL downloads that the controller has independently
   /// validated. A network-backed current source is stopped before removal.
+  /// The controller repeats this check after any in-flight queue mutation ends.
   Future<void> retainOnlyDownloadedTracks(
     Iterable<Track> verifiedDownloads,
   ) async {
