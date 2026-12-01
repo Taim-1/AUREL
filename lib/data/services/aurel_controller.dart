@@ -1066,7 +1066,7 @@ class AurelController extends ChangeNotifier {
     // while the offline transition is being persisted.
     offlineMode = enabled;
     if (enabled) {
-      _cancelNetworkActivityForOfflineMode();
+      await _cancelNetworkActivityForOfflineMode();
     }
     await repository.saveOfflineMode(offlineMode);
 
@@ -1077,7 +1077,7 @@ class AurelController extends ChangeNotifier {
     _notifySafely();
   }
 
-  void _cancelNetworkActivityForOfflineMode() {
+  Future<void> _cancelNetworkActivityForOfflineMode() async {
     ++_discoverGeneration;
     _discoverCancelToken?.cancel('Offline mode enabled');
     _discoverCancelToken = null;
@@ -1116,6 +1116,11 @@ class AurelController extends ChangeNotifier {
     for (final token in _downloadTokens.values.toList(growable: false)) {
       token.cancel('Offline mode enabled');
     }
+
+    // Keep only tracks whose local files passed AUREL's download validation.
+    await playback.retainOnlyDownloadedTracks(
+      downloadedTracks.where(_isTrustedDownload),
+    );
   }
 
   String _downloadOperationKey(Track track) => CatalogIdentity.keyOf(track);
