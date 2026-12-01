@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   # Isolate each commit so a later push cannot cancel its predecessor while
@@ -253,7 +253,7 @@ jobs:
               done
           )
           if (( ${#dart_files[@]} > 0 )); then
-            dart format "${dart_files[@]}"
+            dart format --output=none --set-exit-if-changed "${dart_files[@]}"
             {
               echo "files<<EOF"
               printf '%s\n' "${dart_files[@]}"
@@ -262,27 +262,6 @@ jobs:
           else
             echo "No Dart files changed; formatting baseline is unchanged."
           fi
-
-      - name: Commit Dart formatting corrections
-        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && steps.format_dart.outputs.files != ''
-        env:
-          PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          if git diff --quiet -- lib test; then
-            echo "Dart sources are already formatted."
-            exit 0
-          fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -- lib test
-          if git diff --cached --quiet; then
-            echo "No formatting changes to commit."
-            exit 0
-          fi
-          git commit -m "chore: apply Dart formatting"
-          git push origin "HEAD:${PR_HEAD_REF}"
 
       - name: Analyze
         run: flutter analyze
