@@ -67,12 +67,14 @@ Official licence references:
 ## Runtime enforcement
 
 - `Track.canDownloadDirectly` requires a secure HTTPS download URL, a valid HTTPS source page, an allowlisted provider, a matching host combination, and an accepted listed licence.
-- `Track.canPlay` requires the same source's `canDownloadDirectly` plus a full, secure stream URL; preview and metadata-only tracks fail closed.
+- `Track.canPlay` requires the same source's `canDownloadDirectly`, a full stream URL served by the approved provider, and an exact match between the stream URL and download URL; preview and metadata-only tracks fail closed.
+- A local-file flag and path alone never grant playback. Saved files must retain their own eligible provider and item-level licence evidence before they can be played.
+
 - Same-recording alternatives cannot lend their download permission to a different source or recording.
 - `MusicCatalogService` additionally checks the provider allowlist when preparing playback, queues, and downloads.
 - `AurelController` resolves the selected item and filters its queue before playback.
 - `PlaybackController` independently rejects a track that fails `Track.canPlay` and removes ineligible items from its queue.
-- `DownloadService` rechecks eligibility, follows redirects manually, requires HTTPS, validates the response type and audio signature, writes to AUREL private storage, and rejects incomplete or malformed files.
+- `DownloadService` rechecks eligibility, follows redirects manually, requires HTTPS, restricts every redirect to the selected provider's delivery hosts, validates the response type and audio signature, writes to AUREL private storage, and rejects incomplete or malformed files.
 - Saved downloads are revalidated on startup: the file must exist, be inside AUREL's private Downloads directory, have a valid audio signature, and retain an eligible source/licence record.
 - Old or cloud-synced records without an eligible rights record do not become playable merely because they contain a URL or a local-path string.
 - Metadata sources can enrich title, artist, album, ISRC, MBID, artwork, and popularity, but can never supply an audio URL or download permission to another provider's recording.
