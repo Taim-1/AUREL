@@ -946,15 +946,8 @@ class AurelController extends ChangeNotifier {
     _notifySafely();
   }
 
-  String _downloadOperationKey(Track track) {
-    final id = track.id.trim();
-    if (id.isNotEmpty) return id;
-    return [
-      track.providerId.trim().toLowerCase(),
-      track.title.trim().toLowerCase(),
-      track.artist.trim().toLowerCase(),
-    ].join('::');
-  }
+  String _downloadOperationKey(Track track) =>
+      CatalogIdentity.keyOf(track);
 
   bool isDownloading(Track track) =>
       _downloadTokens.containsKey(_downloadOperationKey(track));
