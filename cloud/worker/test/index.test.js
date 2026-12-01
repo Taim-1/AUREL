@@ -49,24 +49,43 @@ function popularRow(mbid, title, count) {
 test("health and manifest expose only non-sensitive status", async () => {
   const health = await worker.fetch(request("/healthz"));
   assert.equal(health.status, 200);
-  assert.equal((await health.json()).release, "v2");
+  assert.equal((await health.json()).release, "v3");
 
   const response = await worker.fetch(request("/v1/manifest"));
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("etag"), 'W/"aurel-edge-manifest-v2"');
+  assert.equal(response.headers.get("etag"), 'W/"aurel-edge-manifest-v3"');
   const body = await response.json();
   assert.equal(body.catalogue.target_unique_recordings, 100000000);
   assert.equal(body.catalogue.verified_global_unique_recordings, null);
   assert.equal(body.catalogue.current_index_status, "not_deployed");
   assert.equal(body.catalogue.d1_index_scope, "bounded_cc0_metadata_subset_only");
   assert.equal(body.cloud.d1_binding_optional, true);
+  assert.equal(body.product_policy.download_first, true);
+  assert.equal(body.product_policy.streaming_only, false);
+  assert.equal(body.product_policy.user_selected_offline_downloads, true);
+  assert.equal(body.product_policy.private_device_storage_only, true);
+  assert.equal(body.product_policy.cloud_audio_storage, false);
+  assert.equal(body.product_policy.full_catalogue_bulk_download, false);
   assert.equal(body.product_policy.automatic_paid_fallback, false);
   assert.equal(body.service.proxies_audio, false);
+
+  const providers = Object.fromEntries(body.providers.map((provider) => [provider.id, provider]));
+  assert.equal(providers.internet_archive.status, "conditionally_enabled_for_rights_verified_items");
+  assert.equal(providers.wikimedia_commons.status, "conditionally_enabled_for_rights_verified_items");
+  assert.equal(providers.openverse.status, "metadata_only");
+  assert.equal(providers.audius.status, "removed_from_active_app");
+  assert.equal(providers.jamendo.status, "removed_from_active_app");
+  assert.equal(providers.soundcloud.status, "disabled_for_audio");
+  assert.equal(providers.spotify.status, "removed_from_active_app");
+  assert.equal(providers.apple_music.status, "removed_from_active_app");
+  assert.deepEqual(providers.audius.role, []);
+  assert.deepEqual(providers.jamendo.role, []);
+  assert.equal(MANIFEST.schema_version, 3);
 });
 
 test("manifest supports ETag and HEAD requests", async () => {
   const cached = await worker.fetch(request("/v1/manifest", {
-    headers: { "if-none-match": 'W/"aurel-edge-manifest-v2"' },
+    headers: { "if-none-match": 'W/"aurel-edge-manifest-v3"' },
   }));
   assert.equal(cached.status, 304);
   const head = await worker.fetch(request("/v1/manifest", { method: "HEAD" }));
@@ -78,14 +97,14 @@ test("manifest distinguishes a configured D1 binding without claiming an importe
   const db = fakeDatabase();
   const response = await worker.fetch(request("/v1/manifest"), { CATALOG_DB: db });
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("etag"), 'W/"aurel-edge-manifest-v2-d1-configured"');
+  assert.equal(response.headers.get("etag"), 'W/"aurel-edge-manifest-v3-d1-configured"');
   const body = await response.json();
   assert.equal(body.catalogue.current_index_status, "configured_unverified");
   assert.equal(body.catalogue.verified_global_unique_recordings, null);
   assert.equal(body.catalogue.verified_global_count_available, false);
 
   const cached = await worker.fetch(request("/v1/manifest", {
-    headers: { "if-none-match": 'W/"aurel-edge-manifest-v2-d1-configured"' },
+    headers: { "if-none-match": 'W/"aurel-edge-manifest-v3-d1-configured"' },
   }), { CATALOG_DB: db });
   assert.equal(cached.status, 304);
 });
