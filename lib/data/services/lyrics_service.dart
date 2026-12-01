@@ -488,4 +488,3 @@ class LyricsServiceException implements Exception {
   @override
   String toString() => message;
 }
-
