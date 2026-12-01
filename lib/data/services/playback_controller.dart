@@ -249,6 +249,42 @@ class PlaybackController extends ChangeNotifier {
     _notifySafely();
   }
 
+  /// Removes every queued reference to AUREL-managed files that are
+  /// about to be deleted. Removing sources from the end preserves the indices
+  /// of all remaining entries, including when shuffle is active.
+  Future<void> removeDownloadedFilesFromQueue(Set<String> localPaths) async {
+    final paths = localPaths
+        .map((path) => path.trim())
+        .where((path) => path.isNotEmpty)
+        .toSet();
+    if (paths.isEmpty || queue.isEmpty) return;
+
+    bool isRemovedFile(Track track) =>
+        track.isDownloaded &&
+        paths.contains(track.localPath?.trim() ?? '');
+
+    final indexes = <int>[
+      for (var index = 0; index < queue.length; index++)
+        if (isRemovedFile(queue[index])) index,
+    ];
+    if (indexes.isEmpty) return;
+
+    final removesCurrent = indexes.contains(currentIndex);
+    if (removesCurrent) {
+      // Never let the audio engine keep reading a file while AUREL deletes it.
+      await player.stop();
+    }
+
+    for (final index in indexes.reversed) {
+      await player.removeAudioSourceAt(index);
+      final updated = List<Track>.of(queue)..removeAt(index);
+      queue = updated;
+    }
+
+    currentIndex = player.currentIndex ?? -1;
+    _notifySafely();
+  }
+
   Future<void> removeUpcoming(int index) async {
     if (isShuffleEnabled) {
       throw const PlaybackException(
