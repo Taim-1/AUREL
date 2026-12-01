@@ -1,73 +1,119 @@
 # AUREL Download-First Music Policy
 
-Status: product requirement adopted; provider approvals and item-level rights remain subject to verification.
+Status: implemented as a technical eligibility gate on `feature/download-first-catalog`; source-level rights declarations remain subject to the limitations below.
 
 ## Non-negotiable product rule
 
-AUREL must never offer online playback for a recording unless the same recording has an independently verified, permitted offline-download path inside AUREL.
+AUREL must never offer online playback for a recording unless the **same recording** has a source URL and listed licence that pass AUREL's download-eligibility policy. A stream-only source is not playable. A preview, metadata-only result, excerpt, API key, or public URL never grants offline rights.
 
-A track is eligible for playback only when all of the following are true:
+The product promise is therefore:
 
-1. It is a full recording, not a preview, metadata-only result, excerpt, or unverified stream.
-2. The selected source explicitly permits the download action used by AUREL.
-3. The media URL is HTTPS and resolves to an audio file.
-4. The track-level licence or provider permission is recorded and meets this policy.
-5. The source page, creator credit, licence name, and licence URL are retained wherever required.
-6. The download can be completed and validated before the track is marked as available offline.
+- Every recording that AUREL lets the player use must also have a full-file download path inside AUREL.
+- The same item-level source and licence evidence must authorize both playback and the offline download.
+- A track may play online before the user chooses Download, but it is never playable if its full permitted file cannot be downloaded.
+- A successful HTTP response is not enough: AUREL validates content type and audio file signature before saving.
+- Unknown providers and unknown licences fail closed.
 
-A stream-only recording is metadata-only in AUREL. It must not be sent to the player, queue, autoplay, radio, or background playback. A matching metadata record may help identify a song, but it never grants audio rights.
+**Important limitation:** AUREL's automated checks validate provider IDs, URL hosts, the source page, and the licence declaration returned by the source. They cannot prove that the uploader actually owns every copyright or neighbouring right in a recording. Do not describe this as legal certification or a guarantee that every uploader's claim is correct. The user-facing track details must link the individual source page and disclose this limitation.
+
+## Current playable/downloadable provider allowlist
+
+| Provider ID | Current state | Technical eligibility | Evidence limitation |
+|---|---|---|---|
+| `internet_archive` | Enabled conditionally | Public audio file on `archive.org`, item page on `archive.org`, and an accepted item-declared CC BY, CC BY-SA, CC0, or Public Domain Mark. | Internet Archive says rights information is often supplied by the uploader and it cannot guarantee copyright status. The app must clearly display this notice and link the item page. |
+| `wikimedia_commons` | Enabled conditionally | Direct HTTPS audio file on `upload.wikimedia.org`, individual file page on `commons.wikimedia.org`, and accepted CC BY, CC BY-SA, CC0, or Public Domain Mark metadata. | Individual file authorship/licence information is supplied on the file page. Follow attribution and ShareAlike obligations; do not imply Wikimedia certifies the claim. |
+
+Only these two providers currently pass the provider allowlist in `MusicCatalogService`.
 
 ## Provider decisions
 
-| Provider | AUREL use | Download-first decision | Required evidence / limitation |
-|---|---|---|---|
-| Audius | Metadata discovery only; audio disabled | Do not play or download Audius audio until AUREL's use is cleared under the current API Terms and Open Music License and the exact creator/item permissions support persistent offline copies. | `is_downloadable=true` and an API download endpoint show technical availability, not by themselves a transferable right for AUREL to store and redistribute a local copy. Creator licences and API/OML terms must be reviewed together. Audius Terms require prior parent/legal-guardian permission for users aged 13–18; keep the integration disabled until guardian review and legal clearance. |
-| Openverse | Metadata discovery only; audio disabled | Do not use Openverse-returned media URLs for playback or downloads until an independent source-page and host-terms verifier exists. | Openverse explicitly says it does not verify the licensing status of indexed works. Its returned licence field is discovery metadata, not rights clearance. AUREL must independently verify the original item and hosting service, and also satisfy Openverse attribution requirements before any future use. |
-| Internet Archive | Discovery of open audio items | Allow only public audio files with a recognized CC BY, CC BY-SA, CC0, or Public Domain Mark licence on the item. | An item being downloadable from Internet Archive is not proof of reuse rights. Check item metadata and the specific file; reject unknown, missing, non-audio, private, or unsupported rights statements. |
-| Wikimedia Commons | Open audio files | Allow only direct HTTPS audio files with CC BY, CC BY-SA, CC0, or Public Domain Mark metadata. | Retain creator, file description page, and licence attribution. Recheck the individual media page and licence, not only search-result text. |
-| Jamendo | Not an audio source in AUREL's downloadable catalogue | Do not play or download through the Jamendo API. | Its API Terms prohibit applications designed to offer offline access. Keep it out of the playable/downloadable pool. |
-| SoundCloud | Disabled for AUREL audio playback and downloads | Do not play, cache, or download SoundCloud API user content. | SoundCloud API Terms prohibit persistent storage and offline access, even if the uploader enabled downloads on SoundCloud itself. Any future integration requires a separate written agreement that changes these constraints. |
-| Spotify / Apple Music | Metadata only, where policy permits | Never treat catalogue metadata or short previews as downloadable audio. | Their metadata/preview access does not grant AUREL offline recording rights. Spotify's developer policy also conflicts with building a replacement core listening experience without prior written permission. |
-| MusicBrainz / Last.fm / ListenBrainz | Metadata, identity, popularity signals | Never provide audio or download permission. | Metadata and popularity do not confer recording rights. |
+| Provider | AUREL use | Playback / download rule |
+|---|---|---|
+| Audius | Disabled in the current downloadable catalogue | Do not activate without parent/legal-guardian review of the age requirement and separate confirmation that the exact creator/item licence plus current API terms allow AUREL's full-file offline use. The API's downloadable flag alone is insufficient. |
+| Jamendo | Not enabled as an audio provider | Its API Terms say applications must not be designed to provide offline access. Do not add its audio to AUREL's playable/downloadable pool. |
+| SoundCloud | Disabled for audio playback and downloads | Current API Terms prohibit persistent storage and offline access. An uploader's SoundCloud download toggle is not AUREL's permission. |
+| Openverse | Metadata discovery only | Openverse is a search index and does not verify each work's rights. AUREL currently does not use Openverse-returned files for playback or downloads. |
+| Spotify | Not an audio source | Do not use Spotify content to replace its core listening experience without prior written permission. Metadata is not a downloadable recording licence. |
+| Apple Music | Metadata only, where policy permits | API/catalogue metadata and previews do not give AUREL offline rights. |
+| MusicBrainz | Recording/artist metadata only | No audio rights. |
+| Last.fm | Popularity/artist metadata only | No audio rights. |
+| ListenBrainz | Aggregate popularity metadata only | No audio rights. |
 
-## Internal capability model
+## Licence allowlist and matching
 
-- `downloadAllowed` is a source-specific signal, not a universal legal conclusion.
-- `canDownloadDirectly` must additionally require an approved provider, an HTTPS download URL, and an accepted item-level licence or creator permission.
-- `canPlay` must require `canDownloadDirectly` or a verified AUREL-managed local file.
-- A track may borrow artwork, album, ISRC, MBID, or popularity metadata from other sources, but may never borrow a stream URL, download URL, licence, or download permission from a different recording.
-- Same-recording alternatives are allowed only after verified identity matching. A fallback must preserve the same recording and must itself satisfy the download-first policy.
-- Unknown provider IDs and unknown licence types fail closed.
-- The player must not start a stream before a download-eligible source has been selected.
-- Downloads are user-initiated. Do not silently bulk-download a catalogue or download items in the background without user action.
-- Audio bytes stay in AUREL's private app storage. Never upload audio files to Firebase, Cloudflare, or the metadata index.
-- A failed, cancelled, incomplete, non-audio, or redirected-to-insecure download must be deleted and must not enter the offline library.
-- The app must preserve attribution and licence details alongside the downloaded track.
+The model accepts only these rights labels for the two enabled providers:
 
-## Catalogue UX
+- CC BY
+- CC BY-SA
+- CC0
+- Public Domain Mark
 
-- Search may return a metadata-only match to explain that AUREL knows the recording but cannot lawfully offer it.
-- Metadata-only results must be visually distinct and must not show an enabled Play action.
-- The Download action is available only when AUREL has a verified eligible source.
-- Once a source is selected, AUREL downloads the full permitted file before enabling local playback.
-- Offline mode contains only validated files in AUREL's private downloads directory.
-- A missing or corrupt local file never falls back to a network stream while Offline mode is enabled.
+The licence name and canonical Creative Commons URL must agree. If the name contains a version, it must exactly match the version in the URL. The following are rejected for AUREL's default app catalogue:
 
-## What this policy does not promise
+- CC BY-NC and any other non-commercial licence.
+- CC BY-ND and any other no-derivatives licence.
+- Missing, unknown, malformed, non-HTTPS, mismatched, or non-canonical licence URLs.
+- A licence URL whose host is not `creativecommons.org`.
 
-This rule intentionally reduces the playable catalogue. It does not create rights to mainstream commercial recordings and cannot make every Spotify-scale song legally downloadable for free. Commercial tracks can be added only through a licence or written permission that expressly authorizes AUREL's intended download and offline use. Metadata matches, API stream endpoints, a publicly reachable URL, or a provider's own download button are not substitutes for that permission.
+CC BY and CC BY-SA allow redistribution subject to their attribution conditions; BY-SA has additional share-alike requirements. CC0 is a public-domain dedication. A Public Domain Mark is a status label, not a licence grant, so AUREL still needs an accurate public-domain claim on the individual item page.
 
-## Official terms and documentation to recheck before release
+Official licence references:
+- CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
+- CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+- CC BY-NC 4.0 (not accepted): https://creativecommons.org/licenses/by-nc/4.0/
+- CC BY-ND 4.0 (not accepted): https://creativecommons.org/licenses/by-nd/4.0/
 
-- Audius API docs: https://docs.audius.co/api/
-- Audius Terms of Use: https://audius.co/documents/TermsOfUse.pdf
-- Audius API/Open Music License update: https://blog.audius.co/posts/audius-terms-of-service-update
-- Openverse Terms: https://docs.openverse.org/terms_of_service
-- Jamendo API Terms: https://devportal.jamendo.com/api_terms_of_use
-- SoundCloud API Terms: https://developers.soundcloud.com/docs/api/terms-of-use
-- SoundCloud Public API guidance: https://help.soundcloud.com/hc/en-us/articles/115003446727-SoundCloud-Public-APIs
-- Openverse API: https://api.openverse.org/v1/
+## Runtime enforcement
+
+- `Track.canDownloadDirectly` requires a secure HTTPS download URL, a valid HTTPS source page, an allowlisted provider, a matching host combination, and an accepted listed licence.
+- `Track.canPlay` requires the same source's `canDownloadDirectly` plus a full, secure stream URL; preview and metadata-only tracks fail closed.
+- Same-recording alternatives cannot lend their download permission to a different source or recording.
+- `MusicCatalogService` additionally checks the provider allowlist when preparing playback, queues, and downloads.
+- `AurelController` resolves the selected item and filters its queue before playback.
+- `PlaybackController` independently rejects a track that fails `Track.canPlay` and removes ineligible items from its queue.
+- `DownloadService` rechecks eligibility, follows redirects manually, requires HTTPS, validates the response type and audio signature, writes to AUREL private storage, and rejects incomplete or malformed files.
+- Saved downloads are revalidated on startup: the file must exist, be inside AUREL's private Downloads directory, have a valid audio signature, and retain an eligible source/licence record.
+- Old or cloud-synced records without an eligible rights record do not become playable merely because they contain a URL or a local-path string.
+- Metadata sources can enrich title, artist, album, ISRC, MBID, artwork, and popularity, but can never supply an audio URL or download permission to another provider's recording.
+
+## User experience
+
+- Metadata-only matches may be displayed as catalogue information but must not have a working Play, Play next, queue, autoplay, radio, or background-play path.
+- The Download action appears only when the item passes the current provider and listed-licence checks.
+- Track information shows creator, source page, licence, required attribution, and the relevant uploader-declaration notice.
+- An item whose licence or source does not pass is never sent to the player.
+- Offline mode contains only validated files in AUREL's private Downloads directory. It must not fall back to an online stream.
+- Downloading remains user-initiated; do not silently mirror entire provider catalogues or download tracks in bulk.
+
+## Catalogue and rights limitations
+
+- No free catalogue API grants AUREL the right to download every mainstream commercial recording.
+- A metadata entry for Lana Del Rey or another commercial artist is not an audio file and does not grant offline rights.
+- The 100-million target cannot be achieved by counting provider duplicates, track appearances, metadata rows, or preview clips.
+- Full mainstream commercial songs require a direct licence or written permission explicitly covering AUREL's intended full playback and offline download.
+- If an item-level rights claim is unclear, omit its audio from the playable/downloadable pool.
+
+## Additional sources reviewed
+
+- **Uncommon Ear:** candidate only; not enabled. It exposes per-track CC0/CC BY/CC BY-NC metadata, but requires a secret API key for JSON API access, free accounts are limited to 300 calls/day, `original_url` can be absent, and its terms prohibit copying its catalogue/audio mirror in bulk to publish or resell as a competing library. Obtain written confirmation before using it as a third-party music-player source.
+  - API: https://uncommonear.com/docs/api
+  - Terms: https://uncommonear.com/terms
+- **Free To Use:** excluded. Its Free License does not allow use in a digital product such as a mobile app; app use requires a paid licence.
+  - API: https://freetouse.com/api
+  - Licence: https://freetouse.com/license
+- **Free Music Archive:** not enabled. Its official developer page says its API was shut down and direct hotlinking is not allowed.
+  - https://freemusicarchive.org/app-developers
+- **ccMixter:** possible future source only after a live schema probe verifies the direct media endpoint, exact per-upload licence, attribution data, and third-party app terms. Do not guess file URLs or scrape.
+  - https://ccmixter.org/query-api
+  - https://ccmixter.org/about
+
+## Official source terms to recheck before release
+
 - Internet Archive rights guidance: https://archivesupport.zendesk.com/hc/en-us/articles/360014759692-Rights
 - Wikimedia Commons reuse guidance: https://commons.wikimedia.org/wiki/Commons:Reuse
+- Jamendo API Terms: https://devportal.jamendo.com/api_terms_of_use
+- SoundCloud API Terms: https://developers.soundcloud.com/docs/api/terms-of-use
+- Audius Terms of Use: https://audius.co/documents/TermsOfUse.pdf
 
-Review these documents again at release time. Provider terms, rate limits, API schemas, and track permissions can change.
+These technical rules are not legal advice. Recheck all current provider terms and item-level rights before public distribution.
