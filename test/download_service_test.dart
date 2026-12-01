@@ -85,6 +85,83 @@ void main() {
       expect(adapter.requests.last.headers['x-api-key'], isNull);
     });
 
+    test('rejects partial HTTP responses and removes incomplete audio', () async {
+      final sandbox = await Directory.systemTemp.createTemp(
+        'aurel-download-partial-response-',
+      );
+      addTearDown(() => sandbox.delete(recursive: true));
+      final documents = Directory('${sandbox.path}/documents');
+      await documents.create(recursive: true);
+
+      final adapter = _AudioRedirectAdapter(finalStatusCode: 206);
+      final dio = Dio()..httpClientAdapter = adapter;
+      addTearDown(() => dio.close(force: true));
+
+      const track = Track(
+        id: 'internet-archive-partial-response',
+        title: 'Partial response',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        sourceUrl: 'https://archive.org/details/test-recording',
+        streamUrl: 'https://archive.org/download/test-recording/test.ogg',
+        downloadUrl: 'https://archive.org/download/test-recording/test.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+      final service = DownloadService(
+        dio: dio,
+        documentsDirectoryProvider: () async => documents,
+      );
+
+      await expectLater(
+        service.download(track),
+        throwsA(isA<DownloadException>()),
+      );
+
+      expect(adapter.requests, hasLength(2));
+      final files = Directory('${documents.path}/AUREL Downloads');
+      expect(await files.list().toList(), isEmpty);
+    });
+
+    test('rejects a response smaller than its declared content length', () async {
+      final sandbox = await Directory.systemTemp.createTemp(
+        'aurel-download-truncated-response-',
+      );
+      addTearDown(() => sandbox.delete(recursive: true));
+      final documents = Directory('${sandbox.path}/documents');
+      await documents.create(recursive: true);
+
+      final adapter = _AudioRedirectAdapter(declaredContentLength: '4096');
+      final dio = Dio()..httpClientAdapter = adapter;
+      addTearDown(() => dio.close(force: true));
+
+      const track = Track(
+        id: 'internet-archive-truncated-response',
+        title: 'Truncated response',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        sourceUrl: 'https://archive.org/details/test-recording',
+        streamUrl: 'https://archive.org/download/test-recording/test.ogg',
+        downloadUrl: 'https://archive.org/download/test-recording/test.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+      final service = DownloadService(
+        dio: dio,
+        documentsDirectoryProvider: () async => documents,
+      );
+
+      await expectLater(
+        service.download(track),
+        throwsA(isA<DownloadException>()),
+      );
+
+      final files = Directory('${documents.path}/AUREL Downloads');
+      expect(await files.list().toList(), isEmpty);
+    });
+
     test('rejects HTTPS redirects to unrelated hosts and removes partial audio', () async {
       final sandbox = await Directory.systemTemp.createTemp(
         'aurel-download-untrusted-redirect-',
@@ -586,9 +663,13 @@ class _AudioRedirectAdapter implements HttpClientAdapter {
   _AudioRedirectAdapter({
     this.redirectLocation =
         'https://ia800.us.archive.org/download/test-recording/test.ogg',
+    this.finalStatusCode = 200,
+    this.declaredContentLength,
   });
 
   final String redirectLocation;
+  final int finalStatusCode;
+  final String? declaredContentLength;
   final List<RequestOptions> requests = [];
 
   @override
@@ -612,10 +693,14 @@ class _AudioRedirectAdapter implements HttpClientAdapter {
       ..setRange(0, 3, const [0x49, 0x44, 0x33]);
     return ResponseBody.fromBytes(
       signature,
-      200,
+      finalStatusCode,
       headers: {
         Headers.contentTypeHeader: ['audio/mpeg'],
-        Headers.contentLengthHeader: [signature.length.toString()],
+        Headers.contentLengthHeader: [
+          declaredContentLength ?? signature.length.toString(),
+        ],
+        if (finalStatusCode == 206)
+          'content-range': ['bytes 0-63/4096'],
       },
     );
   }
