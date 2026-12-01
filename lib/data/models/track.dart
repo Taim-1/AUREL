@@ -902,27 +902,22 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
     return false;
   }
 
-  final segments = uri.pathSegments.where((part) => part.isNotEmpty).toList(growable: false);
+  final segments = uri.pathSegments
+      .where((part) => part.isNotEmpty)
+      .toList(growable: false);
   final normalizedName = name.trim().toLowerCase();
-  if (segments.length != 3 && segments.length != 4) return false;
-
-  if (segments.length == 4 && segments[3].isNotEmpty) return false;
-  final version = segments[segments.length - 1];
-  final versionParts = version.split('.');
-  if (versionParts.isEmpty ||
-      versionParts.any((part) => int.tryParse(part) == null)) {
+  if (segments.length != 3 || !RegExp(r'^[0-9]+(?:\.[0-9]+)*$').hasMatch(segments[2])) {
     return false;
   }
 
-  if (segments.length == 3 && segments[0] == 'licenses') {
+  final version = segments[2];
+
+  if (segments[0] == 'licenses') {
     final expectedCode = segments[1];
     if (expectedCode != 'by' && expectedCode != 'by-sa') return false;
 
     final match = RegExp(
-      r'^(?:cc )?(by(?:-sa)?)(?: ([0-9]+(?:\\.[0-9]+)*))?
-  return false;
-}
-,
+      r'^(?:cc )?(by(?:-sa)?)(?: ([0-9]+(?:\.[0-9]+)*))?$',
     ).firstMatch(normalizedName);
     if (match == null || match.group(1) != expectedCode) return false;
 
@@ -930,13 +925,11 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
     return declaredVersion == null || declaredVersion == version;
   }
 
-  if (segments.length == 3 && segments[0] == 'publicdomain') {
+  if (segments[0] == 'publicdomain') {
     if (segments[1] == 'zero') {
-      final match = RegExp(r'^cc0(?: ([0-9]+(?:\\.[0-9]+)*))?
-  return false;
-}
-)
-          .firstMatch(normalizedName);
+      final match = RegExp(
+        r'^cc0(?: ([0-9]+(?:\.[0-9]+)*))?$',
+      ).firstMatch(normalizedName);
       return match != null &&
           (match.group(1) == null || match.group(1) == version);
     }
@@ -946,5 +939,6 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
           normalizedName == 'public domain';
     }
   }
+
   return false;
 }
