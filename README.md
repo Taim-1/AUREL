@@ -88,6 +88,10 @@ MusicBrainz reported 41,174,737 Recording entities, 59,310,516 Track entities an
 - Lyrics appear only when an authorized source provides them; do not embed copyrighted lyrics from unauthorized sources.
 - No scraping, protected-stream extraction, DRM circumvention or unlicensed copies.
 
+## Release readiness
+
+See [the release checklist](docs/release/RELEASE_CHECKLIST.md) for the exact Android device, provider-rights, Firebase Spark, Cloudflare Free, privacy, signing and distribution checks still required. The checklist separates automated CI evidence from work that cannot be verified from GitHub alone.
+
 ## Privacy and account deletion
 
 AUREL includes an in-app **Profile → Privacy & Data** page and a re-authenticated **Account & Sync → Delete AUREL account** flow. Account deletion removes the known Firestore profile/library collections, then deletes the Firebase Authentication identity. Device-owned downloads are intentionally retained and can be removed separately from Downloads.
