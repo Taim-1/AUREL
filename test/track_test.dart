@@ -960,6 +960,41 @@ void main() {
       }
     });
 
+    test('a local file flag cannot bypass the recording download policy', () {
+      const forgedLocal = Track(
+        id: 'forged-local',
+        title: 'Unverified local file',
+        artist: 'AUREL Test',
+        providerId: 'jamendo',
+        isDownloaded: true,
+        localPath:
+            '/data/user/0/com.aurel.aurel/files/AUREL Downloads/forged.mp3',
+        isPlayable: true,
+      );
+
+      expect(forgedLocal.hasLocalPlaybackUri, isTrue);
+      expect(forgedLocal.canDownloadDirectly, isFalse);
+      expect(forgedLocal.canPlay, isFalse);
+    });
+
+    test('a permitted download URL cannot authorize an unrelated stream host', () {
+      const mismatchedStream = Track(
+        id: 'mismatched-stream-host',
+        title: 'Mismatched stream',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        streamUrl: 'https://cdn.audio.example/song.mp3',
+        downloadUrl: 'https://archive.org/download/example/song.mp3',
+        sourceUrl: 'https://archive.org/details/example',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+
+      expect(mismatchedStream.canDownloadDirectly, isTrue);
+      expect(mismatchedStream.canPlay, isFalse);
+    });
+
     test('rejects mismatched Creative Commons name and URL versions', () {
       const mismatchedInternetArchive = Track(
         id: 'internet-archive-mismatched-license',
