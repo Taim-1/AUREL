@@ -162,6 +162,9 @@ class AurelController extends ChangeNotifier {
   List<Track> searchResults = [];
   List<Track> favoriteTracks = [];
   List<Track> downloadedTracks = [];
+  final Map<String, Track> activeDownloads = {};
+  final Map<String, double> downloadProgress = {};
+  final Map<String, CancelToken> _downloadTokens = {};
   List<Track> recentlyPlayed = [];
   List<Track> previouslyDownloadedTracks = [];
   List<MusicPlaylist> playlists = [];
@@ -943,18 +946,67 @@ class AurelController extends ChangeNotifier {
     _notifySafely();
   }
 
+  String _downloadOperationKey(Track track) {
+    final id = track.id.trim();
+    if (id.isNotEmpty) return id;
+    return [
+      track.providerId.trim().toLowerCase(),
+      track.title.trim().toLowerCase(),
+      track.artist.trim().toLowerCase(),
+    ].join('::');
+  }
+
+  bool isDownloading(Track track) =>
+      _downloadTokens.containsKey(_downloadOperationKey(track));
+
+  double? downloadProgressFor(Track track) =>
+      downloadProgress[_downloadOperationKey(track)];
+
+  void cancelDownload(Track track) {
+    _downloadTokens[_downloadOperationKey(track)]?.cancel(
+      'Cancelled by user',
+    );
+  }
+
   /// Downloads the selected recording only after the catalogue resolves a
   /// source that independently satisfies AUREL's download-first policy.
+  /// Progress is reported per recording and cancellation removes partial files.
   /// Returns null on success, otherwise a user-safe error message.
   Future<String?> downloadTrack(Track track) async {
+    if (offlineMode) return 'Turn off Offline mode to download more music.';
     if (hasDownloadedCopy(track)) return null;
+
+    final key = _downloadOperationKey(track);
+    if (_downloadTokens.containsKey(key)) {
+      return 'This recording is already downloading.';
+    }
     if (!catalog.hasDownloadableSource(track)) {
       return 'This recording does not pass AUREL’s source and licence checks.';
     }
 
+    final token = CancelToken();
+    _downloadTokens[key] = token;
+    activeDownloads[key] = track;
+    downloadProgress[key] = 0;
+    _notifySafely();
+
     try {
       final authorizedSource = await catalog.prepareTrackForDownload(track);
-      final saved = await downloads.download(authorizedSource);
+      if (token.isCancelled) return 'Download cancelled.';
+
+      final saved = await downloads.download(
+        authorizedSource,
+        cancelToken: token,
+        onProgress: (received, total) {
+          if (_disposed || token.isCancelled || total <= 0) return;
+          final next = (received / total).clamp(0.0, 1.0).toDouble();
+          final previous = downloadProgress[key] ?? 0;
+          if ((next - previous).abs() >= 0.01 || next >= 1) {
+            downloadProgress[key] = next;
+            _notifySafely();
+          }
+        },
+      );
 
       downloadedTracks = [
         ...downloadedTracks.where(
@@ -965,6 +1017,8 @@ class AurelController extends ChangeNotifier {
         saved,
       ];
       await repository.saveDownloads(downloadedTracks);
+      downloadProgress[key] = 1;
+      _notifySafely();
 
       // Keep re-download metadata, never local paths or audio bytes, in the
       // account library and cloud sync.
@@ -984,10 +1038,17 @@ class AurelController extends ChangeNotifier {
       ].take(500).toList(growable: false);
       await repository.saveDownloadHistory(previouslyDownloadedTracks);
       await syncCloudLibrary();
-      _notifySafely();
       return null;
     } catch (error) {
+      if (token.isCancelled) return 'Download cancelled.';
       return error.toString().replaceFirst('Exception: ', '');
+    } finally {
+      if (identical(_downloadTokens[key], token)) {
+        _downloadTokens.remove(key);
+        activeDownloads.remove(key);
+        downloadProgress.remove(key);
+      }
+      _notifySafely();
     }
   }
 
@@ -1056,6 +1117,9 @@ class AurelController extends ChangeNotifier {
     _disposed = true;
     _discoverCancelToken?.cancel('AUREL is closing');
     _searchCancelToken?.cancel('AUREL is closing');
+    for (final token in _downloadTokens.values) {
+      token.cancel('AUREL is closing');
+    }
     playback.removeListener(_onPlaybackChanged);
     playback.dispose();
     super.dispose();
