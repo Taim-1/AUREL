@@ -9,7 +9,7 @@ Track track({
   required String title,
   required String artist,
   String album = '',
-  String provider = 'jamendo',
+  String provider = 'test_provider',
   String license = '',
   String recordingId = '',
   List<String> recordingIsrcs = const [],
