@@ -8,8 +8,8 @@ import 'package:aurel/data/services/cloud_track_codec.dart';
 Track cloudTrack({
   String id = 'commons-42',
   String provider = 'wikimedia_commons',
-  String streamUrl = 'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
-  String downloadUrl = 'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
+  String streamUrl = 'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
+  String downloadUrl = 'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
   bool playable = true,
   bool downloaded = false,
   String? localPath = '/private/local/audio.mp3',
