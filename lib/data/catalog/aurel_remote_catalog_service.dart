@@ -284,8 +284,10 @@ class AurelCatalogStats {
     final indexScope = json['index_scope'];
     final latestSnapshot = json['latest_source_snapshot'];
     final status = json['current_index_status'];
-    if (indexScope is! String || indexScope.isEmpty ||
-        status is! String || status.isEmpty ||
+    if (indexScope is! String ||
+        indexScope.isEmpty ||
+        status is! String ||
+        status.isEmpty ||
         (latestSnapshot != null && latestSnapshot is! String)) {
       throw const FormatException('Invalid AUREL catalogue statistics.');
     }
@@ -329,8 +331,11 @@ int? _optionalNonNegativeCount(Object? value, String field) {
   if (value is int && value >= 0 && value <= 9007199254740991) {
     return value;
   }
-  if (value is num && value.isFinite && value >= 0 &&
-      value <= 9007199254740991 && value == value.roundToDouble()) {
+  if (value is num &&
+      value.isFinite &&
+      value >= 0 &&
+      value <= 9007199254740991 &&
+      value == value.roundToDouble()) {
     return value.toInt();
   }
   throw FormatException('Invalid non-negative integer: $field');
