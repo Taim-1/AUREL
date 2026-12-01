@@ -528,7 +528,7 @@ void main() {
           title: 'Open Piano',
           artist: 'Aurel Composer',
           mediaUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/open-piano.ogg',
-          sourceUrl: 'https://commons.wikimedia.org/wiki/File:Open_Piano.ogg',
+          sourceUrl: 'https://commons.wikimedia.org/wiki/File:open-piano.ogg',
           licenseName: 'CC BY-SA',
           licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
           attribution: 'Open Piano by Aurel Composer',
