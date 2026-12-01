@@ -8,12 +8,14 @@
 
 The target counts unique sound recordings. It does not count provider records, release rows, album appearances, metadata search results, audio files of arbitrary type, listens, uploads or duplicate copies as new songs.
 
-AUREL tracks four separate measures:
+AUREL tracks these separate measures:
 
-1. **Provider records seen** — all raw metadata entries returned by providers.
+1. **Provider records seen** — raw metadata entries returned by providers.
 2. **Verified unique recordings** — distinct canonical recording identities after conservative matching.
-3. **Playable unique recordings** — verified identities with a current authorized full-length in-app stream.
-4. **AUREL-imported unique recordings** — records actually stored in a complete, auditable production index controlled by AUREL.
+3. **Download-eligible unique recordings** — full recordings whose exact source item and provider terms permit an offline copy inside AUREL.
+4. **Playable unique recordings** — a subset of download-eligible recordings whose stream URL is the exact same media file and passes current provider-host and playback checks.
+5. **Validated local downloads** — eligible files actually saved and validated in AUREL private storage.
+6. **AUREL-imported unique metadata recordings** — records stored in a complete, auditable metadata index controlled by AUREL.
 
 Only verified unique recordings can be compared with the 100-million objective. Provider counts must never be summed until all overlaps and alternate-version identities are reconciled.
 
@@ -22,9 +24,9 @@ Only verified unique recordings can be compared with the 100-million objective. 
 | Source | Published volume / limit | What it actually measures | AUREL decision |
 |---|---:|---|---|
 | MusicBrainz | 41,174,737 Recording entities; 59,310,516 Track entities; 6,476,626 Recording entities with ISRCs | Recordings are the closest public identity baseline. Tracks are release positions/appearances, not distinct recordings. ISRC coverage is a subset of recordings. | Primary open metadata/identity source; core dataset is metadata, not audio or playback permission. |
-| Jamendo | More than 500,000 tracks; non-commercial API access advertises up to 35,000 API requests/month | Provider catalogue track entries, not a globally deduplicated count across sources. | Useful independent-music provider. Free API access is described for non-commercial apps; review exact app terms before any monetization, and respect the request quota. Stream only where the specific app and track terms allow. |
-| Openverse Audio | Search is intentionally bounded to the top 10,000 relevant/recent results per query; audio statistics are reported by source | Broad audio assets from many origins, not 10,000 unique songs globally and not an exhaustive catalogue export. | Use paginated search for discovery. Verify the underlying source, audio type, license, attribution and playback URL per item. Do not crawl pages as a bulk-dump mechanism. |
-| Audius | Public API supports track search, trending, streams and other catalogue endpoints; no authoritative global unique-recording total was found in the official API documentation reviewed | Query/trending result pages, not an auditable global unique total. | Use its permitted public APIs and provider-native identities. Do not invent an Audius-wide count. |
+| Jamendo | More than 500,000 tracks; historical non-commercial API quota advertised up to 35,000 requests/month | Provider catalogue entries, not unique AUREL-downloadable recordings. | Metadata/research only in current AUREL. Its API terms prohibit apps designed for offline access, so it is excluded from playback/download even when individual metadata is available. |
+| Openverse Audio | Search is intentionally bounded to the top 10,000 relevant/recent results per query; audio statistics are reported by source | Broad metadata records from many origins, not 10,000 unique songs globally and not an exhaustive catalogue export. | Metadata discovery only in the current build. Openverse does not verify each work's rights, and AUREL has not approved the media hosts for download-first playback. |
+| Audius | Public API supports track search, trending, streams and other catalogue endpoints; no authoritative global unique-recording total was found in the official API documentation reviewed | Query/trending result pages, not an auditable global unique total and not download permission. | Audio is disabled in current AUREL pending guardian review, provider terms review, and explicit item-level full-file download rights. Do not infer permission from API flags. |
 | Internet Archive | Public Advanced Search and per-item metadata APIs; no authoritative music-only unique-recording total established in this audit | Archive items can include talks, recordings, radio, sound effects and other audio; one item is not automatically one song. | Review the underlying item and exact rights/metadata individually. Do not treat all audio items as songs. |
 | Wikimedia Commons | Public MediaWiki search and file metadata; no authoritative unique-song total established in this audit | Audio files and file pages, not necessarily complete musical recordings or distinct songs. | Require audio MIME type, valid source page, exact license and attribution. |
 | Freesound | API access is described as free for non-commercial use; the service catalogs sounds and sound effects as well as audio | Sound assets are not equivalent to a song catalogue. Its API terms also restrict replication. | Not counted toward the song target and not enabled as a mainstream music provider. |
@@ -54,6 +56,12 @@ AUREL must:
 - keep ambiguous matches unresolved and exclude them from the verified global count.
 
 The complete rules are in UNIQUE_RECORDING_COUNTING.md.
+
+## AUREL rights-capable catalogue is a separate count
+
+The source volumes above are discovery/metadata figures, not the number of recordings AUREL may legally play or download. Under AUREL's current policy, every playable recording must also be downloadable as the same full media file from an approved provider. Only exact Internet Archive and Wikimedia Commons records that pass the item-level source, licence, attribution, host, and response checks may enter that pool. Jamendo, SoundCloud, Audius, Openverse, Spotify, Apple Music, MusicBrainz, Last.fm, and ListenBrainz do not contribute playable/downloadable audio in the current allowlist.
+
+The current runtime and limitations are documented in `DOWNLOAD_FIRST_CATALOG_POLICY.md`. A free source's published catalogue size must never be reported as AUREL's downloadable or playable library size.
 
 ## Permanent-free hosting feasibility
 
