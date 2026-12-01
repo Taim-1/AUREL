@@ -1,5 +1,16 @@
 # AUREL engineering changelog
 
+## 2026-12-01 — Account privacy and offline download UX
+
+- Added an in-app Privacy & Data page and a draft policy at `docs/legal/PRIVACY_POLICY.md`; a public URL and privacy contact remain release blockers.
+- Added re-authenticated account deletion covering the known Firestore profile and library collections, followed by Firebase Authentication account deletion.
+- Preserved device-owned downloads when deleting cloud account data.
+- Persisted a pending-deletion UID before touching cloud data. If Auth deletion fails, cloud restore/sync remains blocked, sign-out is disabled, and the account screen offers a retry path.
+- Added visible download progress and cancellation, with temporary-file cleanup.
+- Rejected HTTP 206 partial responses and Content-Length mismatches so incomplete audio never enters the offline library.
+- Removed the obsolete Jamendo app-ID settings panel; Jamendo is not an active playable/downloadable source.
+- No production merge, Firebase/Cloudflare deployment, APK/AAB build, or public release was performed.
+
 ## 2026-12-01 — Free-only catalogue cleanup
 
 - Removed Spotify, SoundCloud and Apple Music adapter wiring from the Flutter catalogue and app composition. These commercial token-backed integrations are not compatible with the approved zero-billing baseline or the current independent-player policy.
