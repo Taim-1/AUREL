@@ -29,7 +29,7 @@ class DownloadService {
     }
     if (!track.canDownloadDirectly) {
       throw const DownloadException(
-        'This recording does not have a verified AUREL download permission.',
+        'This recording does not pass AUREL’s source and licence checks.',
       );
     }
 
