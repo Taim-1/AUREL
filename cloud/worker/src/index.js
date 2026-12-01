@@ -1,4 +1,4 @@
-const MANIFEST_ETAG = 'W/"aurel-edge-manifest-v2"';
+const MANIFEST_ETAG = 'W/"aurel-edge-manifest-v3"';
 
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
@@ -24,18 +24,22 @@ const POPULARITY_WINDOWS = Object.freeze({
 });
 
 const MANIFEST = {
-  schema_version: 2,
+  schema_version: 3,
   service: {
     name: "AUREL Edge",
     product: "AUREL",
-    release: "v2",
+    release: "v3",
     mode: "stateless_edge_with_optional_d1_index",
     stores_user_data: false,
     proxies_audio: false,
   },
   product_policy: {
-    streaming_only: true,
-    permanent_offline_audio: false,
+    download_first: true,
+    streaming_only: false,
+    user_selected_offline_downloads: true,
+    private_device_storage_only: true,
+    cloud_audio_storage: false,
+    full_catalogue_bulk_download: false,
     provider_authorization_required_per_recording: true,
     provider_attribution_required_when_terms_require: true,
     automatic_paid_fallback: false,
@@ -58,17 +62,17 @@ const MANIFEST = {
     d1_binding_optional: true,
   },
   providers: [
-    { id: "audius", status: "available_when_api_reachable", role: ["catalogue", "popularity"], playback: "per_recording_api_capability_and_terms_check" },
-    { id: "jamendo", status: "requires_application_client_id", role: ["catalogue", "popularity"], playback: "per_recording_rights_and_application_terms_check" },
-    { id: "internet_archive", status: "available_for_reviewed_items", role: ["open_audio_discovery"], playback: "explicit_item_level_rights_check" },
-    { id: "openverse", status: "available_for_reviewed_items", role: ["open_audio_discovery"], playback: "verify_underlying_source_and_item_level_license" },
-    { id: "wikimedia_commons", status: "available_for_reviewed_items", role: ["open_audio_discovery"], playback: "explicit_item_level_license_and_attribution_check" },
+    { id: "internet_archive", status: "conditionally_enabled_for_rights_verified_items", role: ["open_audio_discovery"], playback: "same_full_file_download_and_stream_with_item_level_license" },
+    { id: "wikimedia_commons", status: "conditionally_enabled_for_rights_verified_items", role: ["open_audio_discovery"], playback: "same_full_file_download_and_stream_with_item_level_license_and_attribution" },
+    { id: "openverse", status: "metadata_only", role: ["discovery_metadata"], playback: "not_enabled" },
+    { id: "audius", status: "removed_from_active_app", role: [], playback: "not_enabled" },
+    { id: "jamendo", status: "removed_from_active_app", role: [], playback: "not_enabled" },
+    { id: "soundcloud", status: "disabled_for_audio", role: [], playback: "not_enabled" },
+    { id: "spotify", status: "removed_from_active_app", role: [], playback: "not_enabled" },
+    { id: "apple_music", status: "removed_from_active_app", role: [], playback: "not_enabled" },
     { id: "musicbrainz", status: "metadata_only", role: ["recording_identity", "artist_release_metadata", "isrc"], playback: "not_provided" },
     { id: "listenbrainz", status: "metadata_only", role: ["community_popularity"], playback: "not_provided" },
     { id: "lastfm", status: "disabled_pending_approval", role: ["metadata_only"], playback: "not_provided" },
-    { id: "soundcloud", status: "disabled_pending_approved_access", role: ["optional_catalogue"], playback: "not_enabled" },
-    { id: "spotify", status: "disabled_in_zero_billing_baseline", role: ["optional_metadata"], playback: "not_provided" },
-    { id: "apple_music", status: "disabled_in_zero_billing_baseline", role: ["optional_metadata"], playback: "not_provided" },
   ],
 };
 
@@ -165,7 +169,7 @@ function mapRecording(row) {
 
 function manifestResponse(request, env) {
   const manifestEtag = env.CATALOG_DB
-    ? 'W/"aurel-edge-manifest-v2-d1-configured"'
+    ? 'W/"aurel-edge-manifest-v3-d1-configured"'
     : MANIFEST_ETAG;
   const payload = {
     ...MANIFEST,
@@ -428,7 +432,7 @@ export default {
 
     if (path === "/healthz") {
       return jsonResponse(request, {
-        status: "ok", service: "aurel-edge", release: "v2",
+        status: "ok", service: "aurel-edge", release: "v3",
       }, 200, { "cache-control": "no-store" });
     }
     if (path === "/v1/manifest") return manifestResponse(request, env);
