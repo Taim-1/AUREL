@@ -1,4 +1,4 @@
-name: AUREL Verification
+name: AUREL Free Verification
 
 on:
   push:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Verify Flutter app and Firebase functions
+    name: Verify Flutter app and free catalogue services
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -51,15 +51,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.ref || github.ref }}
           fetch-depth: 0
 
-      - name: Set up Node for Firebase Functions
+      - name: Set up Node for Cloudflare Edge Worker
         uses: actions/setup-node@v6
         with:
           node-version: '22'
-
-      - name: Validate Firebase token broker
-        run: |
-          npm install --prefix functions --no-audit --no-fund
-          npm --prefix functions run build
 
       - name: Report cloud account configuration
         env:
