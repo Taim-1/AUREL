@@ -995,6 +995,24 @@ void main() {
       expect(mismatchedStream.canPlay, isFalse);
     });
 
+    test('a different file URL cannot borrow the download permission', () {
+      const mismatchedFile = Track(
+        id: 'mismatched-audio-file',
+        title: 'Different file',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        streamUrl: 'https://archive.org/download/example/other-file.mp3',
+        downloadUrl: 'https://archive.org/download/example/licensed-file.mp3',
+        sourceUrl: 'https://archive.org/details/example',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+
+      expect(mismatchedFile.canDownloadDirectly, isTrue);
+      expect(mismatchedFile.canPlay, isFalse);
+    });
+
     test('rejects mismatched Creative Commons name and URL versions', () {
       const mismatchedInternetArchive = Track(
         id: 'internet-archive-mismatched-license',
