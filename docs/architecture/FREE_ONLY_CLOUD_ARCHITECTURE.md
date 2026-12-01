@@ -16,7 +16,7 @@ The free-tier cloud is not the music catalogue itself. Provider catalogues remai
    - Keeps the approved AUREL interface, player, search aggregation, identity matching and pagination.
    - Requests only the visible page.
    - Uses bounded metadata/artwork cache.
-   - Never stores streamed audio permanently.
+   - Stores no cloud audio. User-selected, rights-eligible recordings may be saved only in AUREL private app storage after validation; no automatic catalogue downloads.
 2. **Cloudflare Workers Free — AUREL edge gateway**
    - Provides AUREL-owned health and manifest endpoints, plus optional read-only D1-backed catalogue stats, search and community-popularity endpoints.
    - The optional D1 binding is a bounded CC0 MusicBrainz metadata subset with aggregate ListenBrainz popularity; it is not the global catalogue.
@@ -34,9 +34,9 @@ The free-tier cloud is not the music catalogue itself. Provider catalogues remai
    - Firestore is not the music index and must never store audio.
    - When Spark quota is exhausted, cloud sync pauses/degrades until quota reset; local app functionality remains available.
 5. **Official music providers**
-   - Supply search metadata and audio delivery under their current API terms and track-level rights.
-   - Keep their audio and provider-owned full catalogues at the source.
-   - A metadata match alone never enables Play.
+   - Supply search metadata and, for the current two approved sources only, full-file audio delivery when item rights allow.
+   - Keep the provider-owned catalogue and audio at the source; AUREL downloads only the exact user-selected file to private device storage.
+   - Every playable result must also have a full-file download path. A metadata match alone never enables Play.
 
 ## Explicitly excluded from the zero-billing baseline
 
@@ -79,8 +79,8 @@ The product can still offer a useful and growing multi-source catalogue under th
 - Do not store audio bytes, audio URLs with durable authorization, user listen identities from public datasets, or private provider tokens in Firestore.
 - Use request timeouts, bounded concurrency, pagination, cancellation, stale-response rejection and per-provider failure isolation.
 - Respect source-specific rate limits and caching requirements; never place provider responses in a generic cache if that source's terms prohibit it.
-- Keep metadata identity, popularity evidence, playback eligibility and download rights as separate fields.
-- Keep permanent offline audio downloads disabled in the streaming-only product.
+- Keep metadata identity, popularity evidence, download eligibility, and playback eligibility as separate fields. For AUREL's current product, download eligibility is a prerequisite for playback.
+- Allow user-initiated offline downloads only when the exact recording and provider terms allow it. Never bulk-mirror provider catalogues or upload audio to cloud storage.
 - When a quota is reached, show an honest unavailable/degraded state. Never retry in a way that creates unexpected charges.
 
 ## Implementation status
