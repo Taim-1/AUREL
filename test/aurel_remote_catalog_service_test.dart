@@ -308,48 +308,48 @@ void main() {
   test(
     'reads real bounded-index statistics without claiming a global count',
     () async {
-    final requestedPaths = <String>[];
-    final dio = Dio();
-    dio.interceptors.add(
-      InterceptorsWrapper(
-        onRequest: (options, handler) {
-          requestedPaths.add(Uri.parse(options.path).path);
-          handler.resolve(
-            Response<Map<String, dynamic>>(
-              requestOptions: options,
-              statusCode: 200,
-              data: {
-                'index_scope': 'bounded_musicbrainz_cc0_metadata_subset',
-                'indexed_musicbrainz_recordings': 12500,
-                'popularity_backed_recordings': 8200,
-                'source_snapshot_count': 3,
-                'latest_source_snapshot': 'mbdump-2026-11-29',
-                'target_unique_recordings': 100000000,
-                'verified_global_unique_recordings': null,
-                'global_count_verified': false,
-                'current_index_status': 'partial_bounded_index',
-              },
-            ),
-          );
-        },
-      ),
-    );
+      final requestedPaths = <String>[];
+      final dio = Dio();
+      dio.interceptors.add(
+        InterceptorsWrapper(
+          onRequest: (options, handler) {
+            requestedPaths.add(Uri.parse(options.path).path);
+            handler.resolve(
+              Response<Map<String, dynamic>>(
+                requestOptions: options,
+                statusCode: 200,
+                data: {
+                  'index_scope': 'bounded_musicbrainz_cc0_metadata_subset',
+                  'indexed_musicbrainz_recordings': 12500,
+                  'popularity_backed_recordings': 8200,
+                  'source_snapshot_count': 3,
+                  'latest_source_snapshot': 'mbdump-2026-11-29',
+                  'target_unique_recordings': 100000000,
+                  'verified_global_unique_recordings': null,
+                  'global_count_verified': false,
+                  'current_index_status': 'partial_bounded_index',
+                },
+              ),
+            );
+          },
+        ),
+      );
 
-    final service = AurelRemoteCatalogService(
-      dio: dio,
-      baseUrl: 'https://catalog.example.com',
-    );
-    final stats = await service.stats();
+      final service = AurelRemoteCatalogService(
+        dio: dio,
+        baseUrl: 'https://catalog.example.com',
+      );
+      final stats = await service.stats();
 
-    expect(requestedPaths, ['/v1/catalog/stats']);
-    expect(stats.indexedMusicBrainzRecordings, 12500);
-    expect(stats.popularityBackedRecordings, 8200);
-    expect(stats.sourceSnapshotCount, 3);
-    expect(stats.latestSourceSnapshot, 'mbdump-2026-11-29');
-    expect(stats.targetUniqueRecordings, 100000000);
-    expect(stats.verifiedGlobalUniqueRecordings, isNull);
-    expect(stats.globalCountVerified, isFalse);
-    expect(stats.currentIndexStatus, 'partial_bounded_index');
+      expect(requestedPaths, ['/v1/catalog/stats']);
+      expect(stats.indexedMusicBrainzRecordings, 12500);
+      expect(stats.popularityBackedRecordings, 8200);
+      expect(stats.sourceSnapshotCount, 3);
+      expect(stats.latestSourceSnapshot, 'mbdump-2026-11-29');
+      expect(stats.targetUniqueRecordings, 100000000);
+      expect(stats.verifiedGlobalUniqueRecordings, isNull);
+      expect(stats.globalCountVerified, isFalse);
+      expect(stats.currentIndexStatus, 'partial_bounded_index');
     },
   );
 
