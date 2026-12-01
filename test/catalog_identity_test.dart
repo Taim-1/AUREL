@@ -9,7 +9,7 @@ Track recording({
   String isrc = '',
   List<String> isrcs = const [],
   String mbid = '',
-  String provider = 'jamendo',
+  String provider = 'test_provider',
   int duration = 200000,
 }) => Track(
   id: id,
