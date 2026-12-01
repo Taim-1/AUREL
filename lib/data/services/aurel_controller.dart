@@ -238,6 +238,12 @@ class AurelController extends ChangeNotifier {
   Future<void> restoreCloudLibrary() async {
     final userId = account.currentUser?.uid;
     if (userId == null) return;
+    if (account.isDeletionPending) {
+      cloudSyncError =
+          'Account deletion is pending. Retry Delete AUREL account to finish.';
+      _notifySafely();
+      return;
+    }
 
     // Switch the local namespace before reading collections so accounts
     // signing in on the same device never inherit one another's library.
@@ -293,7 +299,9 @@ class AurelController extends ChangeNotifier {
 
   Future<void> syncCloudLibrary() {
     final accountUid = account.currentUser?.uid;
-    if (accountUid == null) return Future<void>.value();
+    if (accountUid == null || account.isDeletionPending) {
+      return Future<void>.value();
+    }
 
     return _enqueueCloudWrite(accountUid, () {
       return account.saveCloudLibrary(
@@ -346,12 +354,15 @@ class AurelController extends ChangeNotifier {
     String accountUid,
     Future<void> Function() write,
   ) {
-    if (_accountDeletionInProgress) return Future<void>.value();
+    if (_accountDeletionInProgress || account.isDeletionPending) {
+      return Future<void>.value();
+    }
 
     final revision = ++_cloudSyncRevision;
     final operation = _cloudSyncTail.then((_) async {
       // Drop queued writes when deletion begins or the Firebase identity changes.
       if (_accountDeletionInProgress ||
+          account.isDeletionPending ||
           revision != _cloudSyncRevision ||
           account.currentUser?.uid != accountUid) {
         return;
@@ -387,7 +398,9 @@ class AurelController extends ChangeNotifier {
       await _cloudSyncTail;
       await account.deleteAccount(currentPassword: currentPassword);
     } finally {
-      _accountDeletionInProgress = false;
+      // A failed Auth deletion leaves a durable pending marker. Keep cloud
+      // writes blocked until the user re-authenticates and retries deletion.
+      _accountDeletionInProgress = account.isDeletionPending;
       _notifySafely();
     }
   }
