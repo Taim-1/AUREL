@@ -1,6 +1,6 @@
 # AUREL Download-First Music Policy
 
-Status: implemented as a technical eligibility gate on `feature/download-first-catalog`; source-level rights declarations remain subject to the limitations below.
+Status: implemented in `main` as a technical eligibility gate; source-level rights declarations remain subject to the limitations below.
 
 ## Non-negotiable product rule
 

@@ -164,7 +164,7 @@ class ProfileScreen extends StatelessWidget {
           icon: Icons.cloud_sync_rounded,
           title: 'Account & Sync',
           subtitle: user == null
-              ? 'Connect Google or email and save your library'
+              ? 'Sign in optionally to sync your AUREL library'
               : 'Signed in as ${controller.account.userName}',
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const AccountScreen()),
