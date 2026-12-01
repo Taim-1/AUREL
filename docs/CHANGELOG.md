@@ -1,5 +1,14 @@
 # AUREL engineering changelog
 
+## 2026-12-01 — Catalogue ranking and player download actions
+
+- Removed obsolete Audius, Jamendo, SoundCloud, Spotify and Apple Music source-priority entries. Only Internet Archive and Wikimedia Commons rank as approved audio sources; Openverse, Last.fm, ListenBrainz and MusicBrainz remain metadata tiers.
+- Updated artist-catalogue and ranking test fixtures to use the current source policy.
+- Aligned Home category gradients with AUREL's restrained champagne, bronze and charcoal visual system.
+- Added direct offline-download, progress, cancel and saved-state controls to the Now Playing screen.
+- Added a release-readiness checklist covering rights, Android device acceptance, Firebase Spark, Cloudflare Free, privacy publication and signing.
+- GitHub Actions run 943 passed on commit `bf5d56b07a702c01204335e86f7fc4481fb4ea35` before the latest release-document updates. The exact current head must pass again before merge or release.
+
 ## 2026-12-01 — Account privacy and offline download UX
 
 - Added an in-app Privacy & Data page and a draft policy at `docs/legal/PRIVACY_POLICY.md`; a public URL and privacy contact remain release blockers.
