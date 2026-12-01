@@ -10,12 +10,10 @@ import 'app.dart';
 import 'data/repositories/library_repository.dart';
 import 'data/services/aurel_account_service.dart';
 import 'data/services/aurel_controller.dart';
-import 'data/catalog/providers/audius_service.dart';
 import 'data/catalog/aurel_remote_catalog_service.dart';
 import 'data/catalog/music_catalog_service.dart';
 import 'data/catalog/providers/openverse_service.dart';
 import 'data/services/download_service.dart';
-import 'data/catalog/providers/jamendo_service.dart';
 import 'data/services/lyrics_service.dart';
 import 'data/catalog/providers/internet_archive_service.dart';
 import 'data/catalog/providers/wikimedia_commons_service.dart';
@@ -47,11 +45,7 @@ Future<void> main() async {
   await account.initialize();
 
   final playback = PlaybackController();
-  final jamendo = JamendoService(repository);
-  final audius = AudiusService();
   final catalog = MusicCatalogService(
-    jamendo: jamendo,
-    audius: audius,
     // Openverse supports anonymous access; no Firebase token call is needed.
     openverse: OpenverseService(),
     internetArchive: InternetArchiveService(),
@@ -63,7 +57,6 @@ Future<void> main() async {
   );
   final controller = AurelController(
     repository: repository,
-    jamendo: jamendo,
     downloads: DownloadService(),
     playback: playback,
     lyrics: LyricsService(),
