@@ -25,6 +25,24 @@ Track track({
     artist: 'An Artist',
     providerId: provider,
     providerName: provider,
+    streamUrl: stream.isEmpty ? '' : (provider == 'wikimedia_commons'
+        ? 'https://upload.wikimedia.org/wikipedia/commons/aurel/$id.ogg'
+        : provider == 'internet_archive'
+        ? 'https://archive.org/download/aurel-test/$id.mp3'
+        : stream),
+    downloadUrl: stream.isEmpty ? '' : (provider == 'wikimedia_commons'
+        ? 'https://upload.wikimedia.org/wikipedia/commons/aurel/$id.ogg'
+        : provider == 'internet_archive'
+        ? 'https://archive.org/download/aurel-test/$id.mp3'
+        : ''),
+    sourceUrl: provider == 'wikimedia_commons'
+        ? 'https://commons.wikimedia.org/wiki/File:$id.ogg'
+        : provider == 'internet_archive'
+        ? 'https://archive.org/details/aurel-test'
+        : '',
+    licenseName: 'CC BY 4.0',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    downloadAllowed: stream.isNotEmpty && (provider == 'internet_archive' || provider == 'wikimedia_commons'),
     isPlayable: playable,
     isDownloaded: local,
     localPath: local
@@ -49,12 +67,8 @@ void main() {
   group('CatalogRanking', () {
     test('keeps the agreed playable provider priority order', () {
       const ordered = [
-        'audius',
-        'jamendo',
-        'soundcloud',
         'internet_archive',
         'wikimedia_commons',
-        'openverse',
       ];
 
       for (var index = 0; index < ordered.length - 1; index++) {
@@ -72,7 +86,7 @@ void main() {
     test('AUREL-managed downloads outrank every online playable source', () {
       expect(
         CatalogRanking.compare(
-          track(provider: 'jamendo', local: true),
+          track(provider: 'internet_archive', local: true),
           track(provider: 'audius'),
         ),
         lessThan(0),
@@ -82,7 +96,7 @@ void main() {
     test('playable audio always outranks metadata-only results', () {
       expect(
         CatalogRanking.compare(
-          track(provider: 'audius', playable: true),
+          track(provider: 'internet_archive', playable: true),
           track(provider: 'apple_music', playable: false, stream: ''),
         ),
         lessThan(0),
@@ -91,14 +105,14 @@ void main() {
 
     test('source priority wins before metadata completeness', () {
       final preferred = track(
-        provider: 'audius',
+        provider: 'internet_archive',
         isrc: '',
         artwork: '',
         album: '',
         duration: 0,
       );
       final lowerPriorityButRicher = track(
-        provider: 'jamendo',
+        provider: 'wikimedia_commons',
         isrc: 'USABC2600001',
         artwork: 'https://img.example/art.jpg',
         album: 'Album',
@@ -146,7 +160,7 @@ void main() {
       'popular chart-matched playable tracks outrank unscored long-tail tracks',
       () {
         final knownHit = track(
-          provider: 'jamendo',
+          provider: 'wikimedia_commons',
           popularityTier: 2,
           popularityRank: 1,
         );
@@ -161,12 +175,12 @@ void main() {
 
     test('global chart evidence outranks provider-local popularity', () {
       final globalChart = track(
-        provider: 'audius',
+        provider: 'internet_archive',
         popularityTier: 5,
         popularityRank: 700,
       );
       final providerChart = track(
-        provider: 'jamendo',
+        provider: 'wikimedia_commons',
         popularityTier: 2,
         popularityRank: 1,
       );
@@ -200,7 +214,7 @@ void main() {
     });
 
     test('playable audio stays ahead of a popular metadata-only match', () {
-      final playable = track(provider: 'audius', popularityScore: 0);
+      final playable = track(provider: 'internet_archive', popularityScore: 0);
       final metadataHit = track(
         provider: 'listenbrainz',
         playable: false,
@@ -218,7 +232,7 @@ void main() {
 
     test('different charts do not compare their numeric ranks', () {
       final firstOnAudius = track(
-        provider: 'audius',
+        provider: 'internet_archive',
         popularityTier: 2,
         popularityRank: 1,
         popularitySource: 'audius',
@@ -226,7 +240,7 @@ void main() {
         popularityScope: 'global',
       );
       final secondOnJamendo = track(
-        provider: 'jamendo',
+        provider: 'wikimedia_commons',
         popularityTier: 2,
         popularityRank: 2,
         popularitySource: 'jamendo',
@@ -269,7 +283,7 @@ void main() {
       'source priority remains the tie-breaker when popularity is equal',
       () {
         final preferredSource = track(
-          provider: 'audius',
+          provider: 'internet_archive',
           popularityTier: 2,
           popularityRank: 5,
           popularitySource: 'shared',
@@ -277,7 +291,7 @@ void main() {
           popularityScope: 'global',
         );
         final lowerPrioritySource = track(
-          provider: 'jamendo',
+          provider: 'wikimedia_commons',
           popularityTier: 2,
           popularityRank: 5,
           popularitySource: 'shared',
