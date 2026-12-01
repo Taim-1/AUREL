@@ -208,7 +208,8 @@ class AurelController extends ChangeNotifier {
     if (offlineMode) {
       ++_catalogStatsGeneration;
       isLoadingCatalogStats = false;
-      catalogStatsError = 'Catalogue statistics are unavailable in Offline mode.';
+      catalogStatsError =
+          'Catalogue statistics are unavailable in Offline mode.';
       _notifySafely();
       return;
     }
