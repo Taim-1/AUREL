@@ -29,8 +29,8 @@ Only these two providers currently pass the provider allowlist in `MusicCatalogS
 
 | Provider | AUREL use | Playback / download rule |
 |---|---|---|
-| Audius | Disabled in the current downloadable catalogue | Do not activate without parent/legal-guardian review of the age requirement and separate confirmation that the exact creator/item licence plus current API terms allow AUREL's full-file offline use. The API's downloadable flag alone is insufficient. |
-| Jamendo | Not enabled as an audio provider | Its API Terms say applications must not be designed to provide offline access. Do not add its audio to AUREL's playable/downloadable pool. |
+| Audius | Removed from the active app | No Audius requests or adapter are wired into the app. Legacy Audius records fail closed and cannot play or download. Reconsider only after full guardian/legal review and explicit item-level offline rights. |
+| Jamendo | Removed from the active app | Its API Terms conflict with AUREL's offline-download requirement. No Jamendo requests or adapter are wired into the active app. Legacy Jamendo records fail closed. |
 | SoundCloud | Disabled for audio playback and downloads | Current API Terms prohibit persistent storage and offline access. An uploader's SoundCloud download toggle is not AUREL's permission. |
 | Openverse | Metadata discovery only | Openverse is a search index and does not verify each work's rights. AUREL currently does not use Openverse-returned files for playback or downloads. |
 | Spotify | Not an audio source | Do not use Spotify content to replace its core listening experience without prior written permission. Metadata is not a downloadable recording licence. |
