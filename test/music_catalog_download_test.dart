@@ -39,7 +39,7 @@ MusicCatalogService createCatalog() {
 
 const commonsAudioUrl = 'https://upload.wikimedia.org/wikipedia/commons/a/a0/test-recording.ogg';
 const commonsSourceUrl =
-    'https://commons.wikimedia.org/wiki/File:Test_recording.ogg';
+    'https://commons.wikimedia.org/wiki/File:test-recording.ogg';
 
 const commonsLicenseName = 'CC BY-SA 4.0';
 const commonsLicenseUrl = 'https://creativecommons.org/licenses/by-sa/4.0/';
