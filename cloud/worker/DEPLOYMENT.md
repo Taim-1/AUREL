@@ -123,11 +123,82 @@ triggers synchronize the text index with recording rows. Popularity rows store
 aggregate counts only; no ListenBrainz usernames, user IDs, raw listens or event
 timestamps are imported into D1.
 
-AUREL has not populated this D1 database, imported a production snapshot or
-verified a global unique count. The existing PostgreSQL bulk importers remain
-portable engineering tools and are not an automatic D1 ingestion pipeline.
-Do not attempt to import a huge dump through ad hoc SQL batches and do not
-describe this small D1 cache as the 100-million index.
+AUREL has not populated a production D1 database or verified a global
+unique count. The PostgreSQL MusicBrainz/ListenBrainz importers are still
+separate portable tools; the bounded exporter below is a manual bridge from an
+already imported active PostgreSQL snapshot into a small D1 metadata subset.
+It is not an automatic ingestion service and does not download upstream dumps,
+create PostgreSQL resources, upload SQL, or deploy the Worker.
+
+### Generate a bounded popularity-first snapshot
+
+Only run this after an authorized operator already has an active, complete
+MusicBrainz CC0 snapshot and the three ListenBrainz aggregate ranking views in a
+PostgreSQL database. This local exporter opens PostgreSQL in read-only mode.
+
+From the repository root:
+
+```bash
+python -m pip install -r tool/catalog_ingestion/requirements.txt
+export AUREL_CATALOG_DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DB'
+python -m tool.catalog_ingestion.d1_snapshot_exporter \
+  --output ./aurel-catalog.d1-snapshot.sql \
+  --max-records 10000 \
+  --max-estimated-d1-bytes 104857600 \
+  --replace-existing
+```
+
+The default export is capped at 10,000 distinct MusicBrainz Recording MBIDs
+and a 100 MiB planning estimate. Absolute code caps are 50,000 records and
+350 MiB estimated D1 storage; each INSERT statement is kept below 80 KB by
+default (with a hard code cap below D1's 100 KB SQL-statement limit). The query
+orders rows using ListenBrainz all-time, 30-day and 90-day aggregate signals,
+then uses the MusicBrainz MBID as a stable tie-breaker.
+
+The exporter accepts only rows marked CC0-1.0. It writes recording identity,
+title/artist metadata, valid ISRCs, source snapshot and aggregate popularity.
+It never exports audio, stream/download URLs, provider credentials, ListenBrainz
+usernames, user IDs or raw listen events. The output is a full-replacement SQL
+snapshot: it contains DELETE statements for the two bounded index tables before
+the INSERT batches. The `--replace-existing` flag is required because of this
+destructive replacement behavior. Generated `*.d1-snapshot.sql` files are
+ignored by Git and must not be committed or shared with credentials.
+
+**Important:** estimated storage is a planning guard, not a guarantee of actual
+D1 size. Before importing, check the target database's real size and remaining
+Free quota with the Cloudflare dashboard or `npx wrangler d1 info aurel-catalog-free`.
+Use a new/empty test D1 database first. If replacing an existing index, create
+and verify a backup before proceeding; do not rely on the generated SQL as a
+backup or on an untested import to preserve the previous data.
+
+### Review and manually import
+
+Inspect the generated SQL locally. Confirm that the target is a Cloudflare
+Workers Free / D1 Free database, that it has enough space for rows plus FTS and
+indexes, and that the source snapshot is the one intended for this bounded
+cache. Apply the Worker migration first using the deployment helper above.
+Then, only after those checks, the manual import command is:
+
+```bash
+npx wrangler d1 execute aurel-catalog-free --remote --file=./aurel-catalog.d1-snapshot.sql
+```
+
+Use the actual D1 database name created in your account if it differs. Do not
+attach billing or add a payment method. The exporter does not run this command
+for you and does not make a remote request.
+
+After import, verify actual data rather than assuming success:
+
+```bash
+npx wrangler d1 execute aurel-catalog-free --remote --command="SELECT COUNT(*) AS indexed FROM recordings"
+npx wrangler d1 execute aurel-catalog-free --remote --command="SELECT COUNT(*) AS popularity_backed FROM recording_popularity"
+```
+
+Then check the deployed read-only endpoints `/v1/catalog/stats`,
+`/v1/catalog/search?q=lana` and `/v1/catalog/popular?window=30d`.
+The D1 index remains a bounded CC0 metadata subset; it is not an audio library,
+does not grant playback rights, and is not the 100-million global catalogue.
+The verified global unique-recording count remains unknown.
 
 The Worker remains undeployed until the account owner creates and binds the
 optional D1 database and deploys it. No account credentials are needed in chat.

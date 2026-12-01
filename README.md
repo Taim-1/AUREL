@@ -55,7 +55,7 @@ ccMixter provides a beta Query API intended for third-party mobile apps with per
 
 ## No-billing cloud architecture
 
-The Cloudflare Edge control plane is implemented in cloud/worker/. It exposes /healthz and /v1/manifest, plus optional read-only D1-backed catalogue stats, search and community-popularity endpoints. It never proxies audio or claims a measured global catalogue count. The D1 schema and deployment helper exist, but no D1 ingestion pipeline exists yet; deploying the migration alone leaves the index empty. The Worker and D1 binding remain undeployed until the account owner deploys them from a Free-plan Cloudflare account. See cloud/worker/DEPLOYMENT.md.
+The Cloudflare Edge control plane is implemented in cloud/worker/. It exposes /healthz and /v1/manifest, plus optional read-only D1-backed catalogue stats, search and community-popularity endpoints. It never proxies audio or claims a measured global catalogue count. The D1 schema, deployment helper and a bounded local snapshot exporter now exist. The exporter reads an already-imported active PostgreSQL MusicBrainz/ListenBrainz snapshot, selects a small popularity-first CC0 subset and produces a D1-compatible SQL file under strict row, estimated-storage and per-statement limits. It does not provision PostgreSQL, download upstream dumps, upload SQL or deploy anything. No production D1 database has been populated; deploying the migration alone still leaves the index empty. The Worker and D1 binding remain undeployed until the account owner deploys them from a Free-plan Cloudflare account. See cloud/worker/DEPLOYMENT.md.
 
 
 See:

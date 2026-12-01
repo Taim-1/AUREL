@@ -182,6 +182,55 @@ aggregates are imported, run the refresh command before expecting non-empty
 popularity results from /v1/catalog/popular. This keeps the API fast while
 the active ingest and base views remain the authoritative source data.
 
+## Exporting a bounded D1 catalogue snapshot
+
+The optional exporter bridges an already-imported PostgreSQL snapshot to the
+small, read-only Cloudflare D1 metadata cache. It is deliberately not a second
+MusicBrainz importer and does not create or populate infrastructure by itself.
+
+Requirements:
+- An active, complete MusicBrainz Artist/Recording/Release snapshot in the
+  PostgreSQL schema described above.
+- The ListenBrainz full/incremental aggregate snapshots imported and the
+  all-time, 30-day and 90-day materialized ranking views refreshed.
+- A local PostgreSQL database URL supplied through
+  `AUREL_CATALOG_DATABASE_URL`. The exporter connects with PostgreSQL
+  default-transaction read-only mode.
+
+Example:
+
+    python -m tool.catalog_ingestion.d1_snapshot_exporter \
+      --output ./aurel-catalog.d1-snapshot.sql \
+      --max-records 10000 \
+      --max-estimated-d1-bytes 104857600 \
+      --replace-existing
+
+Safety and scope:
+- The default is at most 10,000 distinct MusicBrainz Recording MBIDs and a
+  100 MiB estimated storage budget. Code-enforced absolute caps are 50,000
+  records and 350 MiB estimated storage.
+- INSERT statements are batched below 80 KB by default, under D1's 100 KB
+  statement-length limit. The generated SQL file is also size-capped.
+- Only CC0-1.0 MusicBrainz core metadata is exported. ListenBrainz contributes
+  aggregate counts only; user IDs, usernames, raw events and listen timestamps
+  are not exported.
+- The file contains no stream URLs, download URLs, audio, playback flags or
+  provider credentials. Metadata indexing never grants playback permission.
+- The SQL is a full replacement of the bounded D1 rows, so the CLI requires
+  the explicit `--replace-existing` opt-in. It deletes old popularity rows
+  before recordings, then inserts recordings and their popularity rows.
+- The exporter writes a local SQL file atomically and refuses to overwrite an
+  existing file unless `--overwrite` is passed. It does not call Cloudflare.
+- The estimated storage calculation is a planning guard, not a guarantee of
+  actual database usage. Check actual D1 size and remaining quota, and test on
+  a separate/empty D1 database before replacing an existing index.
+- Never commit the generated `*.d1-snapshot.sql` file or a database URL.
+
+The exporter does not download source dumps, provision PostgreSQL, provision
+D1, create a Worker binding, deploy the Worker, or claim that the global
+100-million target has been reached. See `cloud/worker/DEPLOYMENT.md` for the
+manual D1 import and post-import verification steps.
+
 ## MusicBrainz canonical recording map (optional)
 
 MetaBrainz also publishes a CC0 canonical dataset twice monthly. Its

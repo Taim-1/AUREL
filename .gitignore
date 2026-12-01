@@ -124,3 +124,6 @@ app.*.symbols
 
 # Temporary Cloudflare deployment configuration (contains account-specific D1 ID)
 cloud/worker/.wrangler.deploy.*.toml
+
+# Locally generated D1 catalogue snapshot (contains source metadata)
+*.d1-snapshot.sql
