@@ -1395,7 +1395,11 @@ class _SignedInCard extends StatelessWidget {
           TextButton.icon(
             onPressed: busy ? null : onDeleteAccount,
             icon: const Icon(Icons.delete_outline_rounded, size: 17),
-            label: Text(deletionPending ? 'Retry account deletion' : 'Delete AUREL account'),
+            label: Text(
+              deletionPending
+                  ? 'Retry account deletion'
+                  : 'Delete AUREL account',
+            ),
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFFE18B91),
             ),

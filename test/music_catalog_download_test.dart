@@ -22,7 +22,8 @@ MusicCatalogService createCatalog() {
   );
 }
 
-const commonsAudioUrl = 'https://upload.wikimedia.org/wikipedia/commons/a/a0/test-recording.ogg';
+const commonsAudioUrl =
+    'https://upload.wikimedia.org/wikipedia/commons/a/a0/test-recording.ogg';
 const commonsSourceUrl =
     'https://commons.wikimedia.org/wiki/File:test-recording.ogg';
 
@@ -57,9 +58,7 @@ void main() {
         artist: 'Aurel Artist',
         providerId: 'metadata',
         isMetadataOnly: true,
-        alternatives: [
-          commonsCopy(id: 'commons-42', title: 'Golden Hour'),
-        ],
+        alternatives: [commonsCopy(id: 'commons-42', title: 'Golden Hour')],
       );
 
       final prepared = await createCatalog().prepareTrackForDownload(primary);
@@ -71,107 +70,116 @@ void main() {
       expect(prepared.alternatives, isEmpty);
     });
 
-    test('skips Jamendo and selects an individually licensed Archive item', () async {
-      const primary = Track(
-        id: 'jamendo-43',
-        title: 'Night Drive',
-        artist: 'Aurel Artist',
-        providerId: 'jamendo',
-        downloadUrl: 'https://example.com/night-drive.mp3',
-        downloadAllowed: true,
-        alternatives: [
-          Track(
-            id: 'ia-43',
-            title: 'Night Drive',
-            artist: 'Aurel Artist',
-            providerId: 'internet_archive',
-            downloadUrl:
-                'https://archive.org/download/night-drive/night-drive.mp3',
-            sourceUrl: 'https://archive.org/details/night-drive',
-            licenseName: 'CC BY 4.0',
-            licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-            downloadAllowed: true,
-          ),
-        ],
-      );
+    test(
+      'skips Jamendo and selects an individually licensed Archive item',
+      () async {
+        const primary = Track(
+          id: 'jamendo-43',
+          title: 'Night Drive',
+          artist: 'Aurel Artist',
+          providerId: 'jamendo',
+          downloadUrl: 'https://example.com/night-drive.mp3',
+          downloadAllowed: true,
+          alternatives: [
+            Track(
+              id: 'ia-43',
+              title: 'Night Drive',
+              artist: 'Aurel Artist',
+              providerId: 'internet_archive',
+              downloadUrl:
+                  'https://archive.org/download/night-drive/night-drive.mp3',
+              sourceUrl: 'https://archive.org/details/night-drive',
+              licenseName: 'CC BY 4.0',
+              licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+              downloadAllowed: true,
+            ),
+          ],
+        );
 
-      final prepared = await createCatalog().prepareTrackForDownload(primary);
+        final prepared = await createCatalog().prepareTrackForDownload(primary);
 
-      expect(prepared.id, primary.id);
-      expect(prepared.providerId, 'internet_archive');
-      expect(
-        prepared.downloadUrl,
-        'https://archive.org/download/night-drive/night-drive.mp3',
-      );
-      expect(prepared.alternatives, isEmpty);
-    });
+        expect(prepared.id, primary.id);
+        expect(prepared.providerId, 'internet_archive');
+        expect(
+          prepared.downloadUrl,
+          'https://archive.org/download/night-drive/night-drive.mp3',
+        );
+        expect(prepared.alternatives, isEmpty);
+      },
+    );
 
-    test('keeps ineligible alternatives while preparing the permitted source', () async {
-      const primary = Track(
-        id: 'metadata-44',
-        title: 'Quiet Horizon',
-        artist: 'Aurel Artist',
-        providerId: 'metadata',
-        recordingMbid: 'recording-empty-id-001',
-        isMetadataOnly: true,
-        alternatives: [
-          Track(
-            id: 'jamendo-44',
-            title: 'Quiet Horizon',
-            artist: 'Aurel Artist',
-            providerId: 'jamendo',
-            recordingMbid: 'recording-empty-id-001',
-            downloadUrl: 'https://example.com/jamendo-download.mp3',
-            downloadAllowed: true,
-          ),
-          Track(
-            id: 'commons-44',
-            title: 'Quiet Horizon',
-            artist: 'Aurel Artist',
-            providerId: 'wikimedia_commons',
-            recordingMbid: 'recording-empty-id-001',
-            streamUrl: commonsAudioUrl,
-            downloadUrl: commonsAudioUrl,
-            sourceUrl: commonsSourceUrl,
-            licenseName: commonsLicenseName,
-            licenseUrl: commonsLicenseUrl,
-            downloadAllowed: true,
-          ),
-        ],
-      );
+    test(
+      'keeps ineligible alternatives while preparing the permitted source',
+      () async {
+        const primary = Track(
+          id: 'metadata-44',
+          title: 'Quiet Horizon',
+          artist: 'Aurel Artist',
+          providerId: 'metadata',
+          recordingMbid: 'recording-empty-id-001',
+          isMetadataOnly: true,
+          alternatives: [
+            Track(
+              id: 'jamendo-44',
+              title: 'Quiet Horizon',
+              artist: 'Aurel Artist',
+              providerId: 'jamendo',
+              recordingMbid: 'recording-empty-id-001',
+              downloadUrl: 'https://example.com/jamendo-download.mp3',
+              downloadAllowed: true,
+            ),
+            Track(
+              id: 'commons-44',
+              title: 'Quiet Horizon',
+              artist: 'Aurel Artist',
+              providerId: 'wikimedia_commons',
+              recordingMbid: 'recording-empty-id-001',
+              streamUrl: commonsAudioUrl,
+              downloadUrl: commonsAudioUrl,
+              sourceUrl: commonsSourceUrl,
+              licenseName: commonsLicenseName,
+              licenseUrl: commonsLicenseUrl,
+              downloadAllowed: true,
+            ),
+          ],
+        );
 
-      final prepared = await createCatalog().prepareTrackForDownload(primary);
+        final prepared = await createCatalog().prepareTrackForDownload(primary);
 
-      expect(prepared.providerId, 'wikimedia_commons');
-      expect(prepared.downloadUrl, commonsAudioUrl);
-      expect(prepared.alternatives, hasLength(1));
-      expect(prepared.alternatives.single.providerId, 'jamendo');
-      expect(prepared.alternatives.single.canDownloadDirectly, isFalse);
-    });
+        expect(prepared.providerId, 'wikimedia_commons');
+        expect(prepared.downloadUrl, commonsAudioUrl);
+        expect(prepared.alternatives, hasLength(1));
+        expect(prepared.alternatives.single.providerId, 'jamendo');
+        expect(prepared.alternatives.single.canDownloadDirectly, isFalse);
+      },
+    );
 
-    test('does not prepare a metadata-only track or an insecure alternative', () async {
-      const primary = Track(
-        id: 'spotify-45',
-        title: 'Afterglow',
-        artist: 'Aurel Artist',
-        providerId: 'spotify',
-        isMetadataOnly: true,
-        alternatives: [
-          Track(
-            id: 'jamendo-45',
-            title: 'Afterglow',
-            artist: 'Aurel Artist',
-            providerId: 'jamendo',
-            downloadUrl: 'http://example.com/afterglow.mp3',
-            downloadAllowed: true,
-          ),
-        ],
-      );
+    test(
+      'does not prepare a metadata-only track or an insecure alternative',
+      () async {
+        const primary = Track(
+          id: 'spotify-45',
+          title: 'Afterglow',
+          artist: 'Aurel Artist',
+          providerId: 'spotify',
+          isMetadataOnly: true,
+          alternatives: [
+            Track(
+              id: 'jamendo-45',
+              title: 'Afterglow',
+              artist: 'Aurel Artist',
+              providerId: 'jamendo',
+              downloadUrl: 'http://example.com/afterglow.mp3',
+              downloadAllowed: true,
+            ),
+          ],
+        );
 
-      await expectLater(
-        createCatalog().prepareTrackForDownload(primary),
-        throwsA(isA<CatalogPlaybackException>()),
-      );
-    });
+        await expectLater(
+          createCatalog().prepareTrackForDownload(primary),
+          throwsA(isA<CatalogPlaybackException>()),
+        );
+      },
+    );
   });
 }

@@ -16,8 +16,12 @@ Track track({
     providerId: 'internet_archive',
     providerName: 'Internet Archive',
     recordingMbid: mbid,
-    streamUrl: playable ? 'https://archive.org/download/aurel-test/$id.mp3' : '',
-    downloadUrl: playable ? 'https://archive.org/download/aurel-test/$id.mp3' : '',
+    streamUrl: playable
+        ? 'https://archive.org/download/aurel-test/$id.mp3'
+        : '',
+    downloadUrl: playable
+        ? 'https://archive.org/download/aurel-test/$id.mp3'
+        : '',
     sourceUrl: 'https://archive.org/details/aurel-test',
     licenseName: 'CC BY 4.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
@@ -52,15 +56,27 @@ void main() {
         }, page: 1),
         isTrue,
       );
-      expect(pagination.hasMore({'Internet Archive': const []}, page: 2), isFalse);
+      expect(
+        pagination.hasMore({'Internet Archive': const []}, page: 2),
+        isFalse,
+      );
     });
 
     test('stops when the provider repeats an earlier full page', () {
       final firstPage = [track(id: 'a1'), track(id: 'a2')];
 
-      expect(pagination.hasMore({'Internet Archive': firstPage}, page: 0), isTrue);
-      expect(pagination.hasMore({'Internet Archive': firstPage}, page: 1), isFalse);
-      expect(pagination.hasMore({'Internet Archive': firstPage}, page: 2), isFalse);
+      expect(
+        pagination.hasMore({'Internet Archive': firstPage}, page: 0),
+        isTrue,
+      );
+      expect(
+        pagination.hasMore({'Internet Archive': firstPage}, page: 1),
+        isFalse,
+      );
+      expect(
+        pagination.hasMore({'Internet Archive': firstPage}, page: 2),
+        isFalse,
+      );
     });
 
     test('does not count the same MBID as a new recording', () {
@@ -141,8 +157,14 @@ void main() {
     test('re-fetching a page does not consume its progress twice', () {
       final firstPage = [track(id: 'a1'), track(id: 'a2')];
 
-      expect(pagination.hasMore({'Internet Archive': firstPage}, page: 0), isTrue);
-      expect(pagination.hasMore({'Internet Archive': firstPage}, page: 0), isTrue);
+      expect(
+        pagination.hasMore({'Internet Archive': firstPage}, page: 0),
+        isTrue,
+      );
+      expect(
+        pagination.hasMore({'Internet Archive': firstPage}, page: 0),
+        isTrue,
+      );
       expect(
         pagination.hasMore({
           'Internet Archive': [track(id: 'a3'), track(id: 'a4')],
@@ -154,12 +176,21 @@ void main() {
     test('reset starts a clean discovery session', () {
       final firstPage = [track(id: 'a1'), track(id: 'a2')];
 
-      expect(pagination.hasMore({'Internet Archive': firstPage}, page: 0), isTrue);
-      expect(pagination.hasMore({'Internet Archive': firstPage}, page: 1), isFalse);
+      expect(
+        pagination.hasMore({'Internet Archive': firstPage}, page: 0),
+        isTrue,
+      );
+      expect(
+        pagination.hasMore({'Internet Archive': firstPage}, page: 1),
+        isFalse,
+      );
 
       pagination.reset();
 
-      expect(pagination.hasMore({'Internet Archive': firstPage}, page: 0), isTrue);
+      expect(
+        pagination.hasMore({'Internet Archive': firstPage}, page: 0),
+        isTrue,
+      );
     });
   });
 }

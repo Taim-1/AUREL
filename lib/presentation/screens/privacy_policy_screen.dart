@@ -8,39 +8,48 @@ class PrivacyPolicyScreen extends StatelessWidget {
   static const _sections = <({String title, String body})>[
     (
       title: 'Using AUREL without an account',
-      body: 'You can use AUREL without signing in. Favourites, playlists, listening history and app preferences are stored on this device. They are not uploaded to an AUREL account unless you choose to sign in and use sync.',
+      body:
+          'You can use AUREL without signing in. Favourites, playlists, listening history and app preferences are stored on this device. They are not uploaded to an AUREL account unless you choose to sign in and use sync.',
     ),
     (
       title: 'Account information',
-      body: 'When you create or connect an account, Firebase Authentication manages your sign-in identity. AUREL stores your chosen username and syncs your favourites, playlists, a limited listening history and download-reference metadata through Firestore. AUREL does not upload downloaded audio files or local file paths to Firestore.',
+      body:
+          'When you create or connect an account, Firebase Authentication manages your sign-in identity. AUREL stores your chosen username and syncs your favourites, playlists, a limited listening history and download-reference metadata through Firestore. AUREL does not upload downloaded audio files or local file paths to Firestore.',
     ),
     (
       title: 'Music downloads',
-      body: 'AUREL downloads only full recordings that pass its current provider and item-level licence checks. Completed files are stored in the private app storage on this device. Downloads are not included in cloud sync. Signing out or deleting your account does not remove files already saved on this device; remove them from Downloads separately.',
+      body:
+          'AUREL downloads only full recordings that pass its current provider and item-level licence checks. Completed files are stored in the private app storage on this device. Downloads are not included in cloud sync. Signing out or deleting your account does not remove files already saved on this device; remove them from Downloads separately.',
     ),
     (
       title: 'Music catalogue requests',
-      body: 'When you search or browse, AUREL sends the relevant query to the catalogue services currently enabled in the build. These can include Internet Archive, Wikimedia Commons, Openverse, MusicBrainz, ListenBrainz and optional Last.fm metadata. Those services may receive ordinary request information such as your IP address, request time and search terms under their own privacy policies. AUREL does not send your Firebase password or downloaded audio to catalogue providers.',
+      body:
+          'When you search or browse, AUREL sends the relevant query to the catalogue services currently enabled in the build. These can include Internet Archive, Wikimedia Commons, Openverse, MusicBrainz, ListenBrainz and optional Last.fm metadata. Those services may receive ordinary request information such as your IP address, request time and search terms under their own privacy policies. AUREL does not send your Firebase password or downloaded audio to catalogue providers.',
     ),
     (
       title: 'Lyrics',
-      body: 'Licensed lyrics are an optional feature. When you add your own lyrics-service API key, AUREL stores it in Android secure storage on this device and sends track-matching requests to the configured lyrics provider. Lyrics are cached in memory for the current app session; they are not included in account sync.',
+      body:
+          'Licensed lyrics are an optional feature. When you add your own lyrics-service API key, AUREL stores it in Android secure storage on this device and sends track-matching requests to the configured lyrics provider. Lyrics are cached in memory for the current app session; they are not included in account sync.',
     ),
     (
       title: 'Credentials and security',
-      body: 'Firebase sign-in credentials are handled by Firebase Authentication. Optional lyrics credentials are stored using Android secure storage. AUREL does not intentionally place private API keys or passwords in the Git repository or cloud music catalogue.',
+      body:
+          'Firebase sign-in credentials are handled by Firebase Authentication. Optional lyrics credentials are stored using Android secure storage. AUREL does not intentionally place private API keys or passwords in the Git repository or cloud music catalogue.',
     ),
     (
       title: 'Account deletion',
-      body: 'Use Account & Sync → Delete AUREL account. AUREL asks you to re-authenticate, removes the account profile and known library documents from Firestore, then requests deletion of the Firebase Authentication account. Device-owned downloads remain on the phone. If the sign-in provider cannot complete deletion, AUREL explains that the cloud library has already been removed and lets you retry the account deletion.',
+      body:
+          'Use Account & Sync → Delete AUREL account. AUREL asks you to re-authenticate, removes the account profile and known library documents from Firestore, then requests deletion of the Firebase Authentication account. Device-owned downloads remain on the phone. If the sign-in provider cannot complete deletion, AUREL explains that the cloud library has already been removed and lets you retry the account deletion.',
     ),
     (
       title: 'Retention and your choices',
-      body: 'Device-only library data remains until you remove it, clear app data or uninstall AUREL. Account data remains associated with your account until you delete it. Firebase and catalogue providers may retain operational records or backups according to their own published policies. You can use AUREL without account sync, remove optional credentials in Settings, remove downloads in the Downloads screen, or delete your account.',
+      body:
+          'Device-only library data remains until you remove it, clear app data or uninstall AUREL. Account data remains associated with your account until you delete it. Firebase and catalogue providers may retain operational records or backups according to their own published policies. You can use AUREL without account sync, remove optional credentials in Settings, remove downloads in the Downloads screen, or delete your account.',
     ),
     (
       title: 'Third-party services',
-      body: 'AUREL is independent of the music catalogue providers and is not endorsed by them. Each provider has its own terms, licence rules and privacy policy. Source and creator attribution is shown in track information when required. AUREL only enables playback when the same full recording also passes its download eligibility checks.',
+      body:
+          'AUREL is independent of the music catalogue providers and is not endorsed by them. Each provider has its own terms, licence rules and privacy policy. Source and creator attribution is shown in track information when required. AUREL only enables playback when the same full recording also passes its download eligibility checks.',
     ),
   ];
 

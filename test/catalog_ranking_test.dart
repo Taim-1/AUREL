@@ -68,10 +68,7 @@ Track track({
 void main() {
   group('CatalogRanking', () {
     test('keeps the agreed playable provider priority order', () {
-      const ordered = [
-        'internet_archive',
-        'wikimedia_commons',
-      ];
+      const ordered = ['internet_archive', 'wikimedia_commons'];
 
       for (var index = 0; index < ordered.length - 1; index++) {
         expect(
@@ -133,18 +130,17 @@ void main() {
         artwork: 'https://img.example/art.jpg',
         album: 'Album',
       );
-      final sparse = track(id: 'sparse', provider: 'internet_archive', duration: 0);
+      final sparse = track(
+        id: 'sparse',
+        provider: 'internet_archive',
+        duration: 0,
+      );
 
       expect(CatalogRanking.compare(rich, sparse), lessThan(0));
     });
 
     test('metadata-only sources follow their explicit fallback order', () {
-      const ordered = [
-        'openverse',
-        'lastfm',
-        'listenbrainz',
-        'musicbrainz',
-      ];
+      const ordered = ['openverse', 'lastfm', 'listenbrainz', 'musicbrainz'];
 
       for (var index = 0; index < ordered.length - 1; index++) {
         expect(
@@ -165,7 +161,10 @@ void main() {
           popularityTier: 2,
           popularityRank: 1,
         );
-        final unscoredTrack = track(id: 'long-tail', provider: 'internet_archive');
+        final unscoredTrack = track(
+          id: 'long-tail',
+          provider: 'internet_archive',
+        );
 
         expect(
           CatalogRanking.compareForDisplay(knownHit, unscoredTrack),

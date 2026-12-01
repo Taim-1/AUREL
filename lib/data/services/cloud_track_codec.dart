@@ -61,10 +61,12 @@ class CloudTrackCodec {
       orElse: () => null,
     );
     final selectedSource = source;
-    final canPersistDownload = selectedSource != null &&
+    final canPersistDownload =
+        selectedSource != null &&
         _approvedDownloadProviders.contains(selectedSource.providerId) &&
         selectedSource.canDownloadDirectly;
-    final canPersistPlayback = canPersistDownload &&
+    final canPersistPlayback =
+        canPersistDownload &&
         selectedSource.canPlay &&
         _safePublicUrl(selectedSource.streamUrl).isNotEmpty &&
         _safePublicUrl(selectedSource.downloadUrl).isNotEmpty;
@@ -88,15 +90,14 @@ class CloudTrackCodec {
     base['downloadUrl'] = canPersistDownload
         ? _safePublicUrl(selectedSource.downloadUrl)
         : '';
-    base['downloadAllowed'] = canPersistDownload &&
+    base['downloadAllowed'] =
+        canPersistDownload &&
         _safePublicUrl(selectedSource.downloadUrl).isNotEmpty;
     base['licenseUrl'] = canPersistDownload
         ? _safeLicenseUrl(selectedSource.licenseUrl)
         : '';
-    base['licenseName'] =
-        canPersistDownload ? selectedSource.licenseName : '';
-    base['attribution'] =
-        canPersistDownload ? selectedSource.attribution : '';
+    base['licenseName'] = canPersistDownload ? selectedSource.licenseName : '';
+    base['attribution'] = canPersistDownload ? selectedSource.attribution : '';
     base['sourceUrl'] = canPersistDownload
         ? _safePublicUrl(selectedSource.sourceUrl)
         : '';

@@ -54,8 +54,10 @@ void main() {
       providerName: 'Wikimedia Commons',
       title: 'Midnight Avenue',
       artist: 'Aurel Ensemble',
-      streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
-      downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+      streamUrl:
+          'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+      downloadUrl:
+          'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
       downloadAllowed: true,
       sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
       licenseName: 'CC BY-SA 4.0',
@@ -69,8 +71,10 @@ void main() {
       providerName: 'Wikimedia Commons',
       title: 'Midnight Avenue',
       artist: 'Aurel Ensemble',
-      streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
-      downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+      streamUrl:
+          'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+      downloadUrl:
+          'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
       downloadAllowed: true,
       sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
       licenseName: 'CC BY-SA 4.0',
@@ -204,8 +208,10 @@ void main() {
         providerName: 'Wikimedia Commons',
         title: 'Quiet Horizon',
         artist: 'Aurel Ensemble',
-        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
-        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
         downloadAllowed: true,
         sourceUrl: 'https://commons.wikimedia.org/wiki/File:quiet-horizon.ogg',
         licenseName: 'CC BY 4.0',
@@ -236,8 +242,10 @@ void main() {
         providerName: 'Wikimedia Commons',
         title: 'Quiet Horizon',
         artist: 'Aurel Ensemble',
-        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
-        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
         downloadAllowed: true,
         sourceUrl: 'https://commons.wikimedia.org/wiki/File:quiet-horizon.ogg',
         licenseName: 'CC BY 4.0',
@@ -256,10 +264,9 @@ void main() {
       );
 
       expect(selected.isLocal, isTrue);
-      expect(
-        selected.alternatives.map((item) => item.providerId).toSet(),
-        {'wikimedia_commons'},
-      );
+      expect(selected.alternatives.map((item) => item.providerId).toSet(), {
+        'wikimedia_commons',
+      });
       expect(selected.alternatives, hasLength(1));
     });
 
@@ -270,8 +277,10 @@ void main() {
         providerName: 'Wikimedia Commons',
         title: 'Midnight Avenue (Live)',
         artist: 'Aurel Ensemble',
-        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/live.ogg',
-        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/live.ogg',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/live.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/live.ogg',
         downloadAllowed: true,
         sourceUrl: 'https://commons.wikimedia.org/wiki/File:Live.ogg',
         licenseName: 'CC BY 4.0',
@@ -287,41 +296,39 @@ void main() {
       );
     });
 
-    test(
-      'local download metadata fills gaps without changing its identity',
-      () {
-        final sparseDownload = recording(
-          id: 'download-53',
-          providerId: 'wikimedia_commons',
-          providerName: 'Wikimedia Commons',
-          title: 'Midnight Avenue',
-          artist: 'Aurel Ensemble',
-          streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
-          downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
-          downloadAllowed: true,
-          sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
-          licenseName: 'CC BY-SA 4.0',
-          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
-          localPath:
-              '/data/user/0/com.aurel.aurel/files/AUREL Downloads/53.mp3',
-          isDownloaded: true,
-          durationMs: 0,
-          recordingId: 'USABC2600001',
-        );
+    test('local download metadata fills gaps without changing its identity', () {
+      final sparseDownload = recording(
+        id: 'download-53',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
+        title: 'Midnight Avenue',
+        artist: 'Aurel Ensemble',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/midnight.ogg',
+        downloadAllowed: true,
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Midnight.ogg',
+        licenseName: 'CC BY-SA 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+        localPath: '/data/user/0/com.aurel.aurel/files/AUREL Downloads/53.mp3',
+        isDownloaded: true,
+        durationMs: 0,
+        recordingId: 'USABC2600001',
+      );
 
-        final selected = LocalTrackPriority.preferLocalCopy(onlineCommons, [
-          sparseDownload,
-        ]);
+      final selected = LocalTrackPriority.preferLocalCopy(onlineCommons, [
+        sparseDownload,
+      ]);
 
-        expect(selected.id, 'download-53');
-        expect(selected.isLocal, isTrue);
-        expect(selected.title, 'Midnight Avenue');
-        expect(selected.artist, 'Aurel Ensemble');
-        expect(selected.durationMs, 180000);
-        expect(selected.recordingId, 'USABC2600001');
-        expect(selected.matchedSources, contains('Wikimedia Commons'));
-      },
-    );
+      expect(selected.id, 'download-53');
+      expect(selected.isLocal, isTrue);
+      expect(selected.title, 'Midnight Avenue');
+      expect(selected.artist, 'Aurel Ensemble');
+      expect(selected.durationMs, 180000);
+      expect(selected.recordingId, 'USABC2600001');
+      expect(selected.matchedSources, contains('Wikimedia Commons'));
+    });
 
     test('keeps ISRCs from both local and online fallback alternatives', () {
       final localAlternative = recording(
@@ -382,10 +389,9 @@ void main() {
         [savedDownload],
       );
 
-      expect(
-        selected.alternatives.map((track) => track.providerId).toList(),
-        ['wikimedia_commons'],
-      );
+      expect(selected.alternatives.map((track) => track.providerId).toList(), [
+        'wikimedia_commons',
+      ]);
     });
   });
 }

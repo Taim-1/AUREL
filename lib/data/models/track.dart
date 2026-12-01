@@ -830,7 +830,8 @@ bool _isReusableCreativeCommonsLicense(String name, String url) {
       .where((part) => part.isNotEmpty)
       .toList(growable: false);
   final normalizedName = name.trim().toLowerCase();
-  if (segments.length != 3 || !RegExp(r'^[0-9]+(?:\.[0-9]+)*$').hasMatch(segments[2])) {
+  if (segments.length != 3 ||
+      !RegExp(r'^[0-9]+(?:\.[0-9]+)*$').hasMatch(segments[2])) {
     return false;
   }
 

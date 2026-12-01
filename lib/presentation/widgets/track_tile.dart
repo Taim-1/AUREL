@@ -36,20 +36,17 @@ class TrackTile extends StatelessWidget {
     }
 
     try {
-      final opened = await launchUrl(
-        uri,
-        mode: LaunchMode.externalApplication,
-      );
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
       if (!opened && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open the $label.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open the $label.')));
       }
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not open the $label.')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not open the $label.')));
       }
     }
   }
@@ -98,7 +95,8 @@ class TrackTile extends StatelessWidget {
                   height: 1.5,
                 ),
               ),
-              if (track.licenseUrl.isNotEmpty || track.sourceUrl.isNotEmpty) ...[
+              if (track.licenseUrl.isNotEmpty ||
+                  track.sourceUrl.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 9,
@@ -151,13 +149,9 @@ class TrackTile extends StatelessWidget {
       if (controller.isDownloading(track)) return;
       final error = await controller.downloadTrack(track);
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              error ?? 'Downloaded to AUREL',
-            ),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(error ?? 'Downloaded to AUREL')));
       }
       return;
     }
@@ -379,9 +373,9 @@ class TrackTile extends StatelessWidget {
                   final error = await controller.downloadTrack(track);
                   if (!context.mounted) return;
                   if (error != null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(error)),
-                    );
+                    ScaffoldMessenger.of(
+                      context,
+                    ).showSnackBar(SnackBar(content: Text(error)));
                   }
                 },
                 icon: const Icon(
@@ -429,7 +423,8 @@ class TrackTile extends StatelessWidget {
                     value: '__remove_download__',
                     child: Text('Remove download'),
                   )
-                else if (!isDownloading && controller.hasDownloadableSource(track))
+                else if (!isDownloading &&
+                    controller.hasDownloadableSource(track))
                   const PopupMenuItem<String>(
                     value: '__download__',
                     child: Text('Download for offline'),

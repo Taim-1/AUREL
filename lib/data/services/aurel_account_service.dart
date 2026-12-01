@@ -83,9 +83,7 @@ class AurelAccountService {
 
   Future<void> initialize() async {
     userName = await _preferences.getString(_usernameKey) ?? 'Music Lover';
-    _pendingDeletionUid = await _preferences.getString(
-      _pendingDeletionUidKey,
-    );
+    _pendingDeletionUid = await _preferences.getString(_pendingDeletionUidKey);
 
     if (_apiKey.isEmpty ||
         _appId.isEmpty ||

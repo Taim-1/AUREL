@@ -78,10 +78,10 @@ class MusicCatalogService {
   }
 
   /// Whether this recording has an eligible source that is permitted to play.
-  bool hasPlayableSource(Track track) =>
-      <Track>[track, ...track.alternatives].any(
-        (candidate) => _isProviderEnabled(candidate) && candidate.canPlay,
-      );
+  bool hasPlayableSource(Track track) => <Track>[
+    track,
+    ...track.alternatives,
+  ].any((candidate) => _isProviderEnabled(candidate) && candidate.canPlay);
 
   /// Whether this recording has an eligible source for a full offline copy.
   bool hasDownloadableSource(Track track) =>
@@ -363,10 +363,7 @@ class MusicCatalogService {
     final candidates = <Track>[
       track,
       ...track.alternatives,
-    ].where(
-      (candidate) =>
-          _isProviderEnabled(candidate) && candidate.canPlay,
-    );
+    ].where((candidate) => _isProviderEnabled(candidate) && candidate.canPlay);
 
     Object? lastError;
     final attemptedSources = <String>{};
@@ -409,10 +406,7 @@ class MusicCatalogService {
   /// streaming eligibility. Some providers permit downloads for tracks that
   /// are not available as live streams.
   Future<Track> prepareTrackForDownload(Track track) async {
-    final candidates = <Track>[
-      track,
-      ...track.alternatives,
-    ].where(
+    final candidates = <Track>[track, ...track.alternatives].where(
       (candidate) =>
           _isProviderEnabled(candidate) && candidate.canDownloadDirectly,
     );

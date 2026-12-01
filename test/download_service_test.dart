@@ -9,201 +9,208 @@ import 'package:aurel/data/services/download_service.dart';
 
 void main() {
   group('download-first storage policy', () {
+    test('rejects a URL without an approved provider and permission', () async {
+      final sandbox = await Directory.systemTemp.createTemp(
+        'aurel-stream-only-',
+      );
+      addTearDown(() => sandbox.delete(recursive: true));
+      final documents = Directory('${sandbox.path}/documents');
+      await documents.create(recursive: true);
+      final service = DownloadService(
+        documentsDirectoryProvider: () async => documents,
+      );
+      const track = Track(
+        id: 'stream-only-test',
+        title: 'Test recording',
+        artist: 'AUREL Test',
+        streamUrl: 'https://audio.example/track.mp3',
+        downloadUrl: 'https://audio.example/track.mp3',
+        downloadAllowed: true,
+      );
+
+      await expectLater(
+        service.download(track),
+        throwsA(isA<DownloadException>()),
+      );
+      expect(
+        await Directory('${documents.path}/AUREL Downloads').exists(),
+        isFalse,
+      );
+    });
+
     test(
-      'rejects a URL without an approved provider and permission',
+      'downloads an approved recording and keeps it in private storage',
       () async {
         final sandbox = await Directory.systemTemp.createTemp(
-          'aurel-stream-only-',
+          'aurel-download-success-',
         );
         addTearDown(() => sandbox.delete(recursive: true));
         final documents = Directory('${sandbox.path}/documents');
         await documents.create(recursive: true);
-        final service = DownloadService(
-          documentsDirectoryProvider: () async => documents,
-        );
+
+        final adapter = _AudioRedirectAdapter();
+        final dio = Dio()..httpClientAdapter = adapter;
+        addTearDown(() => dio.close(force: true));
+
         const track = Track(
-          id: 'stream-only-test',
+          id: 'internet-archive-download-test',
           title: 'Test recording',
           artist: 'AUREL Test',
-          streamUrl: 'https://audio.example/track.mp3',
-          downloadUrl: 'https://audio.example/track.mp3',
+          providerId: 'internet_archive',
+          sourceUrl: 'https://archive.org/details/test-recording',
+          streamUrl: 'https://archive.org/download/test-recording/test.ogg',
+          downloadUrl: 'https://archive.org/download/test-recording/test.ogg',
+          licenseName: 'CC BY-SA 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
           downloadAllowed: true,
+          playbackHeaders: {'x-api-key': 'temporary-key'},
+        );
+
+        final service = DownloadService(
+          dio: dio,
+          documentsDirectoryProvider: () async => documents,
+        );
+        final saved = await service.download(track);
+
+        expect(saved.isDownloaded, isTrue);
+        expect(saved.isLocal, isTrue);
+        expect(saved.canPlay, isTrue);
+        expect(saved.localPath, contains('AUREL Downloads'));
+        expect(await File(saved.localPath!).exists(), isTrue);
+        expect(adapter.requests, hasLength(2));
+        expect(adapter.requests.first.headers['x-api-key'], 'temporary-key');
+        expect(adapter.requests.last.headers['x-api-key'], isNull);
+      },
+    );
+
+    test(
+      'rejects partial HTTP responses and removes incomplete audio',
+      () async {
+        final sandbox = await Directory.systemTemp.createTemp(
+          'aurel-download-partial-response-',
+        );
+        addTearDown(() => sandbox.delete(recursive: true));
+        final documents = Directory('${sandbox.path}/documents');
+        await documents.create(recursive: true);
+
+        final adapter = _AudioRedirectAdapter(finalStatusCode: 206);
+        final dio = Dio()..httpClientAdapter = adapter;
+        addTearDown(() => dio.close(force: true));
+
+        const track = Track(
+          id: 'internet-archive-partial-response',
+          title: 'Partial response',
+          artist: 'AUREL Test',
+          providerId: 'internet_archive',
+          sourceUrl: 'https://archive.org/details/test-recording',
+          streamUrl: 'https://archive.org/download/test-recording/test.ogg',
+          downloadUrl: 'https://archive.org/download/test-recording/test.ogg',
+          licenseName: 'CC BY 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          downloadAllowed: true,
+        );
+        final service = DownloadService(
+          dio: dio,
+          documentsDirectoryProvider: () async => documents,
         );
 
         await expectLater(
           service.download(track),
           throwsA(isA<DownloadException>()),
         );
-        expect(
-          await Directory('${documents.path}/AUREL Downloads').exists(),
-          isFalse,
-        );
+
+        expect(adapter.requests, hasLength(2));
+        final files = Directory('${documents.path}/AUREL Downloads');
+        expect(await files.list().toList(), isEmpty);
       },
     );
 
-    test('downloads an approved recording and keeps it in private storage', () async {
-      final sandbox = await Directory.systemTemp.createTemp(
-        'aurel-download-success-',
-      );
-      addTearDown(() => sandbox.delete(recursive: true));
-      final documents = Directory('${sandbox.path}/documents');
-      await documents.create(recursive: true);
+    test(
+      'rejects a response smaller than its declared content length',
+      () async {
+        final sandbox = await Directory.systemTemp.createTemp(
+          'aurel-download-truncated-response-',
+        );
+        addTearDown(() => sandbox.delete(recursive: true));
+        final documents = Directory('${sandbox.path}/documents');
+        await documents.create(recursive: true);
 
-      final adapter = _AudioRedirectAdapter();
-      final dio = Dio()..httpClientAdapter = adapter;
-      addTearDown(() => dio.close(force: true));
+        final adapter = _AudioRedirectAdapter(declaredContentLength: '4096');
+        final dio = Dio()..httpClientAdapter = adapter;
+        addTearDown(() => dio.close(force: true));
 
-      const track = Track(
-        id: 'internet-archive-download-test',
-        title: 'Test recording',
-        artist: 'AUREL Test',
-        providerId: 'internet_archive',
-        sourceUrl: 'https://archive.org/details/test-recording',
-        streamUrl:
-            'https://archive.org/download/test-recording/test.ogg',
-        downloadUrl:
-            'https://archive.org/download/test-recording/test.ogg',
-        licenseName: 'CC BY-SA 4.0',
-        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
-        downloadAllowed: true,
-        playbackHeaders: {'x-api-key': 'temporary-key'},
-      );
+        const track = Track(
+          id: 'internet-archive-truncated-response',
+          title: 'Truncated response',
+          artist: 'AUREL Test',
+          providerId: 'internet_archive',
+          sourceUrl: 'https://archive.org/details/test-recording',
+          streamUrl: 'https://archive.org/download/test-recording/test.ogg',
+          downloadUrl: 'https://archive.org/download/test-recording/test.ogg',
+          licenseName: 'CC BY 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          downloadAllowed: true,
+        );
+        final service = DownloadService(
+          dio: dio,
+          documentsDirectoryProvider: () async => documents,
+        );
 
-      final service = DownloadService(
-        dio: dio,
-        documentsDirectoryProvider: () async => documents,
-      );
-      final saved = await service.download(track);
+        await expectLater(
+          service.download(track),
+          throwsA(isA<DownloadException>()),
+        );
 
-      expect(saved.isDownloaded, isTrue);
-      expect(saved.isLocal, isTrue);
-      expect(saved.canPlay, isTrue);
-      expect(saved.localPath, contains('AUREL Downloads'));
-      expect(await File(saved.localPath!).exists(), isTrue);
-      expect(adapter.requests, hasLength(2));
-      expect(adapter.requests.first.headers['x-api-key'], 'temporary-key');
-      expect(adapter.requests.last.headers['x-api-key'], isNull);
-    });
+        final files = Directory('${documents.path}/AUREL Downloads');
+        expect(await files.list().toList(), isEmpty);
+      },
+    );
 
-    test('rejects partial HTTP responses and removes incomplete audio', () async {
-      final sandbox = await Directory.systemTemp.createTemp(
-        'aurel-download-partial-response-',
-      );
-      addTearDown(() => sandbox.delete(recursive: true));
-      final documents = Directory('${sandbox.path}/documents');
-      await documents.create(recursive: true);
+    test(
+      'rejects HTTPS redirects to unrelated hosts and removes partial audio',
+      () async {
+        final sandbox = await Directory.systemTemp.createTemp(
+          'aurel-download-untrusted-redirect-',
+        );
+        addTearDown(() => sandbox.delete(recursive: true));
+        final documents = Directory('${sandbox.path}/documents');
+        await documents.create(recursive: true);
 
-      final adapter = _AudioRedirectAdapter(finalStatusCode: 206);
-      final dio = Dio()..httpClientAdapter = adapter;
-      addTearDown(() => dio.close(force: true));
+        final adapter = _AudioRedirectAdapter(
+          redirectLocation: 'https://cdn.audio.example/track.mp3',
+        );
+        final dio = Dio()..httpClientAdapter = adapter;
+        addTearDown(() => dio.close(force: true));
 
-      const track = Track(
-        id: 'internet-archive-partial-response',
-        title: 'Partial response',
-        artist: 'AUREL Test',
-        providerId: 'internet_archive',
-        sourceUrl: 'https://archive.org/details/test-recording',
-        streamUrl: 'https://archive.org/download/test-recording/test.ogg',
-        downloadUrl: 'https://archive.org/download/test-recording/test.ogg',
-        licenseName: 'CC BY 4.0',
-        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-        downloadAllowed: true,
-      );
-      final service = DownloadService(
-        dio: dio,
-        documentsDirectoryProvider: () async => documents,
-      );
+        const track = Track(
+          id: 'internet-archive-untrusted-redirect',
+          title: 'Test recording',
+          artist: 'AUREL Test',
+          providerId: 'internet_archive',
+          sourceUrl: 'https://archive.org/details/test-recording',
+          streamUrl: 'https://archive.org/download/test-recording/test.mp3',
+          downloadUrl: 'https://archive.org/download/test-recording/test.mp3',
+          licenseName: 'CC BY 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          downloadAllowed: true,
+        );
 
-      await expectLater(
-        service.download(track),
-        throwsA(isA<DownloadException>()),
-      );
+        final service = DownloadService(
+          dio: dio,
+          documentsDirectoryProvider: () async => documents,
+        );
 
-      expect(adapter.requests, hasLength(2));
-      final files = Directory('${documents.path}/AUREL Downloads');
-      expect(await files.list().toList(), isEmpty);
-    });
+        await expectLater(
+          service.download(track),
+          throwsA(isA<DownloadException>()),
+        );
 
-    test('rejects a response smaller than its declared content length', () async {
-      final sandbox = await Directory.systemTemp.createTemp(
-        'aurel-download-truncated-response-',
-      );
-      addTearDown(() => sandbox.delete(recursive: true));
-      final documents = Directory('${sandbox.path}/documents');
-      await documents.create(recursive: true);
-
-      final adapter = _AudioRedirectAdapter(declaredContentLength: '4096');
-      final dio = Dio()..httpClientAdapter = adapter;
-      addTearDown(() => dio.close(force: true));
-
-      const track = Track(
-        id: 'internet-archive-truncated-response',
-        title: 'Truncated response',
-        artist: 'AUREL Test',
-        providerId: 'internet_archive',
-        sourceUrl: 'https://archive.org/details/test-recording',
-        streamUrl: 'https://archive.org/download/test-recording/test.ogg',
-        downloadUrl: 'https://archive.org/download/test-recording/test.ogg',
-        licenseName: 'CC BY 4.0',
-        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-        downloadAllowed: true,
-      );
-      final service = DownloadService(
-        dio: dio,
-        documentsDirectoryProvider: () async => documents,
-      );
-
-      await expectLater(
-        service.download(track),
-        throwsA(isA<DownloadException>()),
-      );
-
-      final files = Directory('${documents.path}/AUREL Downloads');
-      expect(await files.list().toList(), isEmpty);
-    });
-
-    test('rejects HTTPS redirects to unrelated hosts and removes partial audio', () async {
-      final sandbox = await Directory.systemTemp.createTemp(
-        'aurel-download-untrusted-redirect-',
-      );
-      addTearDown(() => sandbox.delete(recursive: true));
-      final documents = Directory('${sandbox.path}/documents');
-      await documents.create(recursive: true);
-
-      final adapter = _AudioRedirectAdapter(
-        redirectLocation: 'https://cdn.audio.example/track.mp3',
-      );
-      final dio = Dio()..httpClientAdapter = adapter;
-      addTearDown(() => dio.close(force: true));
-
-      const track = Track(
-        id: 'internet-archive-untrusted-redirect',
-        title: 'Test recording',
-        artist: 'AUREL Test',
-        providerId: 'internet_archive',
-        sourceUrl: 'https://archive.org/details/test-recording',
-        streamUrl: 'https://archive.org/download/test-recording/test.mp3',
-        downloadUrl: 'https://archive.org/download/test-recording/test.mp3',
-        licenseName: 'CC BY 4.0',
-        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-        downloadAllowed: true,
-      );
-
-      final service = DownloadService(
-        dio: dio,
-        documentsDirectoryProvider: () async => documents,
-      );
-
-      await expectLater(
-        service.download(track),
-        throwsA(isA<DownloadException>()),
-      );
-
-      expect(adapter.requests, hasLength(1));
-      final files = Directory('${documents.path}/AUREL Downloads');
-      expect(await files.exists(), isTrue);
-      expect(await files.list().toList(), isEmpty);
-    });
+        expect(adapter.requests, hasLength(1));
+        final files = Directory('${documents.path}/AUREL Downloads');
+        expect(await files.exists(), isTrue);
+        expect(await files.list().toList(), isEmpty);
+      },
+    );
 
     test('removes only the legacy AUREL-managed download folder', () async {
       final sandbox = await Directory.systemTemp.createTemp(
@@ -296,8 +303,10 @@ void main() {
         artist: 'AUREL Artist',
         providerId: 'wikimedia_commons',
         providerName: 'Wikimedia Commons',
-        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/$id.ogg',
-        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/$id.ogg',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/$id.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/$id.ogg',
         downloadAllowed: true,
         sourceUrl: 'https://commons.wikimedia.org/wiki/File:$id.ogg',
         licenseName: 'CC BY-SA 4.0',
@@ -474,28 +483,31 @@ void main() {
       );
     });
 
-    test('rejects unrelated hosts, lookalike domains and nonstandard ports', () {
-      for (final url in [
-        'https://cdn.audio.example/audio.mp3',
-        'https://archive.org.attacker.example/audio.mp3',
-        'https://archive.org:8443/download/item/audio.mp3',
-        'http://archive.org/download/item/audio.mp3',
-      ]) {
-        expect(
-          isAllowedProviderDownloadUri(internetArchiveTrack, Uri.parse(url)),
-          isFalse,
-          reason: url,
-        );
-      }
+    test(
+      'rejects unrelated hosts, lookalike domains and nonstandard ports',
+      () {
+        for (final url in [
+          'https://cdn.audio.example/audio.mp3',
+          'https://archive.org.attacker.example/audio.mp3',
+          'https://archive.org:8443/download/item/audio.mp3',
+          'http://archive.org/download/item/audio.mp3',
+        ]) {
+          expect(
+            isAllowedProviderDownloadUri(internetArchiveTrack, Uri.parse(url)),
+            isFalse,
+            reason: url,
+          );
+        }
 
-      expect(
-        isAllowedProviderDownloadUri(
-          commonsTrack,
-          Uri.parse('https://cdn.audio.example/audio.ogg'),
-        ),
-        isFalse,
-      );
-    });
+        expect(
+          isAllowedProviderDownloadUri(
+            commonsTrack,
+            Uri.parse('https://cdn.audio.example/audio.ogg'),
+          ),
+          isFalse,
+        );
+      },
+    );
 
     test('unknown providers cannot download from arbitrary HTTPS hosts', () {
       const unknownTrack = Track(
@@ -658,7 +670,6 @@ void main() {
   });
 }
 
-
 class _AudioRedirectAdapter implements HttpClientAdapter {
   _AudioRedirectAdapter({
     this.redirectLocation =
@@ -699,8 +710,7 @@ class _AudioRedirectAdapter implements HttpClientAdapter {
         Headers.contentLengthHeader: [
           declaredContentLength ?? signature.length.toString(),
         ],
-        if (finalStatusCode == 206)
-          'content-range': ['bytes 0-63/4096'],
+        if (finalStatusCode == 206) 'content-range': ['bytes 0-63/4096'],
       },
     );
   }

@@ -4,17 +4,18 @@ import '../../models/track.dart';
 
 class OpenverseService {
   OpenverseService({Dio? dio})
-      : _dio = dio ??
-            Dio(
-              BaseOptions(
-                baseUrl: 'https://api.openverse.org/v1/',
-                connectTimeout: const Duration(seconds: 12),
-                receiveTimeout: const Duration(seconds: 25),
-                sendTimeout: const Duration(seconds: 12),
-                responseType: ResponseType.json,
-                headers: const {'Accept': 'application/json'},
-              ),
-            );
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://api.openverse.org/v1/',
+              connectTimeout: const Duration(seconds: 12),
+              receiveTimeout: const Duration(seconds: 25),
+              sendTimeout: const Duration(seconds: 12),
+              responseType: ResponseType.json,
+              headers: const {'Accept': 'application/json'},
+            ),
+          );
 
   final Dio _dio;
   static const _permittedLicenses = 'by,by-sa,cc0,pdm';
@@ -55,11 +56,7 @@ class OpenverseService {
       // their media URLs as playable or downloadable.
       return raw
           .whereType<Map>()
-          .map(
-            (item) => Track.fromOpenverse(
-              Map<String, dynamic>.from(item),
-            ),
-          )
+          .map((item) => Track.fromOpenverse(Map<String, dynamic>.from(item)))
           .toList(growable: false);
     } on DioException catch (error) {
       if (error.type == DioExceptionType.cancel) rethrow;
@@ -68,8 +65,8 @@ class OpenverseService {
         status == 429
             ? 'Open music search is busy. Try again shortly.'
             : status == 401 || status == 403
-                ? 'Open music access is not configured for this request.'
-                : 'The open music catalogue could not be reached. Check your connection.',
+            ? 'Open music access is not configured for this request.'
+            : 'The open music catalogue could not be reached. Check your connection.',
       );
     }
   }

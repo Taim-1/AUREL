@@ -85,8 +85,8 @@ class DownloadService {
             receiveTimeout: const Duration(minutes: 5),
             sendTimeout: const Duration(seconds: 30),
             // Never forward source credentials to a different redirect host.
-            headers: currentUri.host.toLowerCase() ==
-                    initialUri.host.toLowerCase()
+            headers:
+                currentUri.host.toLowerCase() == initialUri.host.toLowerCase()
                 ? track.playbackHeaders
                 : const <String, String>{},
             validateStatus: (status) => status != null && status < 500,
@@ -178,20 +178,14 @@ class DownloadService {
       );
       final savedFile = await temporaryFile.rename(destination.path);
       final canonicalPath = await savedFile.resolveSymbolicLinks();
-      if (!isWithinAurelDownloadsDirectory(
-        canonicalPath,
-        resolvedDirectory,
-      )) {
+      if (!isWithinAurelDownloadsDirectory(canonicalPath, resolvedDirectory)) {
         await File(canonicalPath).delete();
         throw const DownloadException(
           'The downloaded file could not be stored in AUREL private storage.',
         );
       }
 
-      return track.copyWith(
-        isDownloaded: true,
-        localPath: canonicalPath,
-      );
+      return track.copyWith(isDownloaded: true, localPath: canonicalPath);
     } catch (error) {
       if (await temporaryFile.exists()) {
         try {

@@ -1005,8 +1005,7 @@ class AurelController extends ChangeNotifier {
     _notifySafely();
   }
 
-  String _downloadOperationKey(Track track) =>
-      CatalogIdentity.keyOf(track);
+  String _downloadOperationKey(Track track) => CatalogIdentity.keyOf(track);
 
   bool isDownloading(Track track) =>
       _downloadTokens.containsKey(_downloadOperationKey(track));
@@ -1015,9 +1014,7 @@ class AurelController extends ChangeNotifier {
       downloadProgress[_downloadOperationKey(track)];
 
   void cancelDownload(Track track) {
-    _downloadTokens[_downloadOperationKey(track)]?.cancel(
-      'Cancelled by user',
-    );
+    _downloadTokens[_downloadOperationKey(track)]?.cancel('Cancelled by user');
   }
 
   /// Downloads the selected recording only after the catalogue resolves a
@@ -1131,16 +1128,18 @@ class AurelController extends ChangeNotifier {
       await downloads.delete(saved);
     }
     downloadedTracks = downloadedTracks
-        .where((saved) => !matches.any(
-          (removed) => removed.localPath == saved.localPath,
-        ))
+        .where(
+          (saved) =>
+              !matches.any((removed) => removed.localPath == saved.localPath),
+        )
         .toList(growable: false);
 
     // Favourites, history and playlists may still hold an older copy of the
     // downloaded Track model. Remove only its local-file marker so the item
     // returns to its own approved online source instead of a deleted path.
     Track clearLocalReference(Track item) {
-      final isRemovedLocalCopy = item.isDownloaded &&
+      final isRemovedLocalCopy =
+          item.isDownloaded &&
           item.hasLocalPlaybackUri &&
           matches.any((saved) => CatalogIdentity.matches(saved, item));
       return isRemovedLocalCopy

@@ -61,38 +61,35 @@ void main() {
   });
 
   group('Track.fromJamendo', () {
-    test(
-      'keeps Jamendo stream-only results out of the playable library',
-      () {
-        final track = Track.fromJamendo({
-          'id': 'track-1',
-          'name': 'Golden Hour',
-          'artist_name': 'Aurel Artist',
-          'album_name': 'First Light',
-          'audio': 'https://example.com/audio.mp3',
-          'audiodownload': 'https://example.com/download.mp3',
-          'audiodownload_allowed': true,
-          'license_ccurl': 'https://creativecommons.org/licenses/by/4.0/',
-          'duration': 205,
-          'image': 'https://example.com/art.jpg',
-          'isrc': 'USABC2600001',
-        });
+    test('keeps Jamendo stream-only results out of the playable library', () {
+      final track = Track.fromJamendo({
+        'id': 'track-1',
+        'name': 'Golden Hour',
+        'artist_name': 'Aurel Artist',
+        'album_name': 'First Light',
+        'audio': 'https://example.com/audio.mp3',
+        'audiodownload': 'https://example.com/download.mp3',
+        'audiodownload_allowed': true,
+        'license_ccurl': 'https://creativecommons.org/licenses/by/4.0/',
+        'duration': 205,
+        'image': 'https://example.com/art.jpg',
+        'isrc': 'USABC2600001',
+      });
 
-        expect(track.id, 'track-1');
-        expect(track.title, 'Golden Hour');
-        expect(track.artist, 'Aurel Artist');
-        expect(track.album, 'First Light');
-        expect(track.durationMs, 205000);
-        expect(track.artworkUrl, 'https://example.com/art.jpg');
-        expect(track.downloadAllowed, isFalse);
-        expect(track.downloadUrl, isEmpty);
-        expect(track.canDownloadDirectly, isFalse);
-        expect(track.licenseUrl, contains('creativecommons.org'));
-        expect(track.recordingId, 'USABC2600001');
-        expect(track.providerId, 'jamendo');
-        expect(track.canPlay, isFalse);
-      },
-    );
+      expect(track.id, 'track-1');
+      expect(track.title, 'Golden Hour');
+      expect(track.artist, 'Aurel Artist');
+      expect(track.album, 'First Light');
+      expect(track.durationMs, 205000);
+      expect(track.artworkUrl, 'https://example.com/art.jpg');
+      expect(track.downloadAllowed, isFalse);
+      expect(track.downloadUrl, isEmpty);
+      expect(track.canDownloadDirectly, isFalse);
+      expect(track.licenseUrl, contains('creativecommons.org'));
+      expect(track.recordingId, 'USABC2600001');
+      expect(track.providerId, 'jamendo');
+      expect(track.canPlay, isFalse);
+    });
 
     test('rejects non-HTTPS audio URLs as playable streams', () {
       final track = Track.fromJamendo({
@@ -447,7 +444,8 @@ void main() {
           pageId: '98765',
           title: 'Open Piano',
           artist: 'Aurel Composer',
-          mediaUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/open-piano.ogg',
+          mediaUrl:
+              'https://upload.wikimedia.org/wikipedia/commons/a/a0/open-piano.ogg',
           sourceUrl: 'https://commons.wikimedia.org/wiki/File:open-piano.ogg',
           licenseName: 'CC BY-SA',
           licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
@@ -563,8 +561,10 @@ void main() {
         title: 'Saved',
         artist: 'Artist',
         providerId: 'wikimedia_commons',
-        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/saved.ogg',
-        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/saved.ogg',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/saved.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/saved.ogg',
         downloadAllowed: true,
         sourceUrl: 'https://commons.wikimedia.org/wiki/File:Saved.ogg',
         licenseName: 'CC BY-SA 4.0',
@@ -600,24 +600,27 @@ void main() {
       expect(track.canDownloadDirectly, isFalse);
     });
 
-    test('missing provider metadata cannot borrow an approved URL and licence', () {
-      final restored = Track.fromJson({
-        'id': 'unknown-provider-record',
-        'title': 'Unverified recording',
-        'artist': 'AUREL Test',
-        'streamUrl': 'https://archive.org/download/item/audio.mp3',
-        'downloadUrl': 'https://archive.org/download/item/audio.mp3',
-        'sourceUrl': 'https://archive.org/details/item',
-        'licenseName': 'CC BY 4.0',
-        'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/',
-        'downloadAllowed': true,
-      });
+    test(
+      'missing provider metadata cannot borrow an approved URL and licence',
+      () {
+        final restored = Track.fromJson({
+          'id': 'unknown-provider-record',
+          'title': 'Unverified recording',
+          'artist': 'AUREL Test',
+          'streamUrl': 'https://archive.org/download/item/audio.mp3',
+          'downloadUrl': 'https://archive.org/download/item/audio.mp3',
+          'sourceUrl': 'https://archive.org/details/item',
+          'licenseName': 'CC BY 4.0',
+          'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/',
+          'downloadAllowed': true,
+        });
 
-      expect(restored.providerId, 'unknown');
-      expect(restored.providerName, 'Unknown source');
-      expect(restored.canDownloadDirectly, isFalse);
-      expect(restored.canPlay, isFalse);
-    });
+        expect(restored.providerId, 'unknown');
+        expect(restored.providerName, 'Unknown source');
+        expect(restored.canDownloadDirectly, isFalse);
+        expect(restored.canPlay, isFalse);
+      },
+    );
   });
 
   group('AUREL download persistence', () {
@@ -647,8 +650,10 @@ void main() {
           'title': 'AUREL Song',
           'artist': 'AUREL Artist',
           'providerId': 'wikimedia_commons',
-          'streamUrl': 'https://upload.wikimedia.org/wikipedia/commons/a/a0/song.ogg',
-          'downloadUrl': 'https://upload.wikimedia.org/wikipedia/commons/a/a0/song.ogg',
+          'streamUrl':
+              'https://upload.wikimedia.org/wikipedia/commons/a/a0/song.ogg',
+          'downloadUrl':
+              'https://upload.wikimedia.org/wikipedia/commons/a/a0/song.ogg',
           'downloadAllowed': true,
           'sourceUrl': 'https://commons.wikimedia.org/wiki/File:Song.ogg',
           'licenseName': 'CC BY 4.0',
@@ -667,7 +672,8 @@ void main() {
     );
 
     test(
-      'the dedicated downloads parser rejects items without offline rights', () {
+      'the dedicated downloads parser rejects items without offline rights',
+      () {
         expect(
           () => Track.fromDownloadedJson({
             'id': 'unlicensed-download',
@@ -873,46 +879,49 @@ void main() {
     });
   });
   group('Download-first provider and licence safeguards', () {
-    test('provider flags cannot override sources that forbid offline copies', () {
-      const blockedProviders = [
-        'audius',
-        'jamendo',
-        'soundcloud',
-        'spotify',
-        'apple_music',
-        'openverse',
-        'lastfm',
-        'listenbrainz',
-        'musicbrainz',
-      ];
+    test(
+      'provider flags cannot override sources that forbid offline copies',
+      () {
+        const blockedProviders = [
+          'audius',
+          'jamendo',
+          'soundcloud',
+          'spotify',
+          'apple_music',
+          'openverse',
+          'lastfm',
+          'listenbrainz',
+          'musicbrainz',
+        ];
 
-      for (final provider in blockedProviders) {
-        final forged = Track(
-          id: 'forged-$provider',
-          title: 'Forged permission',
-          artist: 'AUREL Test',
-          providerId: provider,
-          streamUrl: 'https://audio.example/full-track.mp3',
-          downloadUrl: 'https://audio.example/full-track.mp3',
-          sourceUrl: 'https://archive.org/details/example',
-          licenseName: 'CC BY 4.0',
-          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-          downloadAllowed: true,
-          isPlayable: true,
-        );
+        for (final provider in blockedProviders) {
+          final forged = Track(
+            id: 'forged-$provider',
+            title: 'Forged permission',
+            artist: 'AUREL Test',
+            providerId: provider,
+            streamUrl: 'https://audio.example/full-track.mp3',
+            downloadUrl: 'https://audio.example/full-track.mp3',
+            sourceUrl: 'https://archive.org/details/example',
+            licenseName: 'CC BY 4.0',
+            licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+            downloadAllowed: true,
+            isPlayable: true,
+          );
 
-        expect(
-          forged.canDownloadDirectly,
-          isFalse,
-          reason: '$provider must not gain download rights from API flags',
-        );
-        expect(
-          forged.canPlay,
-          isFalse,
-          reason: '$provider must not play without an allowed download path',
-        );
-      }
-    });
+          expect(
+            forged.canDownloadDirectly,
+            isFalse,
+            reason: '$provider must not gain download rights from API flags',
+          );
+          expect(
+            forged.canPlay,
+            isFalse,
+            reason: '$provider must not play without an allowed download path',
+          );
+        }
+      },
+    );
 
     test('a local file flag cannot bypass the recording download policy', () {
       const forgedLocal = Track(
@@ -931,23 +940,26 @@ void main() {
       expect(forgedLocal.canPlay, isFalse);
     });
 
-    test('a permitted download URL cannot authorize an unrelated stream host', () {
-      const mismatchedStream = Track(
-        id: 'mismatched-stream-host',
-        title: 'Mismatched stream',
-        artist: 'AUREL Test',
-        providerId: 'internet_archive',
-        streamUrl: 'https://cdn.audio.example/song.mp3',
-        downloadUrl: 'https://archive.org/download/example/song.mp3',
-        sourceUrl: 'https://archive.org/details/example',
-        licenseName: 'CC BY 4.0',
-        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-        downloadAllowed: true,
-      );
+    test(
+      'a permitted download URL cannot authorize an unrelated stream host',
+      () {
+        const mismatchedStream = Track(
+          id: 'mismatched-stream-host',
+          title: 'Mismatched stream',
+          artist: 'AUREL Test',
+          providerId: 'internet_archive',
+          streamUrl: 'https://cdn.audio.example/song.mp3',
+          downloadUrl: 'https://archive.org/download/example/song.mp3',
+          sourceUrl: 'https://archive.org/details/example',
+          licenseName: 'CC BY 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          downloadAllowed: true,
+        );
 
-      expect(mismatchedStream.canDownloadDirectly, isTrue);
-      expect(mismatchedStream.canPlay, isFalse);
-    });
+        expect(mismatchedStream.canDownloadDirectly, isTrue);
+        expect(mismatchedStream.canPlay, isFalse);
+      },
+    );
 
     test('a different file URL cannot borrow the download permission', () {
       const mismatchedFile = Track(
@@ -967,25 +979,26 @@ void main() {
       expect(mismatchedFile.canPlay, isFalse);
     });
 
-    test('rejects an Internet Archive file linked to a different item page', () {
-      const wrongArchiveItem = Track(
-        id: 'wrong-archive-item',
-        title: 'Source item mismatch',
-        artist: 'AUREL Test',
-        providerId: 'internet_archive',
-        streamUrl:
-            'https://archive.org/download/licensed-item/audio.mp3',
-        downloadUrl:
-            'https://archive.org/download/licensed-item/audio.mp3',
-        sourceUrl: 'https://archive.org/details/different-item',
-        licenseName: 'CC BY 4.0',
-        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
-        downloadAllowed: true,
-      );
+    test(
+      'rejects an Internet Archive file linked to a different item page',
+      () {
+        const wrongArchiveItem = Track(
+          id: 'wrong-archive-item',
+          title: 'Source item mismatch',
+          artist: 'AUREL Test',
+          providerId: 'internet_archive',
+          streamUrl: 'https://archive.org/download/licensed-item/audio.mp3',
+          downloadUrl: 'https://archive.org/download/licensed-item/audio.mp3',
+          sourceUrl: 'https://archive.org/details/different-item',
+          licenseName: 'CC BY 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          downloadAllowed: true,
+        );
 
-      expect(wrongArchiveItem.canDownloadDirectly, isFalse);
-      expect(wrongArchiveItem.canPlay, isFalse);
-    });
+        expect(wrongArchiveItem.canDownloadDirectly, isFalse);
+        expect(wrongArchiveItem.canPlay, isFalse);
+      },
+    );
 
     test('rejects a Wikimedia file page for a different media filename', () {
       const wrongCommonsFile = Track(
@@ -997,8 +1010,7 @@ void main() {
             'https://upload.wikimedia.org/wikipedia/commons/a/a0/other-audio.ogg',
         downloadUrl:
             'https://upload.wikimedia.org/wikipedia/commons/a/a0/other-audio.ogg',
-        sourceUrl:
-            'https://commons.wikimedia.org/wiki/File:licensed-audio.ogg',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:licensed-audio.ogg',
         licenseName: 'CC BY 4.0',
         licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
         downloadAllowed: true,
@@ -1077,8 +1089,10 @@ void main() {
         title: 'Mismatched licence',
         artist: 'AUREL Test',
         providerId: 'wikimedia_commons',
-        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
-        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
         sourceUrl: 'https://commons.wikimedia.org/wiki/File:audio.ogg',
         licenseName: 'CC BY-SA 3.0',
         licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
@@ -1097,8 +1111,10 @@ void main() {
         title: 'Non-commercial',
         artist: 'AUREL Test',
         providerId: 'wikimedia_commons',
-        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
-        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
         sourceUrl: 'https://commons.wikimedia.org/wiki/File:audio.ogg',
         licenseName: 'CC BY-NC 4.0',
         licenseUrl: 'https://creativecommons.org/licenses/by-nc/4.0/',
@@ -1122,5 +1138,4 @@ void main() {
       expect(noDerivatives.canDownloadDirectly, isFalse);
     });
   });
-
 }

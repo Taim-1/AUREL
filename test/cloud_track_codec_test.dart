@@ -8,8 +8,10 @@ import 'package:aurel/data/services/cloud_track_codec.dart';
 Track cloudTrack({
   String id = 'commons-42',
   String provider = 'wikimedia_commons',
-  String streamUrl = 'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
-  String downloadUrl = 'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
+  String streamUrl =
+      'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
+  String downloadUrl =
+      'https://upload.wikimedia.org/wikipedia/commons/a/a0/audio.ogg',
   bool playable = true,
   bool downloaded = false,
   String? localPath = '/private/local/audio.mp3',
@@ -76,7 +78,8 @@ void main() {
       final audius = cloudTrack(
         id: 'audius-legacy',
         provider: 'audius',
-        streamUrl: 'https://discoveryprovider.audius.co/v1/tracks/legacy/stream',
+        streamUrl:
+            'https://discoveryprovider.audius.co/v1/tracks/legacy/stream',
         downloadUrl: 'https://audius.co/legacy/download',
       );
       final soundCloud = cloudTrack(
@@ -99,24 +102,27 @@ void main() {
       }
     });
 
-    test('does not persist metadata-only or insecure playback and never uploads local files', () {
-      final metadata = cloudTrack(playable: false);
-      final insecure = cloudTrack(streamUrl: 'http://example.com/audio.mp3');
-      final local = cloudTrack(downloaded: true);
+    test(
+      'does not persist metadata-only or insecure playback and never uploads local files',
+      () {
+        final metadata = cloudTrack(playable: false);
+        final insecure = cloudTrack(streamUrl: 'http://example.com/audio.mp3');
+        final local = cloudTrack(downloaded: true);
 
-      final metadataJson = CloudTrackCodec.toCloudJson(metadata);
-      final insecureJson = CloudTrackCodec.toCloudJson(insecure);
-      final localJson = CloudTrackCodec.toCloudJson(local);
+        final metadataJson = CloudTrackCodec.toCloudJson(metadata);
+        final insecureJson = CloudTrackCodec.toCloudJson(insecure);
+        final localJson = CloudTrackCodec.toCloudJson(local);
 
-      expect(metadataJson['streamUrl'], isEmpty);
-      expect(metadataJson['isPlayable'], isFalse);
-      expect(insecureJson['streamUrl'], isEmpty);
-      expect(insecureJson['isPlayable'], isFalse);
-      expect(localJson['localPath'], isNull);
-      expect(localJson['isDownloaded'], isFalse);
-      expect(localJson['streamUrl'], local.streamUrl);
-      expect(localJson['downloadAllowed'], isTrue);
-    });
+        expect(metadataJson['streamUrl'], isEmpty);
+        expect(metadataJson['isPlayable'], isFalse);
+        expect(insecureJson['streamUrl'], isEmpty);
+        expect(insecureJson['isPlayable'], isFalse);
+        expect(localJson['localPath'], isNull);
+        expect(localJson['isDownloaded'], isFalse);
+        expect(localJson['streamUrl'], local.streamUrl);
+        expect(localJson['downloadAllowed'], isTrue);
+      },
+    );
 
     test('strips signed artwork and source URLs from cloud data', () {
       final track = cloudTrack(

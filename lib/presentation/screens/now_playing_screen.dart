@@ -57,9 +57,7 @@ class NowPlayingScreen extends StatelessWidget {
     if (track == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: const Center(
-          child: Text('Choose a track to start listening.'),
-        ),
+        body: const Center(child: Text('Choose a track to start listening.')),
       );
     }
 
@@ -102,10 +100,7 @@ class NowPlayingScreen extends StatelessWidget {
           IconButton(
             tooltip: 'Sound and playback settings',
             onPressed: () => _showPlaybackSettings(context),
-            icon: const Icon(
-              Icons.tune_rounded,
-              color: AurelColors.champagne,
-            ),
+            icon: const Icon(Icons.tune_rounded, color: AurelColors.champagne),
           ),
         ],
       ),
@@ -175,7 +170,8 @@ class NowPlayingScreen extends StatelessWidget {
                   if (controller.isDownloading(track))
                     IconButton(
                       tooltip: 'Cancel download',
-                      onPressed: (controller.downloadProgressFor(track) ?? 0) >= 1
+                      onPressed:
+                          (controller.downloadProgressFor(track) ?? 0) >= 1
                           ? null
                           : () => controller.cancelDownload(track),
                       icon: SizedBox(
@@ -190,7 +186,8 @@ class NowPlayingScreen extends StatelessWidget {
                               color: AurelColors.champagne,
                               backgroundColor: AurelColors.divider,
                             ),
-                            if ((controller.downloadProgressFor(track) ?? 0) < 1)
+                            if ((controller.downloadProgressFor(track) ?? 0) <
+                                1)
                               const Icon(
                                 Icons.close_rounded,
                                 size: 11,
@@ -224,9 +221,9 @@ class NowPlayingScreen extends StatelessWidget {
                             .read<AurelController>()
                             .downloadTrack(track);
                         if (!context.mounted || error == null) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(error)),
-                        );
+                        ScaffoldMessenger.of(
+                          context,
+                        ).showSnackBar(SnackBar(content: Text(error)));
                       },
                       icon: const Icon(
                         Icons.download_for_offline_rounded,
@@ -386,10 +383,7 @@ class NowPlayingScreen extends StatelessWidget {
                   onTap: () => _showLyrics(context),
                   borderRadius: const BorderRadius.all(Radius.circular(16)),
                   child: const Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 15,
-                    ),
+                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 15),
                     child: Row(
                       children: [
                         Icon(

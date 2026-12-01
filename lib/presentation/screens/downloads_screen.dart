@@ -52,11 +52,7 @@ class DownloadsScreen extends StatelessWidget {
         const SizedBox(height: 8),
         const Text(
           'Full recordings saved inside AUREL and ready to play offline.',
-          style: TextStyle(
-            color: AurelColors.muted,
-            fontSize: 12,
-            height: 1.5,
-          ),
+          style: TextStyle(color: AurelColors.muted, fontSize: 12, height: 1.5),
         ),
         const SizedBox(height: 20),
         Container(
@@ -149,7 +145,9 @@ class DownloadsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 18),
         ],
-        if (tracks.isEmpty && redownloadHistory.isEmpty && activeDownloads.isEmpty)
+        if (tracks.isEmpty &&
+            redownloadHistory.isEmpty &&
+            activeDownloads.isEmpty)
           Container(
             padding: const EdgeInsets.fromLTRB(22, 30, 22, 28),
             decoration: BoxDecoration(
@@ -207,10 +205,7 @@ class DownloadsScreen extends StatelessWidget {
               ),
               Text(
                 '${tracks.length} tracks',
-                style: const TextStyle(
-                  color: AurelColors.muted,
-                  fontSize: 11,
-                ),
+                style: const TextStyle(color: AurelColors.muted, fontSize: 11),
               ),
             ],
           ),
@@ -233,10 +228,7 @@ class DownloadsScreen extends StatelessWidget {
               ),
               Text(
                 '${redownloadHistory.length} available',
-                style: const TextStyle(
-                  color: AurelColors.muted,
-                  fontSize: 11,
-                ),
+                style: const TextStyle(color: AurelColors.muted, fontSize: 11),
               ),
             ],
           ),
