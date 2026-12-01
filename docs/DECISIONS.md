@@ -29,6 +29,15 @@
 - Current audio provider allowlist is limited to Internet Archive and Wikimedia Commons, each subject to item-level declared CC BY, CC BY-SA, CC0, or Public Domain Mark metadata and the technical host checks.
 - Jamendo is excluded from playback/download because its API Terms prohibit offline access; SoundCloud, Audius, Spotify, Apple Music, Openverse and metadata services are not currently approved for playable/downloadable audio.
 
+## Account deletion and privacy
+
+- Account deletion requires recent re-authentication using a linked sign-in method.
+- Before deleting Firestore library/profile data, persist a local pending-deletion marker keyed to the Firebase UID.
+- While that marker matches the signed-in user, block cloud restoration and writes so stale sync cannot recreate deleted documents.
+- If Firebase Authentication deletion fails after Firestore removal, keep the marker and expose a retry action. Do not allow sign-out to strand a pending delete.
+- On successful deletion, clear that account's local favourites, playlists, history and download-reference metadata. Preserve device-owned audio files and their validated download index.
+- Publish `docs/legal/PRIVACY_POLICY.md` to a stable public URL and fill in a monitored privacy contact before public release. The repository draft is not a substitute for a published legal notice.
+
 ## Verification policy
 
 - CI must format source deterministically and ensure the formatted source is the source being tested and retained in Git.
