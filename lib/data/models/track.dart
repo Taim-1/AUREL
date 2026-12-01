@@ -158,8 +158,9 @@ class Track {
     if (!isPlayable) return false;
 
     // The stream and offline permission must belong to this same provider
-    // recording. A different source's download flag cannot authorize it.
-    return _isSecureHttpsUrl(streamUrl) && canDownloadDirectly;
+    // recording. A different host or source's download flag cannot authorize it.
+    return _isApprovedProviderMediaUrl(providerId, streamUrl) &&
+        canDownloadDirectly;
   }
 
   String get playbackUri {
@@ -888,6 +889,25 @@ bool _isSecureHttpsUrl(String value) {
       uri.host.isNotEmpty &&
       uri.userInfo.isEmpty &&
       (!uri.hasPort || uri.port == 443);
+}
+
+/// Full playback URLs must be served by the approved provider's own media
+/// infrastructure, not an unrelated HTTPS host attached to a valid licence.
+bool _isApprovedProviderMediaUrl(String providerId, String value) {
+  final uri = Uri.tryParse(value.trim());
+  if (uri == null || !_isSecureHttpsUrl(value)) return false;
+
+  final host = uri.host.toLowerCase();
+  switch (providerId.toLowerCase()) {
+    case 'internet_archive':
+      return host == 'archive.org' ||
+          host == 'www.archive.org' ||
+          host.endsWith('.archive.org');
+    case 'wikimedia_commons':
+      return host == 'upload.wikimedia.org';
+    default:
+      return false;
+  }
 }
 
 /// Licences that permit redistribution when their attribution/share-alike
