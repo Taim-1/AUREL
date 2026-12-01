@@ -278,9 +278,7 @@ class PlaybackController extends ChangeNotifier {
         '${track.id}\u0000${track.localPath?.trim() ?? ''}';
 
     final allowedKeys = verifiedDownloads
-        .where(
-          (track) => track.isDownloaded && track.isLocal && track.canPlay,
-        )
+        .where((track) => track.isDownloaded && track.isLocal && track.canPlay)
         .map(keyOf)
         .toSet();
 
@@ -548,3 +546,4 @@ class PlaybackException implements Exception {
   @override
   String toString() => message;
 }
+
