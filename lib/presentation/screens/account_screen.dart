@@ -313,7 +313,7 @@ class _AccountScreenState extends State<AccountScreen> {
     });
 
     password.dispose();
-  });
+  }
 
   Future<void> _resetPassword() async {
     final email = _emailController.text.trim();
