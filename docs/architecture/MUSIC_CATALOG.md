@@ -31,8 +31,8 @@ Only these two providers currently enter AUREL's playable/downloadable allowlist
 | ListenBrainz | Aggregate popularity metadata | Community popularity only; never audio. |
 | Last.fm | Artist/track/chart metadata | Optional metadata only after its API and attribution requirements are approved; never audio. |
 | Openverse | Search/discovery metadata | Not a playback source. It indexes works and does not guarantee their rights; AUREL does not use its media URLs for playback/download now. |
-| Audius | Disabled for audio | Creator/item rights and the current Terms must be reviewed together. Users aged 13–18 require prior parent/legal-guardian permission under Audius Terms; do not activate without that review. |
-| Jamendo | Not an audio source in AUREL | Its API terms prohibit apps designed to provide offline access, which conflicts with AUREL's every-playable-track-downloadable rule. |
+| Audius | Removed from active app | No adapter is constructed or queried. Legacy Audius records are rejected by the provider allowlist. |
+| Jamendo | Removed from active app | No adapter is constructed or queried; the legacy application-ID settings and runtime dependency were removed. |
 | SoundCloud | Disabled for audio | Its API terms prohibit persistent storage and offline access under the current API terms; a SoundCloud download toggle is not AUREL's permission. |
 | Spotify | Not an audio source | Metadata is not an audio licence; Spotify's developer policy restricts replacement-like core listening products without prior written permission. |
 | Apple Music | Metadata only where permitted | Catalogue metadata/previews do not give AUREL rights to full audio or offline copies. |
