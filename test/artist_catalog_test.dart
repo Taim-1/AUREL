@@ -107,9 +107,9 @@ void main() {
       ]);
 
       expect(result, hasLength(1));
-      expect(result.single.providerId, 'wikimedia_commons');
+      expect(result.single.providerId, 'internet_archive');
       expect(result.single.alternatives, hasLength(1));
-      expect(result.single.alternatives.single.providerId, 'internet_archive');
+      expect(result.single.alternatives.single.providerId, 'wikimedia_commons');
     });
 
     test('shows only standard versions on artist pages', () {
