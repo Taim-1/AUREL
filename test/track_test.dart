@@ -586,6 +586,40 @@ void main() {
     });
   });
 
+  group('Unknown provider defaults', () {
+    test('does not assign a missing provider to a retired source', () {
+      const track = Track(
+        id: 'unknown-source',
+        title: 'Unverified recording',
+        artist: 'AUREL Test',
+      );
+
+      expect(track.providerId, 'unknown');
+      expect(track.providerName, 'Unknown source');
+      expect(track.canPlay, isFalse);
+      expect(track.canDownloadDirectly, isFalse);
+    });
+
+    test('missing provider metadata cannot borrow an approved URL and licence', () {
+      final restored = Track.fromJson({
+        'id': 'unknown-provider-record',
+        'title': 'Unverified recording',
+        'artist': 'AUREL Test',
+        'streamUrl': 'https://archive.org/download/item/audio.mp3',
+        'downloadUrl': 'https://archive.org/download/item/audio.mp3',
+        'sourceUrl': 'https://archive.org/details/item',
+        'licenseName': 'CC BY 4.0',
+        'licenseUrl': 'https://creativecommons.org/licenses/by/4.0/',
+        'downloadAllowed': true,
+      });
+
+      expect(restored.providerId, 'unknown');
+      expect(restored.providerName, 'Unknown source');
+      expect(restored.canDownloadDirectly, isFalse);
+      expect(restored.canPlay, isFalse);
+    });
+  });
+
   group('AUREL download persistence', () {
     test('ordinary library records never restore a local file path', () {
       final restored = Track.fromJson({
