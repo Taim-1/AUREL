@@ -13,7 +13,7 @@ Firebase is used only for:
 Firebase is not used for:
 - The global music catalogue or 100-million recording index.
 - Audio files, audio streaming, artwork hosting or permanent audio cache.
-- Provider token brokering through Cloud Functions.
+- Provider token brokering through Cloud Functions or other paid backend services.
 - Background jobs, large-scale ingestion or analytics pipelines.
 
 ## Firebase project setup
@@ -111,14 +111,15 @@ A user signs in with the same Firebase account after reinstall. AUREL restores t
 
 The app must continue to allow local playback controls and local personal-library access when Firebase is unavailable. Cloud sync failure must not clear or overwrite newer local changes. Conflict handling and retry behavior must be covered by tests before claiming reliable multi-device sync.
 
-## Optional music-provider credentials
+## Music metadata integrations
 
-The permanent-free baseline uses public, policy-compliant provider endpoints where permitted:
-- Audius may use its public read API; an optional public API key can be configured as permitted by Audius.
-- Jamendo requires the registered application client ID; keep it as a public app identifier and review account usage terms.
-- Openverse supports anonymous search; a client secret is not required for basic use.
-- Internet Archive and Wikimedia Commons use their public metadata APIs, with per-record rights and attribution checks.
+The free baseline uses public, anonymous or user-configured metadata endpoints only where their current terms permit:
 
-SoundCloud, Spotify and Apple Music token-backed adapters remain disabled by default. Their optional token-broker path must not use Firebase Cloud Functions on Spark. Do not turn those adapters on until a separately reviewed, no-billing and terms-compliant implementation exists.
+- Openverse uses anonymous search for discovery metadata. Its licence fields are not proof of rights and its results never become playable audio in AUREL.
+- Internet Archive and Wikimedia Commons use public metadata APIs. Exact item rights, source URL, attribution and same-file download eligibility are validated before audio can play.
+- MusicBrainz and ListenBrainz provide metadata and popularity evidence only; they do not supply recording rights.
+- Last.fm is disabled until all current non-commercial, attribution, linking and caching requirements are approved.
+- Jamendo may provide discovery metadata under its applicable API terms, but its API terms prohibit offline-access applications; Jamendo audio is not part of AUREL's player or Downloads library.
+- Audius remains disabled pending required parent/legal-guardian review and verification of item-level offline rights.
 
-Last.fm remains disabled until written approval and all attribution, link and caching obligations are satisfied. MusicBrainz and ListenBrainz are metadata/popularity sources, not playable audio sources.
+Spotify, Apple Music and SoundCloud integrations and the provider-token broker have been removed from the Flutter app. Firebase Cloud Functions are not part of AUREL's Spark-only deployment. Do not add a paid token proxy or enable a provider without a documented no-billing design and current third-party permission covering AUREL's exact use.
