@@ -148,6 +148,7 @@ class TrackTile extends StatelessWidget {
       return;
     }
     if (value == '__download__') {
+      if (controller.isDownloading(track)) return;
       final error = await controller.downloadTrack(track);
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -246,10 +247,13 @@ class TrackTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
     final favorite = controller.isFavorite(track);
+    final isDownloading = controller.isDownloading(track);
+    final downloadProgress = controller.downloadProgressFor(track);
 
     return InkWell(
       borderRadius: BorderRadius.circular(17),
       onTap: () async {
+        if (isDownloading) return;
         final canDownload = controller.hasDownloadableSource(track);
         final canPlay = controller.hasPlayableSource(track);
         if (downloadOnly || (!canPlay && canDownload)) {
@@ -331,16 +335,54 @@ class TrackTile extends StatelessWidget {
                 size: 20,
               ),
             ),
-            if (!controller.hasDownloadedCopy(track) &&
+            if (isDownloading)
+              IconButton(
+                tooltip: downloadProgress != null && downloadProgress >= 1
+                    ? 'Saving download'
+                    : 'Cancel download',
+                onPressed: downloadProgress != null && downloadProgress >= 1
+                    ? null
+                    : () => controller.cancelDownload(track),
+                icon: SizedBox(
+                  width: 21,
+                  height: 21,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CircularProgressIndicator(
+                        value: downloadProgress,
+                        strokeWidth: 2.2,
+                        color: AurelColors.champagne,
+                        backgroundColor: AurelColors.divider,
+                      ),
+                      if (downloadProgress == null || downloadProgress < 1)
+                        const Icon(
+                          Icons.close_rounded,
+                          size: 10,
+                          color: AurelColors.champagneLight,
+                        )
+                      else
+                        const Icon(
+                          Icons.check_rounded,
+                          size: 11,
+                          color: AurelColors.champagneLight,
+                        ),
+                    ],
+                  ),
+                ),
+              )
+            else if (!controller.hasDownloadedCopy(track) &&
                 controller.hasDownloadableSource(track))
               IconButton(
                 tooltip: 'Download for offline',
                 onPressed: () async {
                   final error = await controller.downloadTrack(track);
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text(error ?? 'Downloaded to AUREL')),
-                  );
+                  if (error != null) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(error)),
+                    );
+                  }
                 },
                 icon: const Icon(
                   Icons.download_for_offline_rounded,
