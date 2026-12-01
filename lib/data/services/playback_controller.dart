@@ -303,7 +303,14 @@ class PlaybackController extends ChangeNotifier {
       queue = [...queue.take(index), ...queue.skip(index + 1)];
     }
 
-    currentIndex = queue.isEmpty ? -1 : (player.currentIndex ?? -1);
+    final activeIndex = player.currentIndex;
+    currentIndex =
+        queue.isEmpty ||
+            activeIndex == null ||
+            activeIndex < 0 ||
+            activeIndex >= queue.length
+        ? -1
+        : activeIndex;
     _attemptedFallbackIds.clear();
     _notifySafely();
   }
