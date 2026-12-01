@@ -230,6 +230,17 @@ jobs:
       - name: Generate AUREL launcher icons
         run: dart run flutter_launcher_icons
 
+      - name: Diagnose Dart formatter differences (temporary)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for file in lib/data/services/aurel_controller.dart lib/data/services/playback_controller.dart; do
+            formatted="/tmp/$(basename "$file").formatted"
+            dart format --output=show "$file" > "$formatted"
+            echo "=== FORMAT DIFF: $file ==="
+            diff -u "$file" "$formatted" || true
+          done
+
       - name: Format changed Dart sources
         id: format_dart
         env:
