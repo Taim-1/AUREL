@@ -1013,6 +1013,56 @@ void main() {
       expect(mismatchedFile.canPlay, isFalse);
     });
 
+    test('rejects provider URLs that are not item and original-media paths', () {
+      const archiveSearchUrl = Track(
+        id: 'archive-search-url',
+        title: 'Search page is not a recording',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        streamUrl: 'https://archive.org/download/example/song.mp3',
+        downloadUrl: 'https://archive.org/details/example',
+        sourceUrl: 'https://archive.org/search.php?query=audio',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+      const commonsThumbnail = Track(
+        id: 'commons-thumbnail',
+        title: 'Thumbnail is not original audio',
+        artist: 'AUREL Test',
+        providerId: 'wikimedia_commons',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/song.ogg/120px-song.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/song.ogg/120px-song.ogg',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Song.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+      const commonsMainPage = Track(
+        id: 'commons-main-page',
+        title: 'Main page is not a file source',
+        artist: 'AUREL Test',
+        providerId: 'wikimedia_commons',
+        streamUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a1/song.ogg',
+        downloadUrl:
+            'https://upload.wikimedia.org/wikipedia/commons/a/a1/song.ogg',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/Main_Page',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+
+      expect(archiveSearchUrl.canDownloadDirectly, isFalse);
+      expect(archiveSearchUrl.canPlay, isFalse);
+      expect(commonsThumbnail.canDownloadDirectly, isFalse);
+      expect(commonsThumbnail.canPlay, isFalse);
+      expect(commonsMainPage.canDownloadDirectly, isFalse);
+      expect(commonsMainPage.canPlay, isFalse);
+    });
+
     test('rejects mismatched Creative Commons name and URL versions', () {
       const mismatchedInternetArchive = Track(
         id: 'internet-archive-mismatched-license',
