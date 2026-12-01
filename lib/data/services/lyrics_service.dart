@@ -24,6 +24,7 @@ class LyricsService {
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
   final Map<String, LyricsDocument?> _cache = {};
   final Map<String, Future<LyricsDocument?>> _inFlight = {};
+  CancelToken _networkCancelToken = CancelToken();
   String? _apiKey;
   int _cacheGeneration = 0;
 
@@ -40,17 +41,27 @@ class LyricsService {
     }
     await _storage.write(key: _storageKey, value: key);
     _apiKey = key;
-    _cacheGeneration++;
+    cancelPendingRequests('Lyrics API key changed');
     _cache.clear();
-    _inFlight.clear();
   }
 
   Future<void> clearApiKey() async {
     await _storage.delete(key: _storageKey);
     _apiKey = null;
-    _cacheGeneration++;
+    cancelPendingRequests('Lyrics API key removed');
     _cache.clear();
+  }
+
+  /// Cancels every active lyrics request without disabling future requests.
+  /// The next fetch receives a fresh token and can proceed normally.
+  void cancelPendingRequests([
+    String reason = 'Lyrics requests cancelled',
+  ]) {
+    final activeToken = _networkCancelToken;
+    _networkCancelToken = CancelToken();
+    _cacheGeneration++;
     _inFlight.clear();
+    activeToken.cancel(reason);
   }
 
   Future<LyricsDocument?> fetchFor(
@@ -83,6 +94,7 @@ class LyricsService {
       cacheKey: cacheKey,
       cacheGeneration: generation,
       apiKey: apiKey,
+      cancelToken: _networkCancelToken,
     );
     _inFlight[cacheKey] = request;
     try {
@@ -108,6 +120,7 @@ class LyricsService {
     required String cacheKey,
     required int cacheGeneration,
     required String apiKey,
+    required CancelToken cancelToken,
   }) async {
     final search = await _request('track.search', {
       'q_track': track.title,
@@ -115,7 +128,7 @@ class LyricsService {
       'page': 1,
       'page_size': 10,
       's_track_rating': 'desc',
-    }, apiKey: apiKey);
+    }, apiKey: apiKey, cancelToken: cancelToken);
     final list = _body(search)['track_list'];
     if (list is! List) {
       _storeCache(cacheKey, null, cacheGeneration);
@@ -187,7 +200,7 @@ class LyricsService {
     if (_int(match['has_lyrics']) == 1) {
       final response = await _request('track.lyrics.get', {
         'track_id': providerTrackId,
-      }, apiKey: apiKey);
+      }, apiKey: apiKey, cancelToken: cancelToken);
       final lyrics = _body(response)['lyrics'];
       if (lyrics is Map<String, dynamic>) {
         if (_int(lyrics['restricted']) == 1) {
@@ -212,7 +225,7 @@ class LyricsService {
           'subtitle_format': 'lrc',
           if (seconds > 0) 'f_subtitle_length': seconds,
           'f_subtitle_length_max_deviation': 8,
-        }, apiKey: apiKey);
+        }, apiKey: apiKey, cancelToken: cancelToken);
         final subtitle = _subtitle(_body(response));
         if (subtitle != null && _int(subtitle['restricted']) != 1) {
           synced = _parseSubtitle(
@@ -250,6 +263,7 @@ class LyricsService {
     String endpoint,
     Map<String, dynamic> parameters, {
     required String apiKey,
+    required CancelToken cancelToken,
   }) async {
     final key = apiKey;
     if (key.isEmpty) {
@@ -265,6 +279,7 @@ class LyricsService {
           'format': 'json',
           ...parameters,
         },
+        cancelToken: cancelToken,
       );
       final envelope = response.data;
       if (envelope is! Map<String, dynamic>) {
@@ -302,6 +317,7 @@ class LyricsService {
       }
       return message;
     } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
       if (error.response?.statusCode == 401 ||
           error.response?.statusCode == 403) {
         throw const LyricsServiceException(
