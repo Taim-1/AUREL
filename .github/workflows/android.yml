@@ -230,6 +230,19 @@ jobs:
       - name: Generate AUREL launcher icons
         run: dart run flutter_launcher_icons
 
+      - name: Print canonical formatting for modified source blocks (temporary)
+        shell: bash
+        run: |
+          set -euo pipefail
+          dart format --output=show lib/data/services/aurel_controller.dart > /tmp/aurel-controller-formatted.dart
+          dart format --output=show lib/data/services/playback_controller.dart > /tmp/playback-controller-formatted.dart
+          echo "=== AUREL CATALOGUE STATS ==="
+          sed -n '/  Future<void> refreshCatalogStats()/,/  Future<void> initialize()/p' /tmp/aurel-controller-formatted.dart
+          echo "=== AUREL OFFLINE MODE ==="
+          sed -n '/  void _cancelRemoteCatalogRequests()/,/  String _downloadOperationKey/p' /tmp/aurel-controller-formatted.dart
+          echo "=== PLAYBACK OFFLINE QUEUE ==="
+          sed -n '/  Future<void> retainOnlyDownloadedTracks/,/  Future<void> removeUpcoming/p' /tmp/playback-controller-formatted.dart
+
       - name: Format changed Dart sources
         id: format_dart
         env:
