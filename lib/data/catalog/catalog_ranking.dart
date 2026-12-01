@@ -9,17 +9,17 @@ class CatalogRanking {
   const CatalogRanking._();
 
   static const Map<String, int> sourcePriority = {
-    'audius': 100,
-    'jamendo': 90,
-    'soundcloud': 80,
-    'internet_archive': 65,
-    'wikimedia_commons': 60,
-    'openverse': 55,
-    'apple_music': 20,
-    'spotify': 15,
-    'lastfm': 12,
-    'listenbrainz': 11,
-    'musicbrainz': 5,
+    // Only providers that pass the full-download rights gate can enter the
+    // playable pool. Local downloads are sorted ahead of both below.
+    'internet_archive': 100,
+    'wikimedia_commons': 90,
+
+    // Metadata-only sources are useful for identity and discovery, but never
+    // outrank a playable/downloadable recording.
+    'openverse': 50,
+    'lastfm': 30,
+    'listenbrainz': 20,
+    'musicbrainz': 10,
   };
 
   /// Negative means [a] should appear before [b].
