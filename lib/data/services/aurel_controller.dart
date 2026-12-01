@@ -1124,15 +1124,12 @@ class AurelController extends ChangeNotifier {
         .toList(growable: false);
     if (matches.isEmpty) return;
 
-    final current = playback.currentTrack;
-    final removesCurrentFile = current != null &&
-        current.isDownloaded &&
-        matches.any((saved) => CatalogIdentity.matches(saved, current));
-    if (removesCurrentFile) {
-      // Stop and detach the active file before deleting it. The next queue
-      // item remains queued, but playback does not continue unexpectedly.
-      await playback.removeCurrentTrackFromQueue();
-    }
+    final localPaths = matches
+        .map((saved) => saved.localPath?.trim() ?? '')
+        .where((path) => path.isNotEmpty)
+        .toSet();
+    // Evict the active and upcoming queue references before deleting files.
+    await playback.removeDownloadedFilesFromQueue(localPaths);
 
     for (final saved in matches) {
       await downloads.delete(saved);
