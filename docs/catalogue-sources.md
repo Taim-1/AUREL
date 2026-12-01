@@ -32,10 +32,10 @@ Official licence text:
 |---|---|---|
 | Audius | None in the current enabled path; adapter remains disabled | Current terms require prior parent/legal-guardian permission for users aged 13–18. Exact creator/item rights and offline terms also need review; API download flags alone do not authorize AUREL. |
 | Jamendo | Metadata may exist in legacy code; not enabled as audio | Jamendo API Terms prohibit designing apps to offer offline access. AUREL's product requires full offline download for every playable recording. |
-| SoundCloud | Disabled | Current API Terms prohibit persistent storage and offline access; uploader download toggles are not AUREL's permission. |
+| SoundCloud | Removed from the app | No SoundCloud metadata/audio adapter or token broker is included. Its current API restrictions also conflict with AUREL's offline-copy requirement. |
 | Openverse | Metadata discovery only | It is an index, not a blanket audio licence. Each original source and host must be independently reviewed; current AUREL does not use its media URLs for playback/download. |
-| Spotify | No playback/download integration | Spotify developer policy restricts products that mimic or replace Spotify's core experience without prior written permission. Metadata does not grant local copies. |
-| Apple Music | Metadata only where policy permits | Catalogue metadata/previews do not grant full audio/offline rights. |
+| Spotify | Removed from the app | No Spotify metadata/audio adapter or token broker is included. Reconsider only with prior written permission and a compliant no-billing design. |
+| Apple Music | Removed from the app | No Apple Music metadata/audio adapter or token broker is included; metadata/previews would not grant full audio or offline rights. |
 | MusicBrainz | Artist, release, recording metadata | Metadata only; no audio rights. |
 | Last.fm | Artist/popularity metadata | Metadata only; no audio rights. |
 | ListenBrainz | Aggregate popularity metadata | Metadata only; no audio rights. |
