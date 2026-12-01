@@ -119,7 +119,10 @@ The free baseline uses public, anonymous or user-configured metadata endpoints o
 - Internet Archive and Wikimedia Commons use public metadata APIs. Exact item rights, source URL, attribution and same-file download eligibility are validated before audio can play.
 - MusicBrainz and ListenBrainz provide metadata and popularity evidence only; they do not supply recording rights.
 - Last.fm is disabled until all current non-commercial, attribution, linking and caching requirements are approved.
-- Jamendo may provide discovery metadata under its applicable API terms, but its API terms prohibit offline-access applications; Jamendo audio is not part of AUREL's player or Downloads library.
-- Audius remains disabled pending required parent/legal-guardian review and verification of item-level offline rights.
+- Jamendo and Audius have been removed from the active application; no requests or audio adapters are wired into the catalogue.
+- SoundCloud, Spotify and Apple Music are removed from the application; there is no provider-token broker.
+- Internet Archive and Wikimedia Commons are the only currently enabled audio adapters. Both require exact item-level rights, attribution, source-page and same-file download checks.
+- Openverse is discovery metadata only. MusicBrainz and ListenBrainz supply identity/popularity metadata only; they never authorize playback or downloads.
+- Dogmazic and ccMixter remain candidate sources only. They must not be enabled until their current API exposes exact per-item rights, attribution and complete-file download behavior compatible with AUREL's policy.
 
-Spotify, Apple Music and SoundCloud integrations and the provider-token broker have been removed from the Flutter app. Firebase Cloud Functions are not part of AUREL's Spark-only deployment. Do not add a paid token proxy or enable a provider without a documented no-billing design and current third-party permission covering AUREL's exact use.
+Firebase Cloud Functions are not part of AUREL's Spark-only deployment. Do not add a paid token proxy or enable another provider without a documented no-billing design and current third-party permission covering AUREL's exact use.
