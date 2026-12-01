@@ -11,7 +11,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: aurel-verify-${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  # Isolate each commit so a later push cannot cancel its predecessor while
+  # the previous job is still provisioning runners or services.
+  group: aurel-verify-${{ github.workflow }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
