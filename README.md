@@ -47,7 +47,7 @@ The exact provider allowlist, item-level evidence checks, download validation an
 
 ## Additional open-catalogue candidates
 
-Dogmazic and ccMixter have been reviewed as possible future sources, but neither is enabled for playback/download yet. Dogmazic reports approximately 61,905 tracks across multiple item-level licences and offers Subsonic/Ampache compatibility; ccMixter provides a beta Query API intended for third-party mobile apps with per-upload licence metadata. Both still require live API verification of complete-file URLs, source/creator attribution, exact item licence, redirects, rate limits, and permission for user-selected offline copies. See [the catalogue source review](docs/catalogue-sources.md). Their provider-wide catalogue counts are not AUREL's downloadable-song count.
+Dogmazic and ccMixter have been reviewed as possible future sources, but neither is enabled for playback/download yet. Dogmazic reports 61,915 tracks across multiple item-level licences and offers Subsonic/Ampache compatibility; ccMixter provides a beta Query API intended for third-party mobile apps with per-upload licence metadata. Both still require live API verification of complete-file URLs, source/creator attribution, exact item licence, redirects, rate limits, and permission for user-selected offline copies. See [the catalogue source review](docs/catalogue-sources.md). Their provider-wide catalogue counts are not AUREL's downloadable-song count.
 
 ## No-billing cloud architecture
 
