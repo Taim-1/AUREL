@@ -918,4 +918,111 @@ void main() {
       expect(metadata.hasDownloadableSource, isFalse);
     });
   });
+  group('Download-first provider and licence safeguards', () {
+    test('provider flags cannot override sources that forbid offline copies', () {
+      const blockedProviders = [
+        'audius',
+        'jamendo',
+        'soundcloud',
+        'spotify',
+        'apple_music',
+        'openverse',
+        'lastfm',
+        'listenbrainz',
+        'musicbrainz',
+      ];
+
+      for (final provider in blockedProviders) {
+        final forged = Track(
+          id: 'forged-$provider',
+          title: 'Forged permission',
+          artist: 'AUREL Test',
+          providerId: provider,
+          streamUrl: 'https://audio.example/full-track.mp3',
+          downloadUrl: 'https://audio.example/full-track.mp3',
+          sourceUrl: 'https://archive.org/details/example',
+          licenseName: 'CC BY 4.0',
+          licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+          downloadAllowed: true,
+          isPlayable: true,
+        );
+
+        expect(
+          forged.canDownloadDirectly,
+          isFalse,
+          reason: '$provider must not gain download rights from API flags',
+        );
+        expect(
+          forged.canPlay,
+          isFalse,
+          reason: '$provider must not play without an allowed download path',
+        );
+      }
+    });
+
+    test('rejects mismatched Creative Commons name and URL versions', () {
+      const mismatchedInternetArchive = Track(
+        id: 'internet-archive-mismatched-license',
+        title: 'Mismatched licence',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        streamUrl: 'https://archive.org/download/example/audio.mp3',
+        downloadUrl: 'https://archive.org/download/example/audio.mp3',
+        sourceUrl: 'https://archive.org/details/example',
+        licenseName: 'CC BY 3.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+
+      const mismatchedWikimedia = Track(
+        id: 'wikimedia-mismatched-license',
+        title: 'Mismatched licence',
+        artist: 'AUREL Test',
+        providerId: 'wikimedia_commons',
+        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
+        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:audio.ogg',
+        licenseName: 'CC BY-SA 3.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
+        downloadAllowed: true,
+      );
+
+      expect(mismatchedInternetArchive.canDownloadDirectly, isFalse);
+      expect(mismatchedInternetArchive.canPlay, isFalse);
+      expect(mismatchedWikimedia.canDownloadDirectly, isFalse);
+      expect(mismatchedWikimedia.canPlay, isFalse);
+    });
+
+    test('rejects non-commercial and no-derivatives licence claims', () {
+      const nonCommercial = Track(
+        id: 'non-commercial',
+        title: 'Non-commercial',
+        artist: 'AUREL Test',
+        providerId: 'wikimedia_commons',
+        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
+        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/audio.ogg',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:audio.ogg',
+        licenseName: 'CC BY-NC 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-nc/4.0/',
+        downloadAllowed: true,
+      );
+
+      const noDerivatives = Track(
+        id: 'no-derivatives',
+        title: 'No derivatives',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        streamUrl: 'https://archive.org/download/example/audio.mp3',
+        downloadUrl: 'https://archive.org/download/example/audio.mp3',
+        sourceUrl: 'https://archive.org/details/example',
+        licenseName: 'CC BY-ND 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by-nd/4.0/',
+        downloadAllowed: true,
+      );
+
+      expect(nonCommercial.canDownloadDirectly, isFalse);
+      expect(noDerivatives.canDownloadDirectly, isFalse);
+    });
+  });
+
 }
