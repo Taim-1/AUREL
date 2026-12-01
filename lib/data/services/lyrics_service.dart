@@ -54,7 +54,9 @@ class LyricsService {
 
   /// Cancels every active lyrics request without disabling future requests.
   /// The next fetch receives a fresh token and can proceed normally.
-  void cancelPendingRequests([String reason = 'Lyrics requests cancelled']) {
+  void cancelPendingRequests([
+    String reason = 'Lyrics requests cancelled',
+  ]) {
     final activeToken = _networkCancelToken;
     _networkCancelToken = CancelToken();
     _cacheGeneration++;
