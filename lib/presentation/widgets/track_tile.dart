@@ -429,7 +429,7 @@ class TrackTile extends StatelessWidget {
                     value: '__remove_download__',
                     child: Text('Remove download'),
                   )
-                else if (controller.hasDownloadableSource(track))
+                else if (!isDownloading && controller.hasDownloadableSource(track))
                   const PopupMenuItem<String>(
                     value: '__download__',
                     child: Text('Download for offline'),
@@ -452,10 +452,10 @@ class TrackTile extends StatelessWidget {
               ],
             ),
             Icon(
-              downloadOnly
+              downloadOnly && !isDownloading
                   ? Icons.download_for_offline_rounded
                   : Icons.chevron_right_rounded,
-              color: downloadOnly
+              color: downloadOnly && !isDownloading
                   ? AurelColors.champagne
                   : AurelColors.muted,
             ),
