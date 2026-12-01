@@ -387,12 +387,17 @@ void main() {
         id: 'track-4',
         title: 'Offline Track',
         artist: 'Aurel Artist',
-        streamUrl: 'https://example.com/stream.mp3',
-        downloadUrl: 'https://example.com/download.mp3',
+        streamUrl: 'https://archive.org/download/aurel-test/song.mp3',
+        downloadUrl: 'https://archive.org/download/aurel-test/song.mp3',
         downloadAllowed: true,
         isDownloaded: true,
         localPath:
             '/data/user/0/com.aurel.aurel/files/AUREL Downloads/song.mp3',
+        providerId: 'internet_archive',
+        providerName: 'Internet Archive',
+        sourceUrl: 'https://archive.org/details/aurel-test',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
       );
 
       final restored = Track.fromDownloadedJson(original.toJson());
