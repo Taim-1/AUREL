@@ -7,7 +7,7 @@ Track track({
   String artist = 'Aurel Artist',
   String album = '',
   String title = 'Song',
-  String provider = 'jamendo',
+  String provider = 'internet_archive',
   String artwork = '',
   String stream = 'https://audio.example/song.mp3',
   String recordingId = '',
@@ -43,15 +43,15 @@ void main() {
           track(id: 'same', title: 'Duplicate copy'),
           track(
             id: 'same',
-            provider: 'audius',
+            provider: 'wikimedia_commons',
             title: 'Independent provider copy',
           ),
         ]);
 
         expect(result, hasLength(2));
         expect(result.map((item) => '${item.providerId}:${item.id}').toSet(), {
-          'jamendo:same',
-          'audius:same',
+          'internet_archive:same',
+          'wikimedia_commons:same',
         });
       },
     );
@@ -61,8 +61,8 @@ void main() {
       () {
         final primary =
             track(
-              id: 'audius-1',
-              provider: 'audius',
+              id: 'wikimedia_commons-1',
+              provider: 'wikimedia_commons',
               artist: 'Different spelling',
             ).copyWith(
               alternatives: [
@@ -78,7 +78,7 @@ void main() {
         final result = ArtistCatalog.tracksForArtist('Aurel Artist', [primary]);
 
         expect(result, hasLength(1));
-        expect(result.single.id, 'audius-1');
+        expect(result.single.id, 'wikimedia_commons-1');
         expect(result.single.alternatives.single.artist, 'Aurel Artist');
       },
     );
@@ -95,21 +95,21 @@ void main() {
     test('merges verified cross-provider copies into one artist result', () {
       final result = ArtistCatalog.tracksForArtist('Aurel Artist', [
         track(
-          id: 'jamendo-1',
-          provider: 'jamendo',
+          id: 'internet_archive-1',
+          provider: 'internet_archive',
           recordingId: 'USABC2600001',
         ),
         track(
-          id: 'audius-1',
-          provider: 'audius',
+          id: 'wikimedia_commons-1',
+          provider: 'wikimedia_commons',
           recordingId: 'US-ABC-26-00001',
         ),
       ]);
 
       expect(result, hasLength(1));
-      expect(result.single.providerId, 'audius');
+      expect(result.single.providerId, 'wikimedia_commons');
       expect(result.single.alternatives, hasLength(1));
-      expect(result.single.alternatives.single.providerId, 'jamendo');
+      expect(result.single.alternatives.single.providerId, 'internet_archive');
     });
 
     test('shows only standard versions on artist pages', () {
@@ -175,7 +175,7 @@ void main() {
                   id: 'remix',
                   title: 'Blue Hour (Remix)',
                   recordingId: 'USABC2600001',
-                  provider: 'audius',
+                  provider: 'wikimedia_commons',
                 ),
               ],
             );
@@ -234,7 +234,7 @@ void main() {
     test('keeps same track IDs from different providers distinct', () {
       final albums = ArtistCatalog.albumsForTracks([
         track(id: 'shared', album: 'One Album'),
-        track(id: 'shared', provider: 'audius', album: 'One Album'),
+        track(id: 'shared', provider: 'wikimedia_commons', album: 'One Album'),
       ]);
 
       expect(albums.single.trackCount, 2);
