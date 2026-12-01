@@ -19,6 +19,7 @@ MusicCatalogService createCatalog() {
   return MusicCatalogService(
     jamendo: JamendoService(LibraryRepository(SharedPreferencesAsync())),
     audius: AudiusService(),
+    openverse: OpenverseService(),
     internetArchive: InternetArchiveService(),
     wikimediaCommons: WikimediaCommonsService(),
     musicBrainz: MusicBrainzService(),
