@@ -18,8 +18,8 @@ class Track {
     this.downloadAllowed = false,
     this.isDownloaded = false,
     this.localPath,
-    this.providerId = 'jamendo',
-    this.providerName = 'Jamendo',
+    this.providerId = 'unknown',
+    this.providerName = 'Unknown source',
     this.sourceUrl = '',
     this.recordingId = '',
     this.recordingIsrcs = const [],
@@ -568,7 +568,7 @@ class Track {
   }
 
   factory Track.fromJson(Map<String, dynamic> json) {
-    final providerId = (json['providerId'] ?? 'jamendo').toString();
+    final providerId = (json['providerId'] ?? 'unknown').toString();
     final id = (json['id'] ?? '').toString();
     final recordingId = (json['recordingId'] ?? '').toString();
     final rawRecordingIsrcs = json['recordingIsrcs'];
@@ -609,7 +609,7 @@ class Track {
       isDownloaded: false,
       localPath: null,
       providerId: providerId,
-      providerName: (json['providerName'] ?? 'Jamendo').toString(),
+      providerName: (json['providerName'] ?? 'Unknown source').toString(),
       sourceUrl: (json['sourceUrl'] ?? '').toString(),
       recordingId: recordingId,
       recordingIsrcs: recordingIsrcs,
