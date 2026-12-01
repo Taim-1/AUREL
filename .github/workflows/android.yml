@@ -290,5 +290,5 @@ jobs:
 
       # Android APK/AAB compilation is intentionally deferred while AUREL's
       # catalogue and rights architecture are being expanded. Keep Flutter
-      # formatting, analysis, unit tests, Firebase Functions checks and Android
+      # formatting, analysis, unit tests, free Worker/API checks and Android
       # project generation active; do not generate or upload installable builds.
