@@ -12,10 +12,12 @@ class DownloadsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = context.watch<AurelController>();
     final tracks = controller.downloadedTracks;
+    final activeDownloads = controller.activeDownloads;
     final redownloadHistory = controller.previouslyDownloadedTracks
         .where(
           (track) =>
               !controller.hasDownloadedCopy(track) &&
+              !controller.isDownloading(track) &&
               controller.hasDownloadableSource(track),
         )
         .toList(growable: false);
@@ -105,7 +107,49 @@ class DownloadsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        if (tracks.isEmpty && redownloadHistory.isEmpty)
+        if (activeDownloads.isNotEmpty) ...[
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Downloading now',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Text(
+                '${activeDownloads.length} active',
+                style: const TextStyle(
+                  color: AurelColors.champagne,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          const Text(
+            'Your downloads are checked before they enter the offline library. You can cancel any active transfer.',
+            style: TextStyle(
+              color: AurelColors.muted,
+              fontSize: 11,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ...activeDownloads.values.map(
+            (track) => TrackTile(
+              key: ValueKey('active-download-${track.id}'),
+              track: track,
+              downloadOnly: true,
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
+        if (tracks.isEmpty && redownloadHistory.isEmpty && activeDownloads.isEmpty)
           Container(
             padding: const EdgeInsets.fromLTRB(22, 30, 22, 28),
             decoration: BoxDecoration(
