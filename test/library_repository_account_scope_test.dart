@@ -113,6 +113,44 @@ void main() {
       expect(await repository.loadDownloadHistory(), isEmpty);
     });
 
+    test('account deletion clears only that account collections and keeps downloads', () async {
+      const download = Track(
+        id: 'keep-offline-audio',
+        title: 'Saved on device',
+        artist: 'AUREL Artist',
+        providerId: 'wikimedia_commons',
+        providerName: 'Wikimedia Commons',
+        streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/saved.ogg',
+        downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/saved.ogg',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:saved.ogg',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+        isDownloaded: true,
+        localPath: '/private/AUREL Downloads/saved.ogg',
+      );
+      final repository = LibraryRepository(SharedPreferencesAsync());
+      final accountTrack = savedTrack('account-only', 'Account-only favourite');
+
+      await repository.setAccountScope('firebase-user-a');
+      await repository.saveFavorites([accountTrack]);
+      await repository.saveRecentlyPlayed([accountTrack]);
+      await repository.saveDownloadHistory([accountTrack]);
+      await repository.savePlaylists([
+        MusicPlaylist(id: 'account-list', name: 'Account list', tracks: [accountTrack]),
+      ]);
+      await repository.saveDownloads([download]);
+
+      await repository.clearAccountData('firebase-user-a');
+      await repository.setAccountScope(null);
+
+      expect(await repository.loadFavorites(), isEmpty);
+      expect(await repository.loadRecentlyPlayed(), isEmpty);
+      expect(await repository.loadDownloadHistory(), isEmpty);
+      expect(await repository.loadPlaylists(), isEmpty);
+      expect((await repository.loadDownloads()).single.id, 'keep-offline-audio');
+    });
+
     test('keeps device downloads available when the signed-in account changes',
         () async {
       const download = Track(
