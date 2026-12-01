@@ -99,7 +99,7 @@ void main() {
       expect(
         CatalogRanking.compare(
           track(provider: 'internet_archive', playable: true),
-          track(provider: 'apple_music', playable: false, stream: ''),
+          track(provider: 'openverse', playable: false, stream: ''),
         ),
         lessThan(0),
       );
@@ -140,8 +140,7 @@ void main() {
 
     test('metadata-only sources follow their explicit fallback order', () {
       const ordered = [
-        'apple_music',
-        'spotify',
+        'openverse',
         'lastfm',
         'listenbrainz',
         'musicbrainz',
@@ -197,15 +196,15 @@ void main() {
         provider: 'internet_archive',
         popularityTier: 2,
         popularityRank: 5,
-        popularitySource: 'jamendo',
+        popularitySource: 'listenbrainz',
         popularityChart: 'popular',
         popularityScope: 'monthly',
       );
       final rankTwenty = track(
-        provider: 'jamendo',
+        provider: 'internet_archive',
         popularityTier: 2,
         popularityRank: 20,
-        popularitySource: 'jamendo',
+        popularitySource: 'listenbrainz',
         popularityChart: 'popular',
         popularityScope: 'monthly',
       );
@@ -233,32 +232,32 @@ void main() {
     });
 
     test('different charts do not compare their numeric ranks', () {
-      final firstOnAudius = track(
+      final firstOnLastFm = track(
         provider: 'internet_archive',
         popularityTier: 2,
         popularityRank: 1,
-        popularitySource: 'audius',
+        popularitySource: 'lastfm',
         popularityChart: 'trending',
         popularityScope: 'global',
       );
-      final secondOnJamendo = track(
+      final secondOnListenBrainz = track(
         provider: 'wikimedia_commons',
         popularityTier: 2,
         popularityRank: 2,
-        popularitySource: 'jamendo',
+        popularitySource: 'listenbrainz',
         popularityChart: 'popular',
         popularityScope: 'monthly',
       );
 
       expect(
         CatalogRanking.comparePopularityEvidence(
-          firstOnAudius,
-          secondOnJamendo,
+          firstOnLastFm,
+          secondOnListenBrainz,
         ),
         0,
       );
       expect(
-        CatalogRanking.compareForDisplay(firstOnAudius, secondOnJamendo),
+        CatalogRanking.compareForDisplay(firstOnLastFm, secondOnListenBrainz),
         lessThan(0),
       );
     });
@@ -270,7 +269,9 @@ void main() {
         popularityRank: 1,
       );
       final unscopedSecond = track(
-        provider: 'audius',
+        provider: 'listenbrainz',
+        playable: false,
+        stream: '',
         popularityTier: 2,
         popularityRank: 20,
       );
