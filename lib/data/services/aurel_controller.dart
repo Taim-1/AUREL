@@ -1124,6 +1124,16 @@ class AurelController extends ChangeNotifier {
         .toList(growable: false);
     if (matches.isEmpty) return;
 
+    final current = playback.currentTrack;
+    final removesCurrentFile = current != null &&
+        current.isDownloaded &&
+        matches.any((saved) => CatalogIdentity.matches(saved, current));
+    if (removesCurrentFile) {
+      // Stop and detach the active file before deleting it. The next queue
+      // item remains queued, but playback does not continue unexpectedly.
+      await playback.removeCurrentTrackFromQueue();
+    }
+
     for (final saved in matches) {
       await downloads.delete(saved);
     }
@@ -1132,12 +1142,49 @@ class AurelController extends ChangeNotifier {
           (removed) => removed.localPath == saved.localPath,
         ))
         .toList(growable: false);
+
+    // Favourites, history and playlists may still hold an older copy of the
+    // downloaded Track model. Remove only its local-file marker so the item
+    // returns to its own approved online source instead of a deleted path.
+    Track clearLocalReference(Track item) {
+      final isRemovedLocalCopy = item.isDownloaded &&
+          item.hasLocalPlaybackUri &&
+          matches.any((saved) => CatalogIdentity.matches(saved, item));
+      return isRemovedLocalCopy
+          ? item.copyWith(isDownloaded: false, localPath: null)
+          : item;
+    }
+
+    favoriteTracks = favoriteTracks
+        .map(clearLocalReference)
+        .toList(growable: false);
+    recentlyPlayed = recentlyPlayed
+        .map(clearLocalReference)
+        .toList(growable: false);
+    previouslyDownloadedTracks = previouslyDownloadedTracks
+        .map(clearLocalReference)
+        .toList(growable: false);
+    playlists = playlists
+        .map(
+          (playlist) => playlist.copyWith(
+            tracks: playlist.tracks
+                .map(clearLocalReference)
+                .toList(growable: false),
+          ),
+        )
+        .toList(growable: false);
+
     await repository.saveDownloads(downloadedTracks);
+    await repository.saveFavorites(favoriteTracks);
+    await repository.saveRecentlyPlayed(recentlyPlayed);
+    await repository.saveDownloadHistory(previouslyDownloadedTracks);
+    await repository.savePlaylists(playlists);
 
     if (downloadedTracks.isEmpty && offlineMode) {
       offlineMode = false;
       await repository.saveOfflineMode(false);
     }
+    await syncCloudLibrary();
     _notifySafely();
   }
 
