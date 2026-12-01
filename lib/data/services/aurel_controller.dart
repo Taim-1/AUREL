@@ -13,7 +13,6 @@ import '../repositories/library_repository.dart';
 import 'aurel_account_service.dart';
 import 'cloud_track_codec.dart';
 import 'download_service.dart';
-import '../catalog/providers/jamendo_service.dart';
 import '../catalog/music_catalog_service.dart';
 import 'lyrics_service.dart';
 import 'library_collection_service.dart';
@@ -28,7 +27,6 @@ class AurelController extends ChangeNotifier {
 
   AurelController({
     required this.repository,
-    required this.jamendo,
     required this.downloads,
     required this.playback,
     required this.lyrics,
@@ -140,7 +138,6 @@ class AurelController extends ChangeNotifier {
   }
 
   final LibraryRepository repository;
-  final JamendoService jamendo;
   final DownloadService downloads;
   final PlaybackController playback;
   final LyricsService lyrics;
@@ -197,7 +194,6 @@ class AurelController extends ChangeNotifier {
   int selectedTab = 0;
 
   Future<void> initialize() async {
-    await jamendo.initialize();
     await lyrics.initialize();
     await repository.setAccountScope(account.currentUser?.uid);
     _activeLibraryUid = account.currentUser?.uid;
@@ -1205,13 +1201,6 @@ class AurelController extends ChangeNotifier {
     lyricsError =
         'Add your Musixmatch API key in Profile to load licensed lyrics.';
     _notifySafely();
-  }
-
-  Future<void> saveJamendoClientId(String value) async {
-    await jamendo.setClientId(value);
-    catalog.clearCache();
-    discoverError = null;
-    await refreshDiscover();
   }
 
   void selectTab(int index) {
