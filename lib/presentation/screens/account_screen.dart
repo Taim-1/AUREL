@@ -772,6 +772,7 @@ class _AccountScreenState extends State<AccountScreen> {
               linkedProviders: account.linkedProviders,
               googleAvailable: account.isGoogleAvailable,
               busy: _busy,
+              deletionPending: account.isDeletionPending,
               onSaveUsername: _saveUsername,
               onLinkGoogle: account.isGoogleAvailable ? _linkGoogle : null,
               onLinkEmail: _linkEmail,
@@ -1127,6 +1128,7 @@ class _SignedInCard extends StatelessWidget {
     required this.linkedProviders,
     required this.googleAvailable,
     required this.busy,
+    required this.deletionPending,
     required this.onSaveUsername,
     required this.onLinkGoogle,
     required this.onLinkEmail,
@@ -1146,6 +1148,7 @@ class _SignedInCard extends StatelessWidget {
   final List<String> linkedProviders;
   final bool googleAvailable;
   final bool busy;
+  final bool deletionPending;
   final VoidCallback onSaveUsername;
   final VoidCallback? onLinkGoogle;
   final VoidCallback onLinkEmail;
@@ -1248,6 +1251,40 @@ class _SignedInCard extends StatelessWidget {
             onPressed: busy ? null : onSaveUsername,
             child: const Text('Save username'),
           ),
+          if (deletionPending) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: const Color(0xFF6B3438).withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFE18B91).withValues(alpha: 0.38),
+                ),
+              ),
+              child: const Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.warning_amber_rounded,
+                    color: Color(0xFFE18B91),
+                    size: 19,
+                  ),
+                  SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      'Account deletion is unfinished. Cloud sync is paused. Re-authenticate and retry Delete Account to finish removing your sign-in account.',
+                      style: TextStyle(
+                        color: Color(0xFFE6B7BA),
+                        fontSize: 11,
+                        height: 1.45,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           const Text(
             'CONNECTED SIGN-IN METHODS',
@@ -1348,7 +1385,7 @@ class _SignedInCard extends StatelessWidget {
             child: const Text('Refresh account & verification status'),
           ),
           TextButton(
-            onPressed: busy ? null : onSignOut,
+            onPressed: busy || deletionPending ? null : onSignOut,
             child: const Text(
               'Sign out',
               style: TextStyle(color: AurelColors.muted),
@@ -1357,7 +1394,7 @@ class _SignedInCard extends StatelessWidget {
           TextButton.icon(
             onPressed: busy ? null : onDeleteAccount,
             icon: const Icon(Icons.delete_outline_rounded, size: 17),
-            label: const Text('Delete AUREL account'),
+            label: Text(deletionPending ? 'Retry account deletion' : 'Delete AUREL account'),
             style: TextButton.styleFrom(
               foregroundColor: const Color(0xFFE18B91),
             ),
