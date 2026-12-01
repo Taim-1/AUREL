@@ -159,7 +159,9 @@ class Track {
 
     // The stream and offline permission must belong to this same provider
     // recording. A different host or source's download flag cannot authorize it.
-    return _isApprovedProviderMediaUrl(providerId, streamUrl) &&
+    return streamUrl.trim().isNotEmpty &&
+        streamUrl.trim() == downloadUrl.trim() &&
+        _isApprovedProviderMediaUrl(providerId, streamUrl) &&
         canDownloadDirectly;
   }
 
