@@ -8,16 +8,16 @@ import '../models/track.dart';
 
 class LyricsService {
   LyricsService()
-      : _dio = Dio(
-          BaseOptions(
-            baseUrl: 'https://api.musixmatch.com/ws/1.1/',
-            connectTimeout: const Duration(seconds: 10),
-            receiveTimeout: const Duration(seconds: 16),
-            sendTimeout: const Duration(seconds: 10),
-            responseType: ResponseType.json,
-            headers: const {'Accept': 'application/json'},
-          ),
-        );
+    : _dio = Dio(
+        BaseOptions(
+          baseUrl: 'https://api.musixmatch.com/ws/1.1/',
+          connectTimeout: const Duration(seconds: 10),
+          receiveTimeout: const Duration(seconds: 16),
+          sendTimeout: const Duration(seconds: 10),
+          responseType: ResponseType.json,
+          headers: const {'Accept': 'application/json'},
+        ),
+      );
 
   static const _storageKey = 'aurel.musixmatch.api_key';
   final Dio _dio;
@@ -54,9 +54,7 @@ class LyricsService {
 
   /// Cancels every active lyrics request without disabling future requests.
   /// The next fetch receives a fresh token and can proceed normally.
-  void cancelPendingRequests([
-    String reason = 'Lyrics requests cancelled',
-  ]) {
+  void cancelPendingRequests([String reason = 'Lyrics requests cancelled']) {
     final activeToken = _networkCancelToken;
     _networkCancelToken = CancelToken();
     _cacheGeneration++;
@@ -107,13 +105,13 @@ class LyricsService {
   }
 
   String _cacheKey(Track track) => [
-        track.providerId.trim(),
-        track.id.trim(),
-        _normalize(track.title),
-        _normalize(track.artist),
-        _normalize(track.album),
-        track.durationMs.toString(),
-      ].join('|');
+    track.providerId.trim(),
+    track.id.trim(),
+    _normalize(track.title),
+    _normalize(track.artist),
+    _normalize(track.album),
+    track.durationMs.toString(),
+  ].join('|');
 
   Future<LyricsDocument?> _fetch(
     Track track, {
@@ -122,13 +120,18 @@ class LyricsService {
     required String apiKey,
     required CancelToken cancelToken,
   }) async {
-    final search = await _request('track.search', {
-      'q_track': track.title,
-      'q_artist': track.artist,
-      'page': 1,
-      'page_size': 10,
-      's_track_rating': 'desc',
-    }, apiKey: apiKey, cancelToken: cancelToken);
+    final search = await _request(
+      'track.search',
+      {
+        'q_track': track.title,
+        'q_artist': track.artist,
+        'page': 1,
+        'page_size': 10,
+        's_track_rating': 'desc',
+      },
+      apiKey: apiKey,
+      cancelToken: cancelToken,
+    );
     final list = _body(search)['track_list'];
     if (list is! List) {
       _storeCache(cacheKey, null, cacheGeneration);
@@ -141,9 +144,11 @@ class LyricsService {
         .whereType<Map<String, dynamic>>()
         .map((item) => item['track'])
         .whereType<Map<String, dynamic>>()
-        .where((item) =>
-            _normalize((item['track_name'] ?? '').toString()) == title &&
-            _normalize((item['artist_name'] ?? '').toString()) == artist)
+        .where(
+          (item) =>
+              _normalize((item['track_name'] ?? '').toString()) == title &&
+              _normalize((item['artist_name'] ?? '').toString()) == artist,
+        )
         .toList(growable: false);
 
     if (exactMatches.isEmpty) {
@@ -162,11 +167,13 @@ class LyricsService {
 
     // Never attach lyrics from a different edit, live take or extended
     // version just because its title and credited artist happen to match.
-    final durationMatches = permittedMatches.where((item) {
-      final providerSeconds = _int(item['track_length']);
-      if (track.durationMs <= 0 || providerSeconds <= 0) return true;
-      return (providerSeconds * 1000 - track.durationMs).abs() <= 8000;
-    }).toList(growable: false);
+    final durationMatches = permittedMatches
+        .where((item) {
+          final providerSeconds = _int(item['track_length']);
+          if (track.durationMs <= 0 || providerSeconds <= 0) return true;
+          return (providerSeconds * 1000 - track.durationMs).abs() <= 8000;
+        })
+        .toList(growable: false);
 
     if (durationMatches.isEmpty) {
       _storeCache(cacheKey, null, cacheGeneration);
@@ -198,9 +205,12 @@ class LyricsService {
     String? plain;
     String? copyright;
     if (_int(match['has_lyrics']) == 1) {
-      final response = await _request('track.lyrics.get', {
-        'track_id': providerTrackId,
-      }, apiKey: apiKey, cancelToken: cancelToken);
+      final response = await _request(
+        'track.lyrics.get',
+        {'track_id': providerTrackId},
+        apiKey: apiKey,
+        cancelToken: cancelToken,
+      );
       final lyrics = _body(response)['lyrics'];
       if (lyrics is Map<String, dynamic>) {
         if (_int(lyrics['restricted']) == 1) {
@@ -219,21 +229,25 @@ class LyricsService {
     if (_int(match['has_subtitles']) == 1) {
       try {
         final seconds = (track.durationMs / 1000).round();
-        final response = await _request('track.subtitle.get', {
-          'track_id': providerTrackId,
-          'commontrack_id': match['commontrack_id'],
-          'subtitle_format': 'lrc',
-          if (seconds > 0) 'f_subtitle_length': seconds,
-          'f_subtitle_length_max_deviation': 8,
-        }, apiKey: apiKey, cancelToken: cancelToken);
+        final response = await _request(
+          'track.subtitle.get',
+          {
+            'track_id': providerTrackId,
+            'commontrack_id': match['commontrack_id'],
+            'subtitle_format': 'lrc',
+            if (seconds > 0) 'f_subtitle_length': seconds,
+            'f_subtitle_length_max_deviation': 8,
+          },
+          apiKey: apiKey,
+          cancelToken: cancelToken,
+        );
         final subtitle = _subtitle(_body(response));
         if (subtitle != null && _int(subtitle['restricted']) != 1) {
           synced = _parseSubtitle(
             (subtitle['subtitle_body'] ?? '').toString(),
             durationSeconds: seconds,
           );
-          final rights =
-              (subtitle['lyrics_copyright'] ?? '').toString().trim();
+          final rights = (subtitle['lyrics_copyright'] ?? '').toString().trim();
           if (copyright == null && rights.isNotEmpty) copyright = rights;
         }
       } on LyricsServiceException {
@@ -274,11 +288,7 @@ class LyricsService {
     try {
       final response = await _dio.get<Object?>(
         endpoint,
-        queryParameters: {
-          'apikey': key,
-          'format': 'json',
-          ...parameters,
-        },
+        queryParameters: {'apikey': key, 'format': 'json', ...parameters},
         cancelToken: cancelToken,
       );
       final envelope = response.data;
@@ -410,10 +420,12 @@ class LyricsService {
   ) {
     final latestAllowed = Duration(seconds: durationSeconds + 5);
     return List.unmodifiable(
-      lines.where((line) =>
-          line.text.trim().isNotEmpty &&
-          !line.start.isNegative &&
-          (durationSeconds <= 0 || line.start <= latestAllowed)),
+      lines.where(
+        (line) =>
+            line.text.trim().isNotEmpty &&
+            !line.start.isNegative &&
+            (durationSeconds <= 0 || line.start <= latestAllowed),
+      ),
     );
   }
 
@@ -441,9 +453,9 @@ class LyricsService {
     final duration = durationDifference(a).compareTo(durationDifference(b));
     if (duration != 0) return duration;
 
-    final subtitles = _int(b['has_subtitles']).compareTo(
-      _int(a['has_subtitles']),
-    );
+    final subtitles = _int(
+      b['has_subtitles'],
+    ).compareTo(_int(a['has_subtitles']));
     if (subtitles != 0) return subtitles;
 
     final lyrics = _int(b['has_lyrics']).compareTo(_int(a['has_lyrics']));
@@ -452,11 +464,7 @@ class LyricsService {
     return _int(b['track_rating']).compareTo(_int(a['track_rating']));
   }
 
-  void _storeCache(
-    String cacheKey,
-    LyricsDocument? document,
-    int generation,
-  ) {
+  void _storeCache(String cacheKey, LyricsDocument? document, int generation) {
     if (generation == _cacheGeneration) {
       _cache[cacheKey] = document;
     }
@@ -480,3 +488,4 @@ class LyricsServiceException implements Exception {
   @override
   String toString() => message;
 }
+
