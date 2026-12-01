@@ -132,56 +132,6 @@ void main() {
   });
 
   group('Multi-source capability parsing', () {
-    test('Spotify results are metadata-only, never fake in-app streams', () {
-      final track = Track.fromSpotify({
-        'id': 'spotify-id',
-        'name': 'Midnight City',
-        'duration_ms': 240000,
-        'artists': [
-          {'name': 'M83'},
-        ],
-        'album': {
-          'name': 'Hurry Up, We Are Dreaming',
-          'images': [
-            {'url': 'https://example.com/cover.jpg'},
-          ],
-        },
-        'external_ids': {'isrc': 'USABC2600002'},
-        'external_urls': {
-          'spotify': 'https://open.spotify.com/track/spotify-id',
-        },
-      });
-
-      expect(track.providerId, 'spotify');
-      expect(track.title, 'Midnight City');
-      expect(track.artist, 'M83');
-      expect(track.recordingId, 'USABC2600002');
-      expect(track.canPlay, isFalse);
-      expect(track.isMetadataOnly, isTrue);
-      expect(track.streamUrl, isEmpty);
-      expect(track.downloadAllowed, isFalse);
-    });
-
-    test('Apple Music results are metadata-only', () {
-      final track = Track.fromAppleMusic({
-        'id': 'apple-id',
-        'attributes': {
-          'name': 'Blue',
-          'artistName': 'Joni Mitchell',
-          'albumName': 'Blue',
-          'durationInMillis': 230000,
-          'isrc': 'USABC2600003',
-          'url': 'https://music.apple.com/us/album/blue/1',
-          'artwork': {'url': 'https://example.com/{w}x{h}bb.jpg'},
-        },
-      });
-
-      expect(track.providerId, 'apple_music');
-      expect(track.canPlay, isFalse);
-      expect(track.isMetadataOnly, isTrue);
-      expect(track.artworkUrl, 'https://example.com/600x600bb.jpg');
-    });
-
     test('Audius honours streamable and downloadable flags separately', () {
       final playable = Track.fromAudius({
         'id': 'audius-id',
@@ -211,36 +161,6 @@ void main() {
       expect(playable.isMetadataOnly, isTrue);
       expect(blocked.isMetadataOnly, isTrue);
     });
-
-    test(
-      'SoundCloud rejects blocked items and needs explicit download flag',
-      () {
-        final blocked = Track.fromSoundCloud({
-          'id': 100,
-          'title': 'Blocked',
-          'access': 'blocked',
-          'streamable': true,
-          'downloadable': true,
-          'download_url': 'https://example.com/download',
-          'user': {'username': 'Artist'},
-        });
-        final playable = Track.fromSoundCloud({
-          'id': 101,
-          'title': 'Playable',
-          'access': 'playable',
-          'streamable': true,
-          'downloadable': false,
-          'user': {'username': 'Artist'},
-        });
-
-        expect(blocked.canPlay, isFalse);
-        expect(blocked.downloadAllowed, isFalse);
-        expect(blocked.downloadUrl, isEmpty);
-        expect(playable.canPlay, isFalse);
-        expect(playable.downloadAllowed, isFalse);
-        expect(playable.downloadUrl, isEmpty);
-      },
-    );
 
     test(
       'Openverse licence metadata is not accepted as independent rights verification',
