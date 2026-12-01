@@ -142,6 +142,7 @@ class Track {
             sourcePath.length >= 2 &&
             sourcePath[0] == 'details' &&
             sourcePath[1].isNotEmpty &&
+            downloadPath[1] == sourcePath[1] &&
             _isReusableCreativeCommonsLicense(licenseName, licenseUrl);
       case 'wikimedia_commons':
         final downloadPath = download.pathSegments;
@@ -155,6 +156,11 @@ class Track {
             sourcePath.length >= 2 &&
             sourcePath[0] == 'wiki' &&
             sourcePath[1].toLowerCase().startsWith('file:') &&
+            downloadPath.length > 3 &&
+            _normalizeWikimediaFileName(
+                  sourcePath[1].substring('file:'.length),
+                ) ==
+                _normalizeWikimediaFileName(downloadPath.last) &&
             _isReusableCreativeCommonsLicense(licenseName, licenseUrl);
       default:
         return false;
@@ -932,6 +938,9 @@ bool _isApprovedProviderMediaUrl(String providerId, String value) {
 
 /// Licences that permit redistribution when their attribution/share-alike
 /// obligations are followed. Non-commercial and no-derivatives licences fail.
+String _normalizeWikimediaFileName(String value) =>
+    value.replaceAll('_', ' ').trim().toLowerCase();
+
 bool _isReusableCreativeCommonsLicense(String name, String url) {
   final uri = Uri.tryParse(url.trim());
   if (uri == null ||
