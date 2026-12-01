@@ -983,33 +983,55 @@ class AurelController extends ChangeNotifier {
   bool hasDownloadableSource(Track track) =>
       !hasDownloadedCopy(track) && catalog.hasDownloadableSource(track);
 
+  void _requireTrustedOfflineTrack(Track track, String message) {
+    if (offlineMode && !_isTrustedDownload(track)) {
+      throw PlaybackException(message);
+    }
+  }
+
+  Future<void> _pruneQueueWhenOffline() async {
+    if (!offlineMode) return;
+    await playback.retainOnlyDownloadedTracks(
+      downloadedTracks.where(_isTrustedDownload),
+    );
+  }
+
   Future<void> addToQueue(Track track) async {
     final selected = _preferLocalCopy(track);
-    if (offlineMode && (!selected.isLocal || !selected.canPlay)) {
-      throw const PlaybackException(
-        'Only tracks downloaded inside AUREL can be queued in Offline mode.',
-      );
-    }
-    await playback.addToQueue(await catalog.prepareTrack(selected));
+    _requireTrustedOfflineTrack(
+      selected,
+      'Only verified AUREL downloads can be queued in Offline mode.',
+    );
+    final prepared = await catalog.prepareTrack(selected);
+    _requireTrustedOfflineTrack(
+      prepared,
+      'This recording is no longer available as a verified offline download.',
+    );
+    await playback.addToQueue(prepared);
+    await _pruneQueueWhenOffline();
   }
 
   Future<void> playNext(Track track) async {
     final selected = _preferLocalCopy(track);
-    if (offlineMode && (!selected.isLocal || !selected.canPlay)) {
-      throw const PlaybackException(
-        'Only tracks downloaded inside AUREL can be played next in Offline mode.',
-      );
-    }
-    await playback.playNext(await catalog.prepareTrack(selected));
+    _requireTrustedOfflineTrack(
+      selected,
+      'Only verified AUREL downloads can be played next in Offline mode.',
+    );
+    final prepared = await catalog.prepareTrack(selected);
+    _requireTrustedOfflineTrack(
+      prepared,
+      'This recording is no longer available as a verified offline download.',
+    );
+    await playback.playNext(prepared);
+    await _pruneQueueWhenOffline();
   }
 
   Future<void> playTrack(Track track, {List<Track>? queue}) async {
     final selectedTrack = _preferLocalCopy(track);
-    if (offlineMode && (!selectedTrack.isLocal || !selectedTrack.canPlay)) {
-      throw const PlaybackException(
-        'Download this track inside AUREL before playing it in Offline mode.',
-      );
-    }
+    _requireTrustedOfflineTrack(
+      selectedTrack,
+      'Download this track inside AUREL before playing it in Offline mode.',
+    );
     final source =
         queue ??
         (selectedTrack.isDownloaded ? downloadedTracks : discoverTracks);
@@ -1041,14 +1063,28 @@ class AurelController extends ChangeNotifier {
       tracks,
       requiredTrackId: selectedTrack.id,
     );
-    final selected = prepared.where((item) => item.id == selectedTrack.id);
+    final safePrepared = offlineMode
+        ? prepared.where(_isTrustedDownload).toList(growable: false)
+        : prepared;
+    final selected = safePrepared.where(
+      (item) => item.id == selectedTrack.id,
+    );
     if (selected.isEmpty) {
       throw const PlaybackException(
         'This track has no authorized in-app playback source.',
       );
     }
     final playableTrack = selected.first;
-    await playback.playTrack(playableTrack, prepared);
+    _requireTrustedOfflineTrack(
+      playableTrack,
+      'This recording cannot be played in Offline mode because its verified download is unavailable.',
+    );
+    await playback.playTrack(playableTrack, safePrepared);
+    await _pruneQueueWhenOffline();
+    _requireTrustedOfflineTrack(
+      playableTrack,
+      'Offline mode stopped playback because this track is not a verified AUREL download.',
+    );
     await _recordRecentlyPlayed(playableTrack);
     _notifySafely();
   }
