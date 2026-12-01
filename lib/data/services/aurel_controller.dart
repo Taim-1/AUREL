@@ -206,7 +206,9 @@ class AurelController extends ChangeNotifier {
   /// Loads only the server's measured bounded-index statistics. This call
   /// never downloads catalogue rows or treats the project target as a count.
   Future<void> refreshCatalogStats() async {
-    _catalogStatsCancelToken?.cancel('A newer catalogue statistics request started');
+    _catalogStatsCancelToken?.cancel(
+      'A newer catalogue statistics request started',
+    );
     _catalogStatsCancelToken = null;
 
     if (offlineMode) {
