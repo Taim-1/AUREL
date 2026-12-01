@@ -77,6 +77,45 @@ The public Query API is documented for third-party websites and mobile apps and 
 - API: https://ccmixter.org/query-api
 - About/licensing: https://ccmixter.org/about
 
+### Dogmazic — promising candidate, not enabled
+
+Dogmazic's official catalogue page currently reports about 61,905 tracks by 4,736 artists across 44 licence families. It states that licences are selected per recording and documents an Ampache/Subsonic-compatible interface for mobile clients. Its licence table marks CC BY, CC BY-SA, and CC0/public-domain items as permitting redistribution, while non-commercial and other restricted licences have different conditions.
+
+AUREL must not enable the source merely because the catalogue is open or because a Subsonic/Ampache client can stream it. Before implementation, verify all of the following from the live official API and a representative item page:
+
+- The API exposes each item's exact licence and canonical licence reference, stable track/file ID, creator, source permalink, and required attribution.
+- The API exposes a full original audio file route and a separately verified download path that identify the exact same file.
+- The exact licence is one AUREL currently accepts; do not infer rights from the server-wide statement that the catalogue is open.
+- The server's current terms explicitly permit AUREL's third-party app use and user-selected offline copies; verify authentication requirements, rate limits, caching and download limits.
+- Full-file audio delivery and download work without relying on a preview, radio stream, login session from another application, or an external provider app.
+
+The reported catalogue total is a provider catalogue count, not AUREL's unique downloadable count. The current licence breakdown indicates a substantial potentially compatible subset, but the live API, per-item permission fields, and source-host/redirect behavior have not yet been verified.
+
+- Official catalogue and mobile/API description: https://dogmazic.net/index.php/message/licences.php?lang=en
+- Official licence table: https://dogmazic.net/licences.php?lang=en
+- Official documentation: https://doc.musique-libre.org/?lang=en
+- Authentication details, request quotas, API caching and download-specific conditions: **VERIFY** before enabling.
+
+### ccMixter — promising candidate, not enabled
+
+ccMixter's Query API 2.0 (beta) explicitly describes remote programmatic use and lists third-party mobile applications among its intended callers. The API supports JSON and paginated queries, per-upload licence filtering, and data views/templates that expose licence, attribution, stream and download links. Its licence values include Attribution, Share-Alike, NonCommercial, NoDerivatives and Public Domain; its terms state that artists retain ownership and are responsible for having the rights they upload.
+
+AUREL must restrict discovery to the licence families that its own policy accepts and still validate every exact upload before playback/download. Before implementation, a live schema probe must verify:
+
+- Exact upload ID, stable media/file ID, artist/creator, title, source permalink, full licence name/version, canonical licence URL, and attribution string.
+- The original media file URL and its full download route; they must identify the exact same complete audio file.
+- The media host and every redirect target, with no arbitrary third-party redirect or constructed filename.
+- Current API rate limits, caching/retention terms, and whether the public API's downloadable route is allowed for persistent user-selected offline copies.
+- No NC, ND, sampling-only, unknown, missing, or malformed licence records enter the playable/downloadable pool.
+
+The API's third-party app permission is useful, but it does not replace the per-upload licence or prove that every uploaded sample or recording is fully cleared. The QAPI is beta and must be treated as such until the adapter passes live and regression tests.
+
+- Query API: https://ccmixter.org/query-api
+- Public mobile-app API permission and ownership explanation: https://ccmixter.org/about
+- API command reference, including public download routes: https://ccmixter.org/commands/
+- Upload terms and uploader rights representations: https://users.ccmixter.org/terms
+- Current API limits and offline/cache-specific conditions: **VERIFY** before enabling.
+
 ## Counting rules and commercial catalogue expectations
 
 Keep separate counters for unique recording identities, release-track appearances, provider metadata rows, popularity evidence, and currently downloadable playable recordings. Duplicate copies of a recording from multiple providers do not add new songs.
