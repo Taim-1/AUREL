@@ -21,6 +21,8 @@
 ## Download-first runtime
 
 - `Track.canPlay` depends on the same item's `canDownloadDirectly` capability; an alternative recording cannot lend rights to the selected source.
+- Online stream and download URLs must point to the exact same media file and the stream host must be on the provider allowlist. Download redirects are restricted to the same provider's approved delivery hosts.
+- A local `isDownloaded` flag or file path is not a permission grant; the saved track must retain its eligible provider and item-level licence evidence, and the download service validates the actual file and private storage path.
 - `MusicCatalogService` and `AurelController` enforce approved-source selection, queue preparation, and download preparation.
 - `PlaybackController` independently guards play, play-next, and queue insertion; it drops ineligible queue entries.
 - `DownloadService` validates the source, HTTPS redirects, returned MIME type, audio signature, private storage path, and saved-file integrity.
