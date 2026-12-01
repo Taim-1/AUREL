@@ -1,24 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 
 import 'package:aurel/data/catalog/music_catalog_service.dart';
-import 'package:aurel/data/catalog/providers/audius_service.dart';
 import 'package:aurel/data/catalog/providers/internet_archive_service.dart';
-import 'package:aurel/data/catalog/providers/jamendo_service.dart';
 import 'package:aurel/data/catalog/providers/lastfm_catalog_service.dart';
 import 'package:aurel/data/catalog/providers/listenbrainz_catalog_service.dart';
 import 'package:aurel/data/catalog/providers/music_brainz_service.dart';
 import 'package:aurel/data/catalog/providers/openverse_service.dart';
 import 'package:aurel/data/catalog/providers/wikimedia_commons_service.dart';
 import 'package:aurel/data/models/track.dart';
-import 'package:aurel/data/repositories/library_repository.dart';
 
 MusicCatalogService createCatalog() {
   return MusicCatalogService(
-    jamendo: JamendoService(LibraryRepository(SharedPreferencesAsync())),
-    audius: AudiusService(),
     openverse: OpenverseService(),
     internetArchive: InternetArchiveService(),
     wikimediaCommons: WikimediaCommonsService(),
