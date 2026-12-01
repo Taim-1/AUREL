@@ -45,6 +45,10 @@ Provider names and branding do not appear as AUREL's consumer identity. Legal cr
 
 The exact provider allowlist, item-level evidence checks, download validation and private-storage rules are specified in [the Download-First Music Policy](docs/architecture/DOWNLOAD_FIRST_CATALOG_POLICY.md). At present, only individual Internet Archive and Wikimedia Commons records with an accepted file-level licence can enter the download/playback path; Audius and Openverse remain metadata-only pending additional rights clearance. This policy intentionally makes the legal playable catalogue smaller than a general stream-only search result. It cannot grant rights to mainstream commercial recordings. Those recordings can be enabled only through a licence or written permission that expressly authorizes AUREL's intended offline downloads.
 
+## Additional open-catalogue candidates
+
+Dogmazic and ccMixter have been reviewed as possible future sources, but neither is enabled for playback/download yet. Dogmazic reports approximately 61,905 tracks across multiple item-level licences and offers Subsonic/Ampache compatibility; ccMixter provides a beta Query API intended for third-party mobile apps with per-upload licence metadata. Both still require live API verification of complete-file URLs, source/creator attribution, exact item licence, redirects, rate limits, and permission for user-selected offline copies. See [the catalogue source review](docs/catalogue-sources.md). Their provider-wide catalogue counts are not AUREL's downloadable-song count.
+
 ## No-billing cloud architecture
 
 The Cloudflare Edge control plane is implemented in cloud/worker/. It exposes /healthz and /v1/manifest, plus optional read-only D1-backed catalogue stats, search and community-popularity endpoints. It never proxies audio or claims a measured global catalogue count. The D1 schema and deployment helper exist, but no D1 ingestion pipeline exists yet; deploying the migration alone leaves the index empty. The Worker and D1 binding remain undeployed until the account owner deploys them from a Free-plan Cloudflare account. See cloud/worker/DEPLOYMENT.md.
