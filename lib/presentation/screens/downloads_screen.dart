@@ -131,7 +131,7 @@ class DownloadsScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 7),
                 const Text(
-                  'Choose Download on a recording when AUREL verifies that its source and licence allow a full offline copy. Stream-only and unverified recordings cannot play.',
+                  'Choose Download when a recording passes AUREL’s source and listed-licence checks. Stream-only and unlisted recordings cannot play. A source’s licence declaration is not proof that its uploader owns every right.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: AurelColors.muted,
