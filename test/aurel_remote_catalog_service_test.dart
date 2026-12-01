@@ -305,13 +305,15 @@ void main() {
     expect(service.hasMoreAfterPopularPage('30d', 0), isFalse);
   });
 
-  test('reads real bounded-index statistics without claiming a global count', () async {
+  test(
+    'reads real bounded-index statistics without claiming a global count',
+    () async {
     final requestedPaths = <String>[];
     final dio = Dio();
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          requestedPaths.add(options.path);
+          requestedPaths.add(Uri.parse(options.path).path);
           handler.resolve(
             Response<Map<String, dynamic>>(
               requestOptions: options,
@@ -348,7 +350,8 @@ void main() {
     expect(stats.verifiedGlobalUniqueRecordings, isNull);
     expect(stats.globalCountVerified, isFalse);
     expect(stats.currentIndexStatus, 'partial_bounded_index');
-  });
+    },
+  );
 
   test('rejects malformed catalogue statistics', () async {
     final dio = Dio();
@@ -380,7 +383,10 @@ void main() {
       dio: dio,
       baseUrl: 'https://catalog.example.com',
     );
-    await expectLater(service.stats(), throwsA(isA<AurelCatalogIndexException>()));
+    await expectLater(
+      service.stats(),
+      throwsA(isA<AurelCatalogIndexException>()),
+    );
   });
 
   test('remote index results are metadata-only and never playable', () {
