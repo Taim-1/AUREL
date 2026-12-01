@@ -239,7 +239,7 @@ void main() {
         streamUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
         downloadUrl: 'https://upload.wikimedia.org/wikipedia/commons/a/a0/quiet-horizon.ogg',
         downloadAllowed: true,
-        sourceUrl: 'https://commons.wikimedia.org/wiki/File:Quiet_Horizon.ogg',
+        sourceUrl: 'https://commons.wikimedia.org/wiki/File:quiet-horizon.ogg',
         licenseName: 'CC BY 4.0',
         licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
         localPath:
