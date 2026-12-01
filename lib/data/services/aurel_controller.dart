@@ -1051,6 +1051,7 @@ class AurelController extends ChangeNotifier {
     _notifySafely();
   }
 
+  // Generation counters invalidate responses that race token cancellation.
   void _cancelRemoteCatalogRequests() {
     ++_catalogStatsGeneration;
     _catalogStatsCancelToken?.cancel('Offline mode enabled');
