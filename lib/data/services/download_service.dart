@@ -94,7 +94,12 @@ class DownloadService {
         );
 
         final status = response.statusCode ?? 0;
-        if (status >= 200 && status < 300) break;
+        if (status == HttpStatus.ok) break;
+        if (status == HttpStatus.partialContent) {
+          throw const DownloadException(
+            'The source returned only part of the recording.',
+          );
+        }
 
         const redirects = {301, 302, 303, 307, 308};
         if (!redirects.contains(status)) {
@@ -136,6 +141,22 @@ class DownloadService {
       }
       if (!await temporaryFile.exists() || await temporaryFile.length() < 4) {
         throw const DownloadException('The downloaded audio file is empty.');
+      }
+
+      final actualLength = await temporaryFile.length();
+      final expectedLength = int.tryParse(
+        response.headers.value(Headers.contentLengthHeader) ?? '',
+      );
+      final contentEncoding = (response.headers.value('content-encoding') ?? '')
+          .trim()
+          .toLowerCase();
+      if (expectedLength != null &&
+          expectedLength > 0 &&
+          (contentEncoding.isEmpty || contentEncoding == 'identity') &&
+          actualLength != expectedLength) {
+        throw const DownloadException(
+          'The downloaded recording is incomplete.',
+        );
       }
 
       final handle = await temporaryFile.open();
