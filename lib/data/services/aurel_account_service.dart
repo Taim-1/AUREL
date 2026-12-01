@@ -845,6 +845,89 @@ class AurelAccountService {
     return result;
   }
 
+  /// Deletes the signed-in account after recent re-authentication.
+  ///
+  /// Cloud library documents are removed before the Firebase Auth user. Local
+  /// AUREL downloads are device-owned and are intentionally not deleted here.
+  Future<void> deleteAccount({String? currentPassword}) async {
+    _requireSignedIn();
+    final user = currentUser!;
+    final providers = linkedProviders;
+
+    if (providers.contains('password')) {
+      final email = user.email?.trim() ?? '';
+      final password = currentPassword ?? '';
+      if (email.isEmpty || password.isEmpty) {
+        throw const FormatException(
+          'Enter your current password to delete this account.',
+        );
+      }
+      await user.reauthenticateWithCredential(
+        EmailAuthProvider.credential(email: email, password: password),
+      );
+    } else if (providers.contains('google.com')) {
+      await user.reauthenticateWithCredential(await _googleCredential());
+    } else {
+      throw StateError(
+        'Reconnect a sign-in method before deleting your AUREL account.',
+      );
+    }
+
+    final firestore = _firestore;
+    if (firestore == null) {
+      throw StateError('Cloud account storage is not available.');
+    }
+
+    final userReference = firestore.collection('users').doc(user.uid);
+    final library = userReference.collection('library');
+
+    // Firestore does not cascade deletes to subcollections. Delete every
+    // collection in the current schema and legacy per-item collections first.
+    final favorites = library.doc('favorites');
+    await _deleteCollectionDocuments(favorites.collection('items'));
+    await favorites.delete();
+
+    final recent = library.doc('recentlyPlayed');
+    await _deleteCollectionDocuments(recent.collection('items'));
+    await recent.delete();
+
+    final downloads = library.doc('downloads');
+    await _deleteCollectionDocuments(downloads.collection('items'));
+    await downloads.delete();
+
+    final playlists = library.doc('playlists').collection('items');
+    final playlistSnapshot = await playlists.get();
+    for (final playlist in playlistSnapshot.docs) {
+      await _deleteCollectionDocuments(playlist.reference.collection('tracks'));
+    }
+    await _deleteCollectionDocuments(playlists);
+    await library.doc('playlists').delete();
+
+    await library.doc('downloadHistory').delete();
+    await userReference.delete();
+
+    // Remove account-specific local display data, but do not touch the
+    // device-owned AUREL Downloads directory or its download index.
+    await _preferences.remove(_usernameStorageKey(user));
+
+    try {
+      await user.delete();
+    } on FirebaseAuthException catch (error) {
+      throw StateError(
+        'AUREL removed this account’s cloud library, but Firebase could not '
+        'finish deleting the sign-in account (${error.code}). Retry Delete '
+        'Account while signed in to finish.',
+      );
+    }
+
+    if (_googleReady) {
+      await _googleSignIn?.signOut();
+    }
+    userName = await _preferences.getString(_usernameKey) ?? 'Music Lover';
+    emailVerificationNotice = null;
+    _recentHistoryCleanupComplete.remove(user.uid);
+  }
+
   Future<void> signOut() async {
     if (_googleReady) {
       await _googleSignIn?.signOut();
