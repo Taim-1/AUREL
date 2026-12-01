@@ -195,6 +195,10 @@ function manifestResponse(request, env) {
 }
 
 
+function safeNonNegativeCount(value) {
+  return Number.isSafeInteger(value) && value >= 0 ? value : 0;
+}
+
 async function catalogueStats(request, env) {
   if (!env.CATALOG_DB) {
     return errorResponse(request, "catalogue_unavailable",
@@ -217,12 +221,9 @@ async function catalogueStats(request, env) {
         "The AUREL metadata index has not returned its statistics.", 503);
     }
 
-    const indexedCount = Number.isSafeInteger(row.indexed_musicbrainz_recordings)
-      ? row.indexed_musicbrainz_recordings : 0;
-    const popularityCount = Number.isSafeInteger(row.popularity_backed_recordings)
-      ? row.popularity_backed_recordings : 0;
-    const snapshotCount = Number.isSafeInteger(row.source_snapshot_count)
-      ? row.source_snapshot_count : 0;
+    const indexedCount = safeNonNegativeCount(row.indexed_musicbrainz_recordings);
+    const popularityCount = safeNonNegativeCount(row.popularity_backed_recordings);
+    const snapshotCount = safeNonNegativeCount(row.source_snapshot_count);
 
     return jsonResponse(request, {
       index_scope: "bounded_musicbrainz_cc0_metadata_subset",
