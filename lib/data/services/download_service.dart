@@ -34,8 +34,11 @@ class DownloadService {
     }
 
     final initialUri = Uri.tryParse(track.downloadUrl.trim());
-    if (initialUri == null || !isSecureDownloadUri(initialUri)) {
-      throw const DownloadException('The download URL is not secure.');
+    if (initialUri == null ||
+        !isAllowedProviderDownloadUri(track, initialUri)) {
+      throw const DownloadException(
+        'The download URL is not hosted by this recording’s approved provider.',
+      );
     }
 
     final root = await _documentsDirectoryProvider();
@@ -61,9 +64,9 @@ class DownloadService {
         if (cancelToken?.isCancelled ?? false) {
           throw const DownloadException('Download cancelled.');
         }
-        if (!isSecureDownloadUri(currentUri)) {
+        if (!isAllowedProviderDownloadUri(track, currentUri)) {
           throw const DownloadException(
-            'The download server redirected to an insecure address.',
+            'The download server redirected outside the approved provider.',
           );
         }
 
@@ -107,6 +110,11 @@ class DownloadService {
 
         final location = response.headers.value('location');
         currentUri = resolveSecureDownloadRedirect(currentUri, location);
+        if (!isAllowedProviderDownloadUri(track, currentUri)) {
+          throw const DownloadException(
+            'The download server redirected outside the approved provider.',
+          );
+        }
       }
 
       if (response == null ||
@@ -420,4 +428,26 @@ Uri resolveSecureDownloadRedirect(Uri source, String? location) {
 
 /// Confirms that the final resolved download URL remains HTTPS after redirects.
 bool isSecureDownloadUri(Uri uri) =>
-    uri.scheme == 'https' && uri.host.isNotEmpty && uri.userInfo.isEmpty;
+    uri.scheme == 'https' &&
+    uri.host.isNotEmpty &&
+    uri.userInfo.isEmpty &&
+    (!uri.hasPort || uri.port == 443);
+
+/// Restricts every download request and redirect to the selected provider's
+/// own delivery hosts. HTTPS alone is not enough: a permitted source URL must
+/// not redirect AUREL to an unrelated server.
+bool isAllowedProviderDownloadUri(Track track, Uri uri) {
+  if (!isSecureDownloadUri(uri)) return false;
+
+  final host = uri.host.toLowerCase();
+  switch (track.providerId.toLowerCase()) {
+    case 'internet_archive':
+      return host == 'archive.org' ||
+          host == 'www.archive.org' ||
+          host.endsWith('.archive.org');
+    case 'wikimedia_commons':
+      return host == 'upload.wikimedia.org';
+    default:
+      return false;
+  }
+}
