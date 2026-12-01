@@ -163,7 +163,6 @@ class MusicCatalogService {
     final cached = _readCache(cacheKey, cancelToken);
     if (cached != null) return cached;
 
-    final offset = page * pageSize;
     final collected = await _collect([
       _SourceRequest(
         'Openverse',
