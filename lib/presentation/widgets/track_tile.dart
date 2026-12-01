@@ -250,7 +250,9 @@ class TrackTile extends StatelessWidget {
     return InkWell(
       borderRadius: BorderRadius.circular(17),
       onTap: () async {
-        if (downloadOnly) {
+        final canDownload = controller.hasDownloadableSource(track);
+        final canPlay = controller.hasPlayableSource(track);
+        if (downloadOnly || (!canPlay && canDownload)) {
           final error = await controller.downloadTrack(track);
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -259,7 +261,7 @@ class TrackTile extends StatelessWidget {
           }
           return;
         }
-        if (!controller.hasPlayableSource(track)) {
+        if (!canPlay) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
               content: Text(
@@ -329,6 +331,32 @@ class TrackTile extends StatelessWidget {
                 size: 20,
               ),
             ),
+            if (!controller.hasDownloadedCopy(track) &&
+                controller.hasDownloadableSource(track))
+              IconButton(
+                tooltip: 'Download for offline',
+                onPressed: () async {
+                  final error = await controller.downloadTrack(track);
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text(error ?? 'Downloaded to AUREL')),
+                  );
+                },
+                icon: const Icon(
+                  Icons.download_for_offline_rounded,
+                  color: AurelColors.champagne,
+                  size: 20,
+                ),
+              )
+            else if (controller.hasDownloadedCopy(track))
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 9),
+                child: Icon(
+                  Icons.offline_pin_rounded,
+                  color: AurelColors.champagne,
+                  size: 20,
+                ),
+              ),
             PopupMenuButton<String>(
               tooltip: 'Track actions',
               icon: const Icon(
