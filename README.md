@@ -6,7 +6,7 @@ A premium Android music app built with Flutter, preserving the approved champagn
 
 ## Project status
 
-AUREL is still under development. Android release packaging is intentionally deferred. GitHub Actions currently verifies the Firebase token-broker TypeScript, Python catalogue-ingestion tests, Docker image build, Dart formatting, Flutter analysis and Flutter tests. It does **not** build or publish an APK/AAB.
+AUREL is still under development. Android release packaging is intentionally deferred. GitHub Actions verifies the Cloudflare Worker, Python catalogue-ingestion tools, remote catalogue API container, Dart formatting, Flutter analysis and Flutter tests. It does **not** deploy production infrastructure or build/publish an APK/AAB. The retired Firebase token broker is not part of the active zero-billing architecture.
 
 The permanent product constraint is **zero billing**: no credit card, no trial-credit dependency, no automatic plan upgrade and no paid fallback. Free quotas are finite. When a quota is exhausted, the related cloud feature must pause or degrade gracefully.
 
@@ -34,7 +34,7 @@ The permanent product constraint is **zero billing**: no credit card, no trial-c
 | Openverse | Openly licensed audio discovery metadata | Audio disabled until AUREL independently verifies the original source page and host terms. Openverse expressly does not verify the licences it indexes; its licence field alone is not rights clearance. |
 | Internet Archive | Audio discovery | Only an individual audio item with an accepted reusable licence and a validated public audio file. A public download URL alone is not permission. |
 | Wikimedia Commons | Openly licensed audio | Only an individual file with CC BY, CC BY-SA, CC0 or Public Domain Mark, after file-type and attribution checks. |
-| Jamendo | Metadata/discovery only | No Jamendo playback or downloads: its API terms prohibit applications designed for offline access. |
+| Jamendo | Retired from active catalogue wiring | No Jamendo playback/downloads; its offline restrictions conflict with AUREL's mandatory download-first rule. |
 | SoundCloud | Removed from the app | No token-backed SoundCloud metadata or audio integration is included. |
 | MusicBrainz | Recording identity, artist/release metadata and ISRC matching | Metadata only; does not provide recording rights. |
 | ListenBrainz | Public-community popularity aggregates | Metadata/popularity only; no recording rights. |
@@ -87,6 +87,12 @@ MusicBrainz reported 41,174,737 Recording entities, 59,310,516 Track entities an
 - Lana Del Rey remains a required artist-search and catalog QA case.
 - Lyrics appear only when an authorized source provides them; do not embed copyrighted lyrics from unauthorized sources.
 - No scraping, protected-stream extraction, DRM circumvention or unlicensed copies.
+
+## Privacy and account deletion
+
+AUREL includes an in-app **Profile → Privacy & Data** page and a re-authenticated **Account & Sync → Delete AUREL account** flow. Account deletion removes the known Firestore profile/library collections, then deletes the Firebase Authentication identity. Device-owned downloads are intentionally retained and can be removed separately from Downloads.
+
+The implementation has a durable local pending-deletion marker: if cloud library deletion succeeds but Firebase Auth deletion fails, cloud sync stays paused and the user can re-authenticate and retry. See [the draft privacy policy](docs/legal/PRIVACY_POLICY.md). Its public URL and a monitored privacy contact address are release blockers; the draft is not yet a published legal notice.
 
 ## Account data
 
