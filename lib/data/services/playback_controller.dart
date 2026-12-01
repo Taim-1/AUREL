@@ -92,7 +92,7 @@ class PlaybackController extends ChangeNotifier {
 
     final tracks = sourceQueue
         .where((candidate) => candidate.canPlay)
-        .toList(growable: false);
+        .toList();
     final index = tracks.indexWhere((item) => item.id == track.id);
     if (index < 0) tracks.insert(0, track);
 
