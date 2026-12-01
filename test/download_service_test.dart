@@ -54,16 +54,15 @@ void main() {
       addTearDown(() => dio.close(force: true));
 
       const track = Track(
-        id: 'commons-download-test',
+        id: 'internet-archive-download-test',
         title: 'Test recording',
         artist: 'AUREL Test',
-        providerId: 'wikimedia_commons',
-        sourceUrl:
-            'https://commons.wikimedia.org/wiki/File:Test_recording.ogg',
+        providerId: 'internet_archive',
+        sourceUrl: 'https://archive.org/details/test-recording',
         streamUrl:
-            'https://upload.wikimedia.org/wikipedia/commons/test.ogg',
+            'https://archive.org/download/test-recording/test.ogg',
         downloadUrl:
-            'https://upload.wikimedia.org/wikipedia/commons/test.ogg',
+            'https://archive.org/download/test-recording/test.ogg',
         licenseName: 'CC BY-SA 4.0',
         licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/',
         downloadAllowed: true,
@@ -84,6 +83,49 @@ void main() {
       expect(adapter.requests, hasLength(2));
       expect(adapter.requests.first.headers['x-api-key'], 'temporary-key');
       expect(adapter.requests.last.headers['x-api-key'], isNull);
+    });
+
+    test('rejects HTTPS redirects to unrelated hosts and removes partial audio', () async {
+      final sandbox = await Directory.systemTemp.createTemp(
+        'aurel-download-untrusted-redirect-',
+      );
+      addTearDown(() => sandbox.delete(recursive: true));
+      final documents = Directory('${sandbox.path}/documents');
+      await documents.create(recursive: true);
+
+      final adapter = _AudioRedirectAdapter(
+        redirectLocation: 'https://cdn.audio.example/track.mp3',
+      );
+      final dio = Dio()..httpClientAdapter = adapter;
+      addTearDown(() => dio.close(force: true));
+
+      const track = Track(
+        id: 'internet-archive-untrusted-redirect',
+        title: 'Test recording',
+        artist: 'AUREL Test',
+        providerId: 'internet_archive',
+        sourceUrl: 'https://archive.org/details/test-recording',
+        streamUrl: 'https://archive.org/download/test-recording/test.mp3',
+        downloadUrl: 'https://archive.org/download/test-recording/test.mp3',
+        licenseName: 'CC BY 4.0',
+        licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+        downloadAllowed: true,
+      );
+
+      final service = DownloadService(
+        dio: dio,
+        documentsDirectoryProvider: () async => documents,
+      );
+
+      await expectLater(
+        service.download(track),
+        throwsA(isA<DownloadException>()),
+      );
+
+      expect(adapter.requests, hasLength(1));
+      final files = Directory('${documents.path}/AUREL Downloads');
+      expect(await files.exists(), isTrue);
+      expect(await files.list().toList(), isEmpty);
     });
 
     test('removes only the legacy AUREL-managed download folder', () async {
@@ -317,6 +359,85 @@ void main() {
     });
   });
 
+  group('provider download host validation', () {
+    const internetArchiveTrack = Track(
+      id: 'ia-host-check',
+      title: 'Internet Archive audio',
+      artist: 'AUREL Test',
+      providerId: 'internet_archive',
+    );
+    const commonsTrack = Track(
+      id: 'commons-host-check',
+      title: 'Commons audio',
+      artist: 'AUREL Test',
+      providerId: 'wikimedia_commons',
+    );
+
+    test('allows approved provider delivery hosts only', () {
+      expect(
+        isAllowedProviderDownloadUri(
+          internetArchiveTrack,
+          Uri.parse('https://archive.org/download/item/audio.mp3'),
+        ),
+        isTrue,
+      );
+      expect(
+        isAllowedProviderDownloadUri(
+          internetArchiveTrack,
+          Uri.parse('https://ia800.us.archive.org/download/item/audio.mp3'),
+        ),
+        isTrue,
+      );
+      expect(
+        isAllowedProviderDownloadUri(
+          commonsTrack,
+          Uri.parse('https://upload.wikimedia.org/wikipedia/commons/audio.ogg'),
+        ),
+        isTrue,
+      );
+    });
+
+    test('rejects unrelated hosts, lookalike domains and nonstandard ports', () {
+      for (final url in [
+        'https://cdn.audio.example/audio.mp3',
+        'https://archive.org.attacker.example/audio.mp3',
+        'https://archive.org:8443/download/item/audio.mp3',
+        'http://archive.org/download/item/audio.mp3',
+      ]) {
+        expect(
+          isAllowedProviderDownloadUri(internetArchiveTrack, Uri.parse(url)),
+          isFalse,
+          reason: url,
+        );
+      }
+
+      expect(
+        isAllowedProviderDownloadUri(
+          commonsTrack,
+          Uri.parse('https://cdn.audio.example/audio.ogg'),
+        ),
+        isFalse,
+      );
+    });
+
+    test('unknown providers cannot download from arbitrary HTTPS hosts', () {
+      const unknownTrack = Track(
+        id: 'unknown-host-check',
+        title: 'Unknown source',
+        artist: 'AUREL Test',
+        providerId: 'unknown',
+      );
+
+      expect(
+        isAllowedProviderDownloadUri(
+          unknownTrack,
+          Uri.parse('https://archive.org/download/item/audio.mp3'),
+        ),
+        isFalse,
+      );
+    });
+  });
+
   group('download response validation', () {
     test('allows audio and generic binary content types', () {
       expect(isAllowedAudioContentType('audio/mpeg'), isTrue);
@@ -462,6 +583,12 @@ void main() {
 
 
 class _AudioRedirectAdapter implements HttpClientAdapter {
+  _AudioRedirectAdapter({
+    this.redirectLocation =
+        'https://ia800.us.archive.org/download/test-recording/test.ogg',
+  });
+
+  final String redirectLocation;
   final List<RequestOptions> requests = [];
 
   @override
@@ -471,12 +598,12 @@ class _AudioRedirectAdapter implements HttpClientAdapter {
     Future<void>? cancelFuture,
   ) async {
     requests.add(options);
-    if (options.uri.host == 'upload.wikimedia.org') {
+    if (options.uri.host == 'archive.org') {
       return ResponseBody.fromBytes(
         const <int>[],
         302,
         headers: {
-          'location': ['https://cdn.audio.example/track.mp3'],
+          'location': [redirectLocation],
         },
       );
     }
