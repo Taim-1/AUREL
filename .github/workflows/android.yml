@@ -35,7 +35,6 @@ jobs:
     env:
       AUREL_CATALOG_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/aurel_catalog_test
       JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
-      AUDIUS_API_KEY: ${{ secrets.AUDIUS_API_KEY }}
       LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
       LASTFM_API_APPROVED: ${{ secrets.LASTFM_API_APPROVED }}
       AUREL_FIREBASE_API_KEY: ${{ secrets.AUREL_FIREBASE_API_KEY }}
