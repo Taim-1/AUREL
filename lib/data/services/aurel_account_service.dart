@@ -945,6 +945,11 @@ class AurelAccountService {
   }
 
   Future<void> signOut() async {
+    if (isDeletionPending) {
+      throw StateError(
+        'Finish or retry AUREL account deletion before signing out.',
+      );
+    }
     if (_googleReady) {
       await _googleSignIn?.signOut();
     }
