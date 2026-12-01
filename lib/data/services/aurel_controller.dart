@@ -398,9 +398,10 @@ class AurelController extends ChangeNotifier {
       await _cloudSyncTail;
       await account.deleteAccount(currentPassword: currentPassword);
     } finally {
-      // A failed Auth deletion leaves a durable pending marker. Keep cloud
-      // writes blocked until the user re-authenticates and retries deletion.
-      _accountDeletionInProgress = account.isDeletionPending;
+      // The active operation ends even when Auth deletion fails. The
+      // durable account.isDeletionPending marker keeps cloud writes blocked
+      // while allowing the user to retry the deletion action.
+      _accountDeletionInProgress = false;
       _notifySafely();
     }
   }
