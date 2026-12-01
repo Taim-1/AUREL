@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../models/lyrics_document.dart';
 import '../models/music_playlist.dart';
 import '../models/track.dart';
+import '../catalog/aurel_remote_catalog_service.dart';
 import '../catalog/catalog_identity.dart';
 import '../catalog/catalog_ranking.dart';
 import '../catalog/local_track_priority.dart';
@@ -143,6 +144,14 @@ class AurelController extends ChangeNotifier {
   final LyricsService lyrics;
   final AurelAccountService account;
   final MusicCatalogService catalog;
+  AurelCatalogStats? catalogStats;
+  bool isLoadingCatalogStats = false;
+  String? catalogStatsError;
+  int _catalogStatsGeneration = 0;
+
+  bool get isRemoteCatalogConfigured =>
+      catalog.remoteCatalog?.isConfigured ?? false;
+
   Map<String, String> sourceErrors = const {};
   Map<String, int> sourceCounts = const {};
 
@@ -193,6 +202,47 @@ class AurelController extends ChangeNotifier {
   CancelToken? _searchCancelToken;
   int selectedTab = 0;
 
+  /// Loads only the server's measured bounded-index statistics. This call
+  /// never downloads catalogue rows or treats the project target as a count.
+  Future<void> refreshCatalogStats() async {
+    if (offlineMode) {
+      ++_catalogStatsGeneration;
+      isLoadingCatalogStats = false;
+      catalogStatsError =
+          'Catalogue statistics are unavailable in Offline mode.';
+      _notifySafely();
+      return;
+    }
+
+    final remote = catalog.remoteCatalog;
+    if (remote == null || !remote.isConfigured) {
+      ++_catalogStatsGeneration;
+      catalogStats = null;
+      isLoadingCatalogStats = false;
+      catalogStatsError = null;
+      _notifySafely();
+      return;
+    }
+
+    final generation = ++_catalogStatsGeneration;
+    isLoadingCatalogStats = true;
+    catalogStatsError = null;
+    _notifySafely();
+    try {
+      final stats = await remote.stats();
+      if (generation != _catalogStatsGeneration || _disposed) return;
+      catalogStats = stats;
+    } catch (error) {
+      if (generation != _catalogStatsGeneration || _disposed) return;
+      catalogStatsError = error.toString().replaceFirst('Exception: ', '');
+    } finally {
+      if (generation == _catalogStatsGeneration && !_disposed) {
+        isLoadingCatalogStats = false;
+        _notifySafely();
+      }
+    }
+  }
+
   Future<void> initialize() async {
     await lyrics.initialize();
     await repository.setAccountScope(account.currentUser?.uid);
@@ -227,6 +277,7 @@ class AurelController extends ChangeNotifier {
     }
     _notifySafely();
     if (!offlineMode) {
+      unawaited(refreshCatalogStats());
       await refreshDiscover();
     }
   }

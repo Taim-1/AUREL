@@ -176,6 +176,8 @@ class ProfileScreen extends StatelessWidget {
           subtitle: 'Free to use • Offline downloads where licensed',
           onTap: () => _showListeningFeatures(context),
         ),
+        _CatalogIndexCard(controller: controller),
+        const SizedBox(height: 12),
         _ProfileMenuItem(
           icon: Icons.settings_outlined,
           title: 'Settings',
@@ -234,6 +236,167 @@ class ProfileScreen extends StatelessWidget {
                 style: const TextStyle(color: AurelColors.muted, fontSize: 10),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CatalogIndexCard extends StatelessWidget {
+  const _CatalogIndexCard({required this.controller});
+
+  final AurelController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final configured = controller.isRemoteCatalogConfigured;
+    final stats = controller.catalogStats;
+    final status = !configured
+        ? 'Cloud index is not configured in this build.'
+        : controller.isLoadingCatalogStats
+        ? 'Reading verified index statistics…'
+        : controller.catalogStatsError != null
+        ? controller.catalogStatsError!
+        : switch (stats?.currentIndexStatus) {
+            'partial_bounded_index' => 'Bounded metadata index connected',
+            'empty' => 'Index connected, but currently empty',
+            'configured_unverified' => 'Index configured; counts not verified',
+            _ => 'Index statistics have not been loaded yet',
+          };
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(15, 15, 12, 14),
+      decoration: BoxDecoration(
+        color: AurelColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AurelColors.champagne.withValues(alpha: 0.18),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.storage_rounded,
+                color: AurelColors.champagne,
+                size: 20,
+              ),
+              const SizedBox(width: 9),
+              const Expanded(
+                child: Text(
+                  'AUREL Catalogue Index',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Refresh catalogue statistics',
+                onPressed: !configured || controller.isLoadingCatalogStats
+                    ? null
+                    : controller.refreshCatalogStats,
+                icon: controller.isLoadingCatalogStats
+                    ? const SizedBox(
+                        width: 17,
+                        height: 17,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AurelColors.champagne,
+                        ),
+                      )
+                    : const Icon(
+                        Icons.refresh_rounded,
+                        color: AurelColors.champagneLight,
+                        size: 19,
+                      ),
+              ),
+            ],
+          ),
+          Text(
+            status,
+            style: const TextStyle(
+              color: AurelColors.muted,
+              fontSize: 10,
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 12),
+          _CatalogStatRow(
+            label: 'Indexed recordings',
+            value: stats == null
+                ? 'Not verified'
+                : stats.indexedMusicBrainzRecordings.toString(),
+          ),
+          const SizedBox(height: 7),
+          _CatalogStatRow(
+            label: 'Popularity-backed recordings',
+            value: stats == null
+                ? 'Not verified'
+                : stats.popularityBackedRecordings.toString(),
+          ),
+          const SizedBox(height: 7),
+          _CatalogStatRow(
+            label: 'Source snapshots',
+            value: stats == null ? '—' : stats.sourceSnapshotCount.toString(),
+          ),
+          const SizedBox(height: 10),
+          Container(height: 1, color: AurelColors.divider),
+          const SizedBox(height: 10),
+          _CatalogStatRow(
+            label: 'Project target',
+            value: (stats?.targetUniqueRecordings ?? 100000000).toString(),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            stats?.globalCountVerified == true
+                ? 'Verified global total: ${stats!.verifiedGlobalUniqueRecordings}'
+                : 'The global catalogue total is not verified. The target is not a current count.',
+            style: const TextStyle(
+              color: AurelColors.muted,
+              fontSize: 9,
+              height: 1.4,
+            ),
+          ),
+          if (stats?.latestSourceSnapshot != null) ...[
+            const SizedBox(height: 5),
+            Text(
+              'Latest source: ${stats!.latestSourceSnapshot}',
+              style: const TextStyle(color: AurelColors.muted, fontSize: 9),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _CatalogStatRow extends StatelessWidget {
+  const _CatalogStatRow({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(color: AurelColors.muted, fontSize: 10),
+          ),
+        ),
+        Text(
+          value,
+          style: const TextStyle(
+            color: AurelColors.champagneLight,
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],
