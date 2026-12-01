@@ -1166,6 +1166,7 @@ class _SignedInCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final googleLinked = linkedProviders.contains('google.com');
     final emailLinked = linkedProviders.contains('password');
+    final actionsLocked = busy || deletionPending;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -1248,7 +1249,7 @@ class _SignedInCard extends StatelessWidget {
           ),
           const SizedBox(height: 9),
           OutlinedButton(
-            onPressed: busy ? null : onSaveUsername,
+            onPressed: actionsLocked ? null : onSaveUsername,
             child: const Text('Save username'),
           ),
           if (deletionPending) ...[
@@ -1303,7 +1304,7 @@ class _SignedInCard extends StatelessWidget {
           ),
           if (!googleLinked && googleAvailable)
             TextButton.icon(
-              onPressed: busy ? null : onLinkGoogle,
+              onPressed: actionsLocked ? null : onLinkGoogle,
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Link Google'),
             )
@@ -1311,7 +1312,7 @@ class _SignedInCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: busy ? null : onUnlinkGoogle,
+                onPressed: actionsLocked ? null : onUnlinkGoogle,
                 icon: const Icon(Icons.link_off_rounded, size: 17),
                 label: const Text('Disconnect Google'),
                 style: TextButton.styleFrom(foregroundColor: AurelColors.muted),
@@ -1324,7 +1325,7 @@ class _SignedInCard extends StatelessWidget {
           ),
           if (!emailLinked)
             TextButton.icon(
-              onPressed: busy ? null : onLinkEmail,
+              onPressed: actionsLocked ? null : onLinkEmail,
               icon: const Icon(Icons.add_rounded, size: 18),
               label: const Text('Link email'),
             )
@@ -1332,7 +1333,7 @@ class _SignedInCard extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
-                onPressed: busy ? null : onUnlinkEmail,
+                onPressed: actionsLocked ? null : onUnlinkEmail,
                 icon: const Icon(Icons.link_off_rounded, size: 17),
                 label: const Text('Disconnect email'),
                 style: TextButton.styleFrom(foregroundColor: AurelColors.muted),
@@ -1341,7 +1342,7 @@ class _SignedInCard extends StatelessWidget {
           if (emailLinked && user.emailVerified == false) ...[
             const SizedBox(height: 6),
             TextButton(
-              onPressed: busy ? null : onVerifyEmail,
+              onPressed: actionsLocked ? null : onVerifyEmail,
               child: const Text('Resend verification email'),
             ),
           ],
@@ -1360,13 +1361,13 @@ class _SignedInCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           OutlinedButton.icon(
-            onPressed: busy ? null : onChangeEmail,
+            onPressed: actionsLocked ? null : onChangeEmail,
             icon: const Icon(Icons.alternate_email_rounded, size: 18),
             label: const Text('Change email address'),
           ),
           if (emailLinked)
             OutlinedButton.icon(
-              onPressed: busy ? null : onChangePassword,
+              onPressed: actionsLocked ? null : onChangePassword,
               icon: const Icon(Icons.lock_reset_rounded, size: 18),
               label: const Text('Change password'),
             ),
@@ -1374,14 +1375,14 @@ class _SignedInCard extends StatelessWidget {
           SizedBox(
             height: 47,
             child: FilledButton.icon(
-              onPressed: busy ? null : onSync,
+              onPressed: actionsLocked ? null : onSync,
               icon: const Icon(Icons.cloud_sync_rounded),
               label: const Text('Sync my AUREL library'),
             ),
           ),
           const SizedBox(height: 9),
           TextButton(
-            onPressed: busy ? null : onRefreshAccount,
+            onPressed: actionsLocked ? null : onRefreshAccount,
             child: const Text('Refresh account & verification status'),
           ),
           TextButton(
