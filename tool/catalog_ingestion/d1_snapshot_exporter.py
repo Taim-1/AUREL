@@ -403,13 +403,16 @@ def export_rows_to_sql(
             delete=False,
         ) as handle:
             temp_path = Path(handle.name)
-            writer = SqlFileWriter(handle, max_sql_bytes)
-            writer.statement_budget = max_statement_bytes
-            writer.write_statement(
+            writer = SqlFileWriter(handle, max_sql_bytes, max_statement_bytes)
+            writer.write_comment(
                 "-- Generated bounded AUREL D1 snapshot. Review before remote import."
             )
-            writer.write_statement("-- Source: active MusicBrainz CC0 snapshot + ListenBrainz aggregates.")
-            writer.write_statement("-- This is metadata only; it contains no audio, URLs, users or raw listens.")
+            writer.write_comment(
+                "-- Source: active MusicBrainz CC0 snapshot + ListenBrainz aggregates."
+            )
+            writer.write_comment(
+                "-- Metadata only: no audio, media URLs, users or raw listens."
+            )
             writer.write_statement("DELETE FROM recording_popularity")
             writer.write_statement("DELETE FROM recordings")
 
