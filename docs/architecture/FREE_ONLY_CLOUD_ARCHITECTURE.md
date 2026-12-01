@@ -24,7 +24,7 @@ The free-tier cloud is not the music catalogue itself. Provider catalogues remai
    - Must not become a fan-out point for every provider if doing so would breach subrequest, CPU or rate limits. Direct provider adapters remain available for sources whose terms and request policy allow client access.
 3. **Cloudflare D1 Free — optional small operational index/cache**
    - May hold a bounded CC0 MusicBrainz recording metadata subset and aggregate ListenBrainz popularity rows for the Worker read-only endpoints.
-   - The schema and API are implemented, but no D1 ingestion pipeline currently populates the index. Applying the migration alone creates an empty database.
+   - The schema and API are implemented. A bounded local exporter can create a manual popularity-first SQL snapshot from an already-imported active PostgreSQL MusicBrainz/ListenBrainz snapshot; it defaults to 10,000 rows and a 100 MiB estimated storage cap. It is not automatic and has not been run against or deployed to a production D1 database. Applying the migration alone still creates an empty database.
    - Must not be represented as storage for 100 million complete recording records.
    - Current free account limit: 10 databases, 500 MB per database and 5 GB total account storage. Free D1 is intended for prototyping and experimentation; it is not a 100-million-record production database.
 4. **Firebase Spark — user accounts and personal data**
@@ -88,7 +88,8 @@ The product can still offer a useful and growing multi-source catalogue under th
 - Implemented in Flutter: provider adapters, multi-source collection, conservative recording deduplication, popularity evidence, remote-catalogue client, per-source failure isolation and paginated results.
 - Implemented as portable tools: MusicBrainz/ListenBrainz importers, PostgreSQL schema and read-only FastAPI metadata API; CI builds/tests these components.
 - Implemented but not deployed: Cloudflare Worker control plane in cloud/worker/, with /healthz, /v1/manifest, optional D1-backed /v1/catalog/stats, /search and /popular endpoints, CORS/security headers, conditional caching, Node tests and CI verification. The D1 binding is supplied only through a temporary deployment config; it is not committed to Git.
-- Not implemented: a safe, bounded D1 ingestion pipeline. Deploying the migration alone leaves the index empty; provider federation in the Flutter app remains the active discovery path. The Worker never proxies audio.
+- Implemented as a local/manual tool: `tool.catalog_ingestion.d1_snapshot_exporter` exports a small CC0 MusicBrainz subset with ListenBrainz popularity aggregates under strict row, estimated-storage and SQL-statement caps. It requires an active PostgreSQL snapshot, is read-only against PostgreSQL, produces a local replacement SQL file, and never uploads or deploys data. It is not an automatic ingestion service.
+- Not implemented/deployed: a populated production D1 index or automated scheduled ingestion. Provider federation in the Flutter app remains the active discovery path. The Worker never proxies audio.
 - Not implemented/deployed: production Cloudflare D1 operational cache, production cloud database, complete 100-million index and global unique-count proof.
 - Not enabled in the free-only baseline: Firebase Functions token broker and token-backed commercial catalogue integrations.
 - Not claimed: production-scale capacity, 100 million imported recordings, or 100 million playable recordings.
