@@ -129,14 +129,32 @@ class Track {
         // metadata-only until their separate API/content licences are cleared.
         return false;
       case 'internet_archive':
+        final downloadPath = download.pathSegments;
+        final sourcePath = source.pathSegments;
         return (download.host.toLowerCase() == 'archive.org' ||
                 download.host.toLowerCase() == 'www.archive.org') &&
             (source.host.toLowerCase() == 'archive.org' ||
                 source.host.toLowerCase() == 'www.archive.org') &&
+            downloadPath.length >= 3 &&
+            downloadPath[0] == 'download' &&
+            downloadPath[1].isNotEmpty &&
+            downloadPath[2].isNotEmpty &&
+            sourcePath.length >= 2 &&
+            sourcePath[0] == 'details' &&
+            sourcePath[1].isNotEmpty &&
             _isReusableCreativeCommonsLicense(licenseName, licenseUrl);
       case 'wikimedia_commons':
+        final downloadPath = download.pathSegments;
+        final sourcePath = source.pathSegments;
         return download.host.toLowerCase() == 'upload.wikimedia.org' &&
+            downloadPath.length >= 4 &&
+            downloadPath[0] == 'wikipedia' &&
+            downloadPath[1] == 'commons' &&
+            downloadPath[2] != 'thumb' &&
             source.host.toLowerCase() == 'commons.wikimedia.org' &&
+            sourcePath.length >= 2 &&
+            sourcePath[0] == 'wiki' &&
+            sourcePath[1].toLowerCase().startsWith('file:') &&
             _isReusableCreativeCommonsLicense(licenseName, licenseUrl);
       default:
         return false;
