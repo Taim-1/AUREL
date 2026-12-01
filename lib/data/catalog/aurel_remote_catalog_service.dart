@@ -35,6 +35,44 @@ class AurelRemoteCatalogService {
         const {'localhost', '127.0.0.1', '10.0.2.2'}.contains(uri.host);
   }
 
+  /// Reads the real bounded-index counts. These numbers describe only the
+  /// configured AUREL metadata subset, never the global music catalogue.
+  Future<AurelCatalogStats> stats({CancelToken? cancelToken}) async {
+    if (!isConfigured) {
+      throw const AurelCatalogIndexException(
+        'The remote AUREL catalogue is not configured in this build.',
+      );
+    }
+
+    try {
+      final endpoint = Uri.parse(
+        _baseUrl,
+      ).resolve('/v1/catalog/stats').toString();
+      final response = await _dio.get<Map<String, dynamic>>(
+        endpoint,
+        cancelToken: cancelToken,
+      );
+      final body = response.data;
+      if (body == null) {
+        throw const AurelCatalogIndexException(
+          'The AUREL catalogue statistics response was empty.',
+        );
+      }
+      try {
+        return AurelCatalogStats.fromJson(body);
+      } on FormatException {
+        throw const AurelCatalogIndexException(
+          'The AUREL catalogue returned invalid statistics.',
+        );
+      }
+    } on DioException catch (error) {
+      if (error.type == DioExceptionType.cancel) rethrow;
+      throw const AurelCatalogIndexException(
+        'The remote AUREL catalogue statistics are temporarily unavailable.',
+      );
+    }
+  }
+
   /// Page numbers are translated into server-issued keyset cursors. The app
   /// requests only the visible page; it never downloads the entire index.
   Future<List<Track>> search(
@@ -203,6 +241,99 @@ class AurelRemoteCatalogService {
     _pageCursors.clear();
     _pagesWithMore.clear();
   }
+}
+
+/// Statistics for the bounded AUREL metadata index.
+///
+/// [targetUniqueRecordings] is a project target, not a measured total.
+/// [verifiedGlobalUniqueRecordings] stays null unless a global count is
+/// independently verified and returned by the service.
+class AurelCatalogStats {
+  const AurelCatalogStats({
+    required this.indexScope,
+    required this.indexedMusicBrainzRecordings,
+    required this.popularityBackedRecordings,
+    required this.sourceSnapshotCount,
+    required this.latestSourceSnapshot,
+    required this.targetUniqueRecordings,
+    required this.verifiedGlobalUniqueRecordings,
+    required this.globalCountVerified,
+    required this.currentIndexStatus,
+  });
+
+  final String indexScope;
+  final int indexedMusicBrainzRecordings;
+  final int popularityBackedRecordings;
+  final int sourceSnapshotCount;
+  final String? latestSourceSnapshot;
+  final int targetUniqueRecordings;
+  final int? verifiedGlobalUniqueRecordings;
+  final bool globalCountVerified;
+  final String currentIndexStatus;
+
+  factory AurelCatalogStats.fromJson(Map<String, dynamic> json) {
+    final verifiedCount = _optionalNonNegativeCount(
+      json['verified_global_unique_recordings'],
+      'verified_global_unique_recordings',
+    );
+    final globalCountVerified = json['global_count_verified'] == true;
+    if (globalCountVerified && verifiedCount == null) {
+      throw const FormatException('A verified global count is missing.');
+    }
+
+    final indexScope = json['index_scope'];
+    final latestSnapshot = json['latest_source_snapshot'];
+    final status = json['current_index_status'];
+    if (indexScope is! String || indexScope.isEmpty ||
+        status is! String || status.isEmpty ||
+        (latestSnapshot != null && latestSnapshot is! String)) {
+      throw const FormatException('Invalid AUREL catalogue statistics.');
+    }
+
+    return AurelCatalogStats(
+      indexScope: indexScope,
+      indexedMusicBrainzRecordings: _requiredNonNegativeCount(
+        json['indexed_musicbrainz_recordings'],
+        'indexed_musicbrainz_recordings',
+      ),
+      popularityBackedRecordings: _requiredNonNegativeCount(
+        json['popularity_backed_recordings'],
+        'popularity_backed_recordings',
+      ),
+      sourceSnapshotCount: _requiredNonNegativeCount(
+        json['source_snapshot_count'],
+        'source_snapshot_count',
+      ),
+      latestSourceSnapshot: latestSnapshot as String?,
+      targetUniqueRecordings: _requiredNonNegativeCount(
+        json['target_unique_recordings'],
+        'target_unique_recordings',
+      ),
+      verifiedGlobalUniqueRecordings: verifiedCount,
+      globalCountVerified: globalCountVerified,
+      currentIndexStatus: status,
+    );
+  }
+}
+
+int _requiredNonNegativeCount(Object? value, String field) {
+  final parsed = _optionalNonNegativeCount(value, field);
+  if (parsed == null) {
+    throw FormatException('Invalid non-negative integer: $field');
+  }
+  return parsed;
+}
+
+int? _optionalNonNegativeCount(Object? value, String field) {
+  if (value == null) return null;
+  if (value is int && value >= 0 && value <= 9007199254740991) {
+    return value;
+  }
+  if (value is num && value.isFinite && value >= 0 &&
+      value <= 9007199254740991 && value == value.roundToDouble()) {
+    return value.toInt();
+  }
+  throw FormatException('Invalid non-negative integer: $field');
 }
 
 class AurelCatalogIndexException implements Exception {
