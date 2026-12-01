@@ -1,5 +1,13 @@
 # AUREL engineering changelog
 
+## 2026-12-01 — Free-only catalogue cleanup
+
+- Removed Spotify, SoundCloud and Apple Music adapter wiring from the Flutter catalogue and app composition. These commercial token-backed integrations are not compatible with the approved zero-billing baseline or the current independent-player policy.
+- Removed the app's dependency on the Firebase Functions token broker. Openverse remains anonymous and metadata-only; it does not depend on a token service.
+- Removed the Firebase Functions TypeScript build from CI and removed the legacy Functions source/package from the active branch. Firebase stays Spark-only for authentication and compact personal-library sync.
+- Kept the legal playable/downloadable provider allowlist unchanged: conditional Internet Archive and Wikimedia Commons items only.
+- Audius remains disabled pending the required guardian review and separate item-level offline permission review.
+
 ## 2026-12-01 — Download-first playback enforcement
 
 - Adopted the hard product invariant: a recording cannot play unless the same provider item passes AUREL's full-file download eligibility checks.
