@@ -36,9 +36,9 @@ This is an ambition, not a current catalogue-size claim or a promise that 100 mi
 
 1. **Indexed recordings** — unique recording metadata AUREL can identify and search.
 2. **Popularity-backed recordings** — indexed recordings with a traceable chart, listening-statistics or provider-popularity signal.
-3. **Playable recordings** — recordings with a currently valid, authorized in-app audio stream.
-4. **Downloadable recordings** — playable recordings whose individual provider terms and track-level rights explicitly permit an offline copy.
-5. **Available playable recordings** — playable recordings whose stream has passed a recent availability check.
+3. **Download-eligible recordings** — full recordings whose exact source item, provider terms, and track-level rights allow a full-file download inside AUREL.
+4. **Playable recordings** — the subset of download-eligible recordings whose stream URL identifies the exact same file, passes the provider-host checks, and is currently authorized for in-app playback.
+5. **Available playable recordings** — playable and download-eligible recordings whose stream/download file passed a recent availability check.
 
 Never add these counters together. Never call metadata-only results songs available to play.
 
@@ -82,13 +82,15 @@ Apple Music charts are a potential popularity reference, but access and use are 
 
 A metadata match may be connected to an audio candidate only when all of the following are true:
 
-- the provider officially exposes an in-app playback method for the app's use case;
-- the specific track is streamable and not blocked, preview-only, purchase-only, or otherwise restricted;
-- the stream URL and required authorization are validated at playback time;
-- the provider's attribution and playback-surface rules are respected;
+- the provider explicitly authorizes third-party in-app playback and full-file offline downloading for AUREL's intended use;
+- the exact item is a complete recording, not a preview, sample, excerpt, purchase-only, or otherwise restricted file;
+- the exact item-level rights declaration and source page are retained, and mandatory creator attribution is available;
+- the stream URL and download URL identify the identical media file;
+- the media host and every download redirect remain within the approved provider delivery infrastructure;
+- the download service validates the full response, audio signature, and saved-file integrity before it marks the local item complete;
 - the source remains available and the candidate is the same recording/version.
 
-A famous recording with no authorized AUREL stream remains indexed-but-unavailable. Never replace it with an unofficial upload, cover, remix, live version, or a different song to make the Play button work.
+A famous recording with no authorized downloadable AUREL source remains indexed-but-unavailable. Never replace it with an unofficial upload, cover, remix, live version, or a different song to make the Play button work.
 
 ### D. Provider ingestion
 
@@ -104,7 +106,7 @@ A famous recording with no authorized AUREL stream remains indexed-but-unavailab
 
 Order candidates using this hierarchy:
 
-1. playback eligibility (an unplayable metadata result cannot displace a playable recording);
+1. download eligibility first (a stream-only or metadata-only result cannot become playable);
 2. verified global or country chart evidence;
 3. verified genre/artist chart evidence;
 4. provider-local popularity (for example, Audius trending or Jamendo popularity);
@@ -151,10 +153,11 @@ The target dashboard must show at least:
 
 - unique indexed recording identities;
 - unique popularity-backed recording identities;
-- unique currently playable recording identities;
-- unique currently downloadable recording identities;
-- unique playable recordings with global/country chart evidence;
-- percentage of chart-seed recordings matched to an authorized stream;
+- unique currently download-eligible recording identities;
+- unique currently playable recording identities (always a subset of download-eligible recordings);
+- unique validated local download identities;
+- unique playable/downloadable recordings with global/country chart evidence;
+- percentage of chart-seed recordings matched to an authorized same-file download/playback source;
 - duplicate and rejected-version counts;
 - last successful refresh time by source.
 
@@ -165,7 +168,7 @@ Count a recording once, regardless of how many providers return it. Count distin
 1. **Stabilize popularity semantics:** chart provenance, scope, evidence tier and real rank are now represented separately in Track; provider-local ranks no longer masquerade as a shared global score. Home/Discover only shows playable recordings with a popularity signal.
 2. **Build a trusted popular seed:** collect only chart/listening sources whose terms permit AUREL's intended public use; include multiple regions and genres when permitted.
 3. **Resolve identities:** match seed entries to MBID/ISRC and preserve version distinctions.
-4. **Resolve authorized audio:** query permitted playback providers for the exact recording and validate rights before enabling Play.
+4. **Resolve downloadable audio:** query providers that authorize both full in-app playback and a full-file offline copy for the exact recording; enable Play only after the same-file source/download checks pass.
 5. **Expand long-tail metadata separately:** use licensed metadata sources for search coverage without allowing obscure records to flood Home.
 6. **Scale ingestion only after measuring rights and cost:** estimate storage, database reads/writes, egress, provider quotas and refresh workloads before choosing infrastructure.
 
@@ -178,17 +181,16 @@ stable recording MBIDs, server-side indexes and cursor pagination. It must
 never copy the entire catalogue to Android storage.
 
 The remote index contains metadata and identity links. At search time, AUREL
-requests a small page, merges identities with its authorized live providers,
-and displays metadata-only records without a Play action when no exact
-authorized stream exists. The audio is requested from the selected provider
-only after the user presses Play. Short player buffering is normal; it is not
-a permanent offline download.
+requests a small page, merges identities with approved providers, and displays
+metadata-only records without a Play action when no exact download-eligible
+source exists. AUREL may stream an eligible file after the user presses Play,
+but that exact file must also be downloadable under the same source permission.
 
-Browsing, searching, liking and adding tracks to playlists must not save audio
-files. The existing offline-download path remains a separate explicit
-user action, allowed only for a track whose provider permits it. It is never
-used to populate the full catalogue. Metadata and artwork caches must stay
-bounded and must not be used as audio caches.
+The user-initiated Download action saves that exact full file into AUREL's
+private Downloads directory after response, audio-signature, and file-integrity
+validation. Browsing, searching, liking, and adding tracks to playlists do not
+silently download audio. AUREL never downloads the whole catalogue. Metadata
+and artwork caches remain bounded and are never used as audio caches.
 
 The remote API and mobile adapter are implemented as foundations in
 tool/catalog_ingestion/catalog_api.py and
@@ -234,12 +236,13 @@ version review.
 
 The ingestion schema separates provider-wide app permission from per-recording
 permissions. A candidate is not considered playable unless its provider policy
-has been explicitly approved for public mobile-app playback, the exact track
-has a documented rights basis, it is a full recording rather than a preview
-or sample, and availability was verified in the last 24 hours. Rights
-evidence is rechecked within 90 days. Download eligibility is a separate
-decision and must also be explicitly permitted by both provider policy and
-the track-level record.
+has been explicitly approved for public mobile-app playback and full-file
+offline downloading, the exact track has a documented rights basis, it is a
+complete recording rather than a preview or sample, and availability was
+verified in the last 24 hours. The same source item must provide the exact
+stream/download media file, and both routes must pass the provider-host policy.
+Rights evidence is rechecked within 90 days. Download eligibility is a
+prerequisite for playback, not a separate optional capability.
 
 AUREL stores stable provider item identifiers and rights/attribution evidence,
 not expiring media URLs or access tokens. The provider adapter requests fresh
