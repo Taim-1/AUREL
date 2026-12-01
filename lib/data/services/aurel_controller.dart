@@ -163,7 +163,7 @@ class AurelController extends ChangeNotifier {
   List<Track> favoriteTracks = [];
   List<Track> downloadedTracks = [];
   final Map<String, Track> activeDownloads = {};
-  final Map<String, double> downloadProgress = {};
+  final Map<String, double?> downloadProgress = {};
   final Map<String, CancelToken> _downloadTokens = {};
   List<Track> recentlyPlayed = [];
   List<Track> previouslyDownloadedTracks = [];
@@ -980,7 +980,7 @@ class AurelController extends ChangeNotifier {
     final token = CancelToken();
     _downloadTokens[key] = token;
     activeDownloads[key] = track;
-    downloadProgress[key] = 0;
+    downloadProgress[key] = null;
     _notifySafely();
 
     try {
@@ -991,7 +991,14 @@ class AurelController extends ChangeNotifier {
         authorizedSource,
         cancelToken: token,
         onProgress: (received, total) {
-          if (_disposed || token.isCancelled || total <= 0) return;
+          if (_disposed || token.isCancelled) return;
+          if (total <= 0) {
+            if (downloadProgress[key] != null) {
+              downloadProgress[key] = null;
+              _notifySafely();
+            }
+            return;
+          }
           final next = (received / total).clamp(0.0, 1.0).toDouble();
           final previous = downloadProgress[key] ?? 0;
           if ((next - previous).abs() >= 0.01 || next >= 1) {
