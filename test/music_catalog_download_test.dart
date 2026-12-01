@@ -37,7 +37,7 @@ MusicCatalogService createCatalog() {
   );
 }
 
-const commonsAudioUrl = 'https://upload.wikimedia.org/audio/test-recording.ogg';
+const commonsAudioUrl = 'https://upload.wikimedia.org/wikipedia/commons/a/a0/test-recording.ogg';
 const commonsSourceUrl =
     'https://commons.wikimedia.org/wiki/File:Test_recording.ogg';
 
