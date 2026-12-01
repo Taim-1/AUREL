@@ -157,6 +157,50 @@ test("stats reports actual bounded-index counts without claiming a global count"
   assert.equal(body.current_index_status, "partial_bounded_index");
 });
 
+test("stats fails closed when D1 is not bound", async () => {
+  const response = await worker.fetch(request("/v1/catalog/stats"));
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).error.code, "catalogue_unavailable");
+});
+
+test("stats reports an empty configured index without inventing recordings", async () => {
+  const db = fakeDatabase({
+    statsPages: [[{
+      indexed_musicbrainz_recordings: 0,
+      popularity_backed_recordings: 0,
+      source_snapshot_count: 0,
+      latest_source_snapshot: null,
+    }]],
+  });
+  const response = await worker.fetch(request("/v1/catalog/stats"), { CATALOG_DB: db });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.indexed_musicbrainz_recordings, 0);
+  assert.equal(body.popularity_backed_recordings, 0);
+  assert.equal(body.source_snapshot_count, 0);
+  assert.equal(body.latest_source_snapshot, null);
+  assert.equal(body.current_index_status, "empty");
+  assert.equal(body.verified_global_unique_recordings, null);
+  assert.equal(body.global_count_verified, false);
+});
+
+test("stats converts a D1 read failure into a controlled unavailable response", async () => {
+  const db = {
+    prepare() {
+      return {
+        async all() {
+          throw new Error("private database failure detail");
+        },
+      };
+    },
+  };
+  const response = await worker.fetch(request("/v1/catalog/stats"), { CATALOG_DB: db });
+  assert.equal(response.status, 503);
+  const body = await response.json();
+  assert.equal(body.error.code, "catalogue_stats_failed");
+  assert.equal(JSON.stringify(body).includes("private database failure detail"), false);
+});
+
 test("search validates query and page size before touching D1", async () => {
   const db = fakeDatabase();
   const invalidQuery = await worker.fetch(
