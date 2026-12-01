@@ -10,7 +10,6 @@ AUREL/
 │   ├── architecture/              # Project, catalogue, rights and ranking contracts
 │   ├── branding/                  # Approved visual reference
 │   └── setup/                     # Firebase and credential setup
-├── functions/src/                 # Legacy token-broker source; not deployed in the $0 baseline
 ├── lib/
 │   ├── core/theme/                 # Fixed Champagne Noir design system
 │   ├── data/
@@ -71,4 +70,4 @@ The current provider allowlist, item-level evidence checks, download validation,
 
 ## Verification and release
 
-GitHub Actions validates Firebase token-broker TypeScript source, Python catalogue-ingestion tests, the remote catalogue API container, Worker tests, Dart formatting, Flutter analysis, and Flutter tests. It does not build or publish a release APK/AAB. Release packaging remains deferred until all provider permissions are reviewed and real Android-device playback/download acceptance tests pass.
+GitHub Actions validates Python catalogue-ingestion tests, the remote catalogue API container, Worker tests, Dart formatting, Flutter analysis, and Flutter tests. No Firebase Functions code or provider-token broker is part of the free baseline. It does not build or publish a release APK/AAB. Release packaging remains deferred until all provider permissions are reviewed and real Android-device playback/download acceptance tests pass.
