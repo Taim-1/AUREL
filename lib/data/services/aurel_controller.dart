@@ -148,6 +148,7 @@ class AurelController extends ChangeNotifier {
   bool isLoadingCatalogStats = false;
   String? catalogStatsError;
   int _catalogStatsGeneration = 0;
+  CancelToken? _catalogStatsCancelToken;
 
   bool get isRemoteCatalogConfigured =>
       catalog.remoteCatalog?.isConfigured ?? false;
@@ -205,6 +206,9 @@ class AurelController extends ChangeNotifier {
   /// Loads only the server's measured bounded-index statistics. This call
   /// never downloads catalogue rows or treats the project target as a count.
   Future<void> refreshCatalogStats() async {
+    _catalogStatsCancelToken?.cancel('A newer catalogue statistics request started');
+    _catalogStatsCancelToken = null;
+
     if (offlineMode) {
       ++_catalogStatsGeneration;
       isLoadingCatalogStats = false;
@@ -225,17 +229,22 @@ class AurelController extends ChangeNotifier {
     }
 
     final generation = ++_catalogStatsGeneration;
+    final cancelToken = CancelToken();
+    _catalogStatsCancelToken = cancelToken;
     isLoadingCatalogStats = true;
     catalogStatsError = null;
     _notifySafely();
     try {
-      final stats = await remote.stats();
+      final stats = await remote.stats(cancelToken: cancelToken);
       if (generation != _catalogStatsGeneration || _disposed) return;
       catalogStats = stats;
     } catch (error) {
       if (generation != _catalogStatsGeneration || _disposed) return;
       catalogStatsError = error.toString().replaceFirst('Exception: ', '');
     } finally {
+      if (identical(_catalogStatsCancelToken, cancelToken)) {
+        _catalogStatsCancelToken = null;
+      }
       if (generation == _catalogStatsGeneration && !_disposed) {
         isLoadingCatalogStats = false;
         _notifySafely();
@@ -1040,6 +1049,37 @@ class AurelController extends ChangeNotifier {
     _notifySafely();
   }
 
+  void _cancelRemoteCatalogRequests() {
+    ++_catalogStatsGeneration;
+    _catalogStatsCancelToken?.cancel('Offline mode enabled');
+    _catalogStatsCancelToken = null;
+    isLoadingCatalogStats = false;
+    catalogStatsError =
+        'Catalogue statistics are unavailable in Offline mode.';
+
+    ++_discoverGeneration;
+    _discoverCancelToken?.cancel('Offline mode enabled');
+    _discoverCancelToken = null;
+    isLoadingDiscover = false;
+    isLoadingMoreDiscover = false;
+    hasMoreDiscover = false;
+    discoverTracks = const [];
+    discoverError = null;
+
+    ++_searchGeneration;
+    _searchCancelToken?.cancel('Offline mode enabled');
+    _searchCancelToken = null;
+    isSearching = false;
+    isLoadingMoreSearch = false;
+    hasMoreSearch = false;
+    searchResults = const [];
+    searchError = null;
+    searchMoreError = null;
+
+    sourceErrors = const {};
+    sourceCounts = const {};
+  }
+
   Future<void> setOfflineMode(bool enabled) async {
     if (enabled && downloadedTracks.isEmpty) {
       offlineMode = false;
@@ -1047,10 +1087,36 @@ class AurelController extends ChangeNotifier {
       _notifySafely();
       return;
     }
+    if (offlineMode == enabled) return;
 
     offlineMode = enabled;
     await repository.saveOfflineMode(offlineMode);
-    if (!offlineMode && !isLoadingDiscover) {
+
+    if (offlineMode) {
+      // Stop every online catalogue request before rebuilding the visible
+      // search results from the device's verified AUREL Downloads only.
+      _cancelRemoteCatalogRequests();
+      catalog.clearCache();
+      catalog.remoteCatalog?.clearCursors();
+
+      // A download already in flight must not continue after Offline mode is
+      // enabled. DownloadService removes its partial file on cancellation.
+      for (final token in _downloadTokens.values) {
+        token.cancel('Offline mode enabled');
+      }
+
+      // Invalidate any lyric lookup started while online, then allow only a
+      // cache/local result to be loaded for the current track.
+      ++_lyricsRequestGeneration;
+      _lyricsTrackId = null;
+      unawaited(loadLyricsForCurrentTrack());
+
+      await playback.retainOnlyDownloadedTracks(
+        downloadedTracks.where(_isTrustedDownload),
+      );
+      await _startSearch(searchQuery);
+    } else {
+      await refreshCatalogStats();
       await refreshDiscover();
     }
     _notifySafely();
@@ -1261,6 +1327,7 @@ class AurelController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _catalogStatsCancelToken?.cancel('AUREL is closing');
     _discoverCancelToken?.cancel('AUREL is closing');
     _searchCancelToken?.cancel('AUREL is closing');
     for (final token in _downloadTokens.values) {
