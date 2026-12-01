@@ -34,6 +34,7 @@ class AurelAccountService {
   AurelAccountService();
 
   static const _usernameKey = 'aurel.username.v1';
+  static const _pendingDeletionUidKey = 'aurel.account.pending_deletion_uid.v1';
 
   static const _apiKey = String.fromEnvironment('AUREL_FIREBASE_API_KEY');
   static const _appId = String.fromEnvironment('AUREL_FIREBASE_APP_ID');
@@ -54,6 +55,7 @@ class AurelAccountService {
 
   bool _firebaseReady = false;
   bool _googleReady = false;
+  String? _pendingDeletionUid;
   String? initializationError;
   String? googleInitializationError;
   String? emailVerificationNotice;
@@ -65,6 +67,9 @@ class AurelAccountService {
   String? get firebaseProjectId => _firestore?.app.options.projectId;
   User? get currentUser => _auth?.currentUser;
   bool get isSignedIn => currentUser != null;
+  bool get isDeletionPending =>
+      currentUser?.uid.isNotEmpty == true &&
+      currentUser!.uid == _pendingDeletionUid;
 
   List<String> get linkedProviders =>
       currentUser?.providerData
@@ -78,6 +83,9 @@ class AurelAccountService {
 
   Future<void> initialize() async {
     userName = await _preferences.getString(_usernameKey) ?? 'Music Lover';
+    _pendingDeletionUid = await _preferences.getString(
+      _pendingDeletionUidKey,
+    );
 
     if (_apiKey.isEmpty ||
         _appId.isEmpty ||
@@ -878,6 +886,11 @@ class AurelAccountService {
       throw StateError('Cloud account storage is not available.');
     }
 
+    // Persist the deletion state before touching Firestore. If the app closes
+    // midway, startup must not restore or sync this account and recreate data.
+    await _preferences.setString(_pendingDeletionUidKey, user.uid);
+    _pendingDeletionUid = user.uid;
+
     final userReference = firestore.collection('users').doc(user.uid);
     final library = userReference.collection('library');
 
@@ -919,6 +932,9 @@ class AurelAccountService {
         'Account while signed in to finish.',
       );
     }
+
+    await _preferences.remove(_pendingDeletionUidKey);
+    _pendingDeletionUid = null;
 
     if (_googleReady) {
       await _googleSignIn?.signOut();
