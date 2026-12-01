@@ -5,13 +5,10 @@ import 'aurel_remote_catalog_service.dart';
 import 'catalog_identity.dart';
 import 'discovery_pagination.dart';
 import 'catalog_ranking.dart';
-import 'providers/apple_music_catalog_service.dart';
 import 'providers/audius_service.dart';
 import 'providers/jamendo_service.dart';
 import 'providers/internet_archive_service.dart';
 import 'providers/openverse_service.dart';
-import 'providers/soundcloud_service.dart';
-import 'providers/spotify_catalog_service.dart';
 import 'providers/wikimedia_commons_service.dart';
 import 'providers/music_brainz_service.dart';
 import 'providers/lastfm_catalog_service.dart';
@@ -35,9 +32,6 @@ class MusicCatalogService {
   MusicCatalogService({
     required this.jamendo,
     required this.audius,
-    required this.soundcloud,
-    required this.spotify,
-    required this.appleMusic,
     required this.openverse,
     required this.internetArchive,
     required this.wikimediaCommons,
@@ -45,17 +39,11 @@ class MusicCatalogService {
     required this.lastFm,
     required this.listenBrainz,
     this.enableAudius = false,
-    this.enableSoundCloud = false,
-    this.enableSpotifyMetadata = false,
-    this.enableAppleMusicMetadata = false,
     this.remoteCatalog,
   });
 
   final JamendoService jamendo;
   final AudiusService audius;
-  final SoundCloudService soundcloud;
-  final SpotifyCatalogService spotify;
-  final AppleMusicCatalogService appleMusic;
   final OpenverseService openverse;
   final InternetArchiveService internetArchive;
   final WikimediaCommonsService wikimediaCommons;
@@ -68,12 +56,6 @@ class MusicCatalogService {
   /// current 13–17-year-old developer. Keep disabled until the guardian has
   /// reviewed the Terms and granted the required permission.
   final bool enableAudius;
-
-  /// SoundCloud audio is disabled because its API Terms prohibit offline
-  /// access/persistent downloads required by AUREL's product rule.
-  final bool enableSoundCloud;
-  final bool enableSpotifyMetadata;
-  final bool enableAppleMusicMetadata;
 
   // Fetch a deeper page from high-volume providers without exceeding their
   // documented per-request limits.
@@ -202,36 +184,6 @@ class MusicCatalogService {
             normalized,
             limit: pageSize,
             offset: offset,
-            cancelToken: cancelToken,
-          ),
-        ),
-      if (enableSoundCloud)
-        _SourceRequest(
-          'SoundCloud',
-          () => soundcloud.search(
-            normalized,
-            limit: pageSize,
-            offset: offset,
-            cancelToken: cancelToken,
-          ),
-        ),
-      if (enableSpotifyMetadata)
-        _SourceRequest(
-          'Spotify',
-          () => spotify.search(
-            normalized,
-            limit: 10,
-            offset: page * 10,
-            cancelToken: cancelToken,
-          ),
-        ),
-      if (enableAppleMusicMetadata)
-        _SourceRequest(
-          'Apple Music',
-          () => appleMusic.search(
-            normalized,
-            limit: 15,
-            offset: page * 15,
             cancelToken: cancelToken,
           ),
         ),
@@ -659,9 +611,6 @@ class MusicCatalogService {
       'Openverse discovery': 20,
       'Internet Archive discovery': 20,
       'Open audio discovery': 20,
-      'SoundCloud': pageSize,
-      'Spotify': 10,
-      'Apple Music': 15,
       'Openverse': 20,
       'Internet Archive': 20,
       'Open audio': 20,
