@@ -150,9 +150,11 @@ class Track {
   bool get canPlay {
     if (isPreviewOnly || isMetadataOnly) return false;
 
-    // A validated private AUREL file stays playable even when the source no
-    // longer offers streaming. An invalid local item never falls back online.
-    if (isDownloaded) return hasLocalPlaybackUri;
+    // A local file is not proof of AUREL download permission. The saved
+    // item must retain its own eligible provider and item-level licence record.
+    if (isDownloaded) {
+      return hasLocalPlaybackUri && canDownloadDirectly;
+    }
     if (!isPlayable) return false;
 
     // The stream and offline permission must belong to this same provider
