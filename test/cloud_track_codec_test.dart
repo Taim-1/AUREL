@@ -72,6 +72,33 @@ void main() {
       expect(CloudTrackCodec.toCloudJson(signed)['streamUrl'], isEmpty);
     });
 
+    test('removes legacy Audius and SoundCloud audio URLs from cloud sync', () {
+      final audius = cloudTrack(
+        id: 'audius-legacy',
+        provider: 'audius',
+        streamUrl: 'https://discoveryprovider.audius.co/v1/tracks/legacy/stream',
+        downloadUrl: 'https://audius.co/legacy/download',
+      );
+      final soundCloud = cloudTrack(
+        id: 'soundcloud-legacy',
+        provider: 'soundcloud',
+        streamUrl: 'https://api.soundcloud.com/tracks/legacy/stream',
+        downloadUrl: 'https://api.soundcloud.com/tracks/legacy/download',
+      );
+
+      for (final legacy in [audius, soundCloud]) {
+        final json = CloudTrackCodec.toCloudJson(legacy);
+        final restored = CloudTrackCodec.fromCloudJson(json);
+
+        expect(json['streamUrl'], isEmpty);
+        expect(json['downloadUrl'], isEmpty);
+        expect(json['downloadAllowed'], isFalse);
+        expect(json['isPlayable'], isFalse);
+        expect(restored.canPlay, isFalse);
+        expect(restored.canDownloadDirectly, isFalse);
+      }
+    });
+
     test('does not persist metadata-only or insecure playback and never uploads local files', () {
       final metadata = cloudTrack(playable: false);
       final insecure = cloudTrack(streamUrl: 'http://example.com/audio.mp3');
