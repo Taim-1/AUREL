@@ -40,7 +40,7 @@ The free-tier cloud is not the music catalogue itself. Provider catalogues remai
 
 ## Explicitly excluded from the zero-billing baseline
 
-- Firebase Cloud Functions: deploying them requires the Blaze billing plan. The existing token-broker function is not part of the free-only deployment. SoundCloud, Spotify and Apple Music token-backed adapters remain disabled unless a no-billing, policy-compliant authentication route is independently implemented and approved.
+- Firebase Cloud Functions: deploying them requires the Blaze billing plan and they are not part of the active app. The token broker and SoundCloud, Spotify, Apple Music, Jamendo and Audius integrations have been removed from the active Flutter composition.
 - Hosted PostgreSQL or any database requiring a paid instance, credit card, trial credits or an attached billing account.
 - R2 or any object-storage bucket for music audio. AUREL does not re-host commercial audio.
 - Paid serverless fallback, automatic plan upgrades, or paid usage after a quota is reached.
