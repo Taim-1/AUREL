@@ -12,28 +12,28 @@ class HomeScreen extends StatelessWidget {
 
   static const _categories = <_MusicCategory>[
     _MusicCategory('Pop', 'pop', Icons.auto_awesome_rounded, [
-      Color(0xFFB65E52),
-      Color(0xFF58313C),
+      Color(0xFF9D7650),
+      Color(0xFF33271E),
     ]),
     _MusicCategory('Rock', 'rock', Icons.album_rounded, [
-      Color(0xFF645184),
-      Color(0xFF30263F),
+      Color(0xFF71665B),
+      Color(0xFF282624),
     ]),
     _MusicCategory('Hip-Hop', 'hip hop', Icons.graphic_eq_rounded, [
-      Color(0xFF5D4C8D),
-      Color(0xFF292342),
+      Color(0xFFC4A77A),
+      Color(0xFF4A3E31),
     ]),
     _MusicCategory('Arabic', 'arabic', Icons.nights_stay_rounded, [
       Color(0xFF9A6847),
-      Color(0xFF493129),
+      Color(0xFF3D2A21),
     ]),
     _MusicCategory('Electronic', 'electronic', Icons.bolt_rounded, [
-      Color(0xFF426C77),
-      Color(0xFF243A48),
+      Color(0xFF77796A),
+      Color(0xFF272A25),
     ]),
     _MusicCategory('Relax', 'chill', Icons.spa_rounded, [
-      Color(0xFF76618A),
-      Color(0xFF342B43),
+      Color(0xFFB39A77),
+      Color(0xFF373029),
     ]),
   ];
 
