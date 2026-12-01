@@ -68,11 +68,15 @@ class TrackTile extends StatelessWidget {
       if (track.attribution.isNotEmpty) 'Required credit: ${track.attribution}',
       if (track.sourceUrl.isNotEmpty) 'Source page: ${track.sourceUrl}',
       if (track.providerId == 'lastfm') 'Catalogue source: Last.fm',
-      'Playback: Only recordings with a verified full offline-download path can play',
-      'Download: The full permitted file is saved in AUREL when you choose Download',
+      'Playback: AUREL only plays recordings that pass its source and downloadable-licence checks.',
+      'Download: The full file is saved in AUREL private app storage when the source permits it.',
       'Audio storage: AUREL private app storage',
+      if (track.providerId == 'internet_archive')
+        'Rights notice: Internet Archive says rights information is often supplied by the uploader and it cannot guarantee an item’s copyright status. Review the item page and creator information before reuse.',
+      if (track.providerId == 'wikimedia_commons')
+        'Rights notice: The licence and author details are shown on the individual Commons file page. Review that page and follow its attribution and ShareAlike requirements.',
       if (track.canDownloadDirectly)
-        'Download permission: Eligible under the current source and licence checks',
+        'Download eligibility: The source URL and listed licence pass AUREL’s current technical policy checks. This is not a legal certification of the uploader’s ownership.',
       if (track.sourceUrl.isNotEmpty) 'Original source: ${track.sourceUrl}',
     ];
 
