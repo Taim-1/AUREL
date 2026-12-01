@@ -35,11 +35,11 @@ The permanent product constraint is **zero billing**: no credit card, no trial-c
 | Internet Archive | Audio discovery | Only an individual audio item with an accepted reusable licence and a validated public audio file. A public download URL alone is not permission. |
 | Wikimedia Commons | Openly licensed audio | Only an individual file with CC BY, CC BY-SA, CC0 or Public Domain Mark, after file-type and attribution checks. |
 | Jamendo | Metadata/discovery only | No Jamendo playback or downloads: its API terms prohibit applications designed for offline access. |
-| SoundCloud | Metadata only | No SoundCloud API audio playback, caching or downloads for AUREL's download-first product. |
+| SoundCloud | Removed from the app | No token-backed SoundCloud metadata or audio integration is included. |
 | MusicBrainz | Recording identity, artist/release metadata and ISRC matching | Metadata only; does not provide recording rights. |
 | ListenBrainz | Public-community popularity aggregates | Metadata/popularity only; no recording rights. |
 | Last.fm | Artist/track discovery and chart metadata | Metadata only and non-commercial conditions must be rechecked before enabling. |
-| Spotify / Apple Music | Optional commercial catalogue metadata | Metadata/preview access does not grant AUREL offline audio rights. No audio playback or download. |
+| Spotify / Apple Music | Removed from the app | AUREL does not call their catalogues, use their metadata or bundle a token broker. Reconsider only after explicit written approval and a compatible no-billing design. |
 
 Provider names and branding do not appear as AUREL's consumer identity. Legal creator/license attribution remains visible when required.
 
