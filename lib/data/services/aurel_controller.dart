@@ -157,6 +157,7 @@ class AurelController extends ChangeNotifier {
   // out of order and restore operations cannot leave older snapshots last.
   Future<void> _cloudSyncTail = Future<void>.value();
   int _cloudSyncRevision = 0;
+  bool _accountDeletionInProgress = false;
 
   List<Track> discoverTracks = [];
   List<Track> searchResults = [];
@@ -345,10 +346,16 @@ class AurelController extends ChangeNotifier {
     String accountUid,
     Future<void> Function() write,
   ) {
+    if (_accountDeletionInProgress) return Future<void>.value();
+
     final revision = ++_cloudSyncRevision;
     final operation = _cloudSyncTail.then((_) async {
-      // Never replay a pending write under a different Firebase identity.
-      if (account.currentUser?.uid != accountUid) return;
+      // Drop queued writes when deletion begins or the Firebase identity changes.
+      if (_accountDeletionInProgress ||
+          revision != _cloudSyncRevision ||
+          account.currentUser?.uid != accountUid) {
+        return;
+      }
 
       await write();
       if (revision == _cloudSyncRevision) cloudSyncError = null;
@@ -363,6 +370,48 @@ class AurelController extends ChangeNotifier {
     });
 
     return operation;
+  }
+
+  /// Coordinates account deletion with any queued Firestore library writes.
+  /// The account service re-authenticates, clears cloud documents, then deletes
+  /// the Firebase Auth identity. A failed delete never silently signs out.
+  Future<void> deleteAccount({String? currentPassword}) async {
+    if (_accountDeletionInProgress) {
+      throw StateError('AUREL account deletion is already in progress.');
+    }
+
+    _accountDeletionInProgress = true;
+    ++_cloudSyncRevision;
+    _notifySafely();
+    try {
+      await _cloudSyncTail;
+      await account.deleteAccount(currentPassword: currentPassword);
+    } finally {
+      _accountDeletionInProgress = false;
+      _notifySafely();
+    }
+  }
+
+  /// Removes the deleted account's cached collections while preserving the
+  /// device-owned Downloads directory and its validated file index.
+  Future<void> onAccountDeleted(String deletedUserId) async {
+    ++_cloudSyncRevision;
+    _activeLibraryUid = null;
+
+    await repository.clearAccountData(deletedUserId);
+    await repository.setAccountScope(null);
+
+    favoriteTracks = await repository.loadFavorites();
+    recentlyPlayed = await repository.loadRecentlyPlayed();
+    previouslyDownloadedTracks = await repository.loadDownloadHistory();
+    playlists = await repository.loadPlaylists();
+    offlineMode =
+        await repository.loadOfflineMode() && downloadedTracks.isNotEmpty;
+    await repository.saveOfflineMode(offlineMode);
+
+    _lastHistoryTrackId = null;
+    cloudSyncError = null;
+    _notifySafely();
   }
 
   Future<void> onAccountSignedOut() async {
