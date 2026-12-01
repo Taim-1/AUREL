@@ -47,8 +47,11 @@ The exact provider allowlist, item-level evidence checks, download validation an
 
 ## Additional open-catalogue candidates
 
-Dogmazic and ccMixter have been reviewed as possible future sources, but neither is enabled for playback/download yet. Dogmazic's public page currently reports 61,905 tracks across multiple item-level licences and offers Subsonic/Ampache compatibility;The current Dogmazic page lists 7,054 CC BY, 2,180 CC BY-SA, and 1,261 Public Domain/CC0 entries (10,495 entries across those licence categories combined). These are provider-reported catalogue categories, not AUREL-verified downloadable recordings; per-item API metadata, direct file URLs, attribution and offline-use behavior still need live verification.
- ccMixter provides a beta Query API intended for third-party mobile apps with per-upload licence metadata. Both still require live API verification of complete-file URLs, source/creator attribution, exact item licence, redirects, rate limits, and permission for user-selected offline copies. See [the catalogue source review](docs/catalogue-sources.md). Their provider-wide catalogue counts are not AUREL's downloadable-song count.
+Dogmazic and ccMixter have been reviewed as possible future sources, but neither is enabled for playback or downloads yet.
+
+Dogmazic's official catalogue page reports 61,915 tracks by 4,736 artists across 44 licence families. Its published licence breakdown includes 7,054 CC BY, 2,180 CC BY-SA, and 1,261 Public Domain/CC0 entries (10,495 provider-reported entries across those categories). These are catalogue statistics, not AUREL-verified downloadable recordings. Per-item API metadata, exact full-file URLs, attribution, redirects, and permission for user-selected offline copies still require live verification.
+
+ccMixter provides a beta Query API intended for third-party mobile apps with per-upload licence metadata. It also requires live verification of complete-file URLs, source/creator attribution, exact item licences, redirects, rate limits, and permission for user-selected offline copies. See [the catalogue source review](docs/catalogue-sources.md). Provider-wide catalogue counts are not AUREL's downloadable-song count.
 
 ## No-billing cloud architecture
 
