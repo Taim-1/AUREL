@@ -180,10 +180,7 @@ class CatalogIdentity {
     // two records that both carry verified identifiers must share at least
     // one identifier; weak title/artist/duration matching cannot bridge an
     // MBID-only record to an unrelated ISRC-only record.
-    if (aHasRecordingId &&
-        bHasRecordingId &&
-        !sharesMbid &&
-        !sharesIsrc) {
+    if (aHasRecordingId && bHasRecordingId && !sharesMbid && !sharesIsrc) {
       return true;
     }
     return false;
