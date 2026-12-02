@@ -122,7 +122,7 @@ void main() {
         expect(catalog.hasDownloadableSource(recording), isTrue);
         expect(recording.streamUrl, mediaUrl);
         expect(recording.downloadUrl, mediaUrl);
-        expect(recording.licenseName, 'CC BY 4.0');
+        expect(recording.licenseName, 'CC BY');
         expect(recording.licenseUrl, licenseUrl);
         expect(recording.alternatives, hasLength(1));
         expect(recording.alternatives.single.providerId, 'aurel_catalog_index');
