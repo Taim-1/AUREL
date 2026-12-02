@@ -172,11 +172,17 @@ class CatalogIdentity {
 
     final aMbid = _normalizeMbid(a.recordingMbid);
     final bMbid = _normalizeMbid(b.recordingMbid);
-    final bothHaveMbid = aMbid.isNotEmpty && bMbid.isNotEmpty;
+    final sharesMbid = aMbid.isNotEmpty && aMbid == bMbid;
+    final aHasRecordingId = aMbid.isNotEmpty || aIsrcs.isNotEmpty;
+    final bHasRecordingId = bMbid.isNotEmpty || bIsrcs.isNotEmpty;
 
-    // A shared exact ISRC may reconcile duplicate catalogue MBIDs, but it
-    // cannot override an explicit difference such as Studio vs Live/Remix.
-    if (bothHaveMbid && aMbid != bMbid) return !sharesIsrc;
+    // A shared exact ISRC may reconcile duplicate catalogue MBIDs. Otherwise,
+    // two records that both carry verified identifiers must share at least
+    // one identifier; weak title/artist/duration matching cannot bridge an
+    // MBID-only record to an unrelated ISRC-only record.
+    if (aHasRecordingId && bHasRecordingId && !sharesMbid && !sharesIsrc) {
+      return true;
+    }
     return false;
   }
 

@@ -297,6 +297,49 @@ void main() {
       );
     });
 
+    test(
+      'does not bridge an MBID-only record to a different ISRC-only record',
+      () {
+        final mbidOnly = recording(
+          id: 'musicbrainz-recording',
+          provider: 'musicbrainz',
+          mbid: '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
+          duration: 200000,
+        );
+        final isrcOnly = recording(
+          id: 'licensed-provider-copy',
+          provider: 'wikimedia_commons',
+          isrc: 'USABC2600001',
+          duration: 200000,
+        );
+
+        expect(CatalogIdentity.matches(mbidOnly, isrcOnly), isFalse);
+        expect(CatalogIdentity.group([mbidOnly, isrcOnly]), hasLength(2));
+      },
+    );
+
+    test(
+      'still permits a metadata fallback when only one side has a verified ID',
+      () {
+        final identifiedMetadata = recording(
+          id: 'musicbrainz-recording',
+          provider: 'musicbrainz',
+          mbid: '13dd61c7-ce73-4e97-9f0c-9f0e53144411',
+          duration: 200000,
+        );
+        final unlabelledAudio = recording(
+          id: 'commons-audio',
+          provider: 'wikimedia_commons',
+          duration: 204000,
+        );
+
+        expect(
+          CatalogIdentity.matches(identifiedMetadata, unlabelledAudio),
+          isTrue,
+        );
+      },
+    );
+
     test('ignores malformed ISRCs instead of treating them as identity', () {
       expect(
         CatalogIdentity.matches(
