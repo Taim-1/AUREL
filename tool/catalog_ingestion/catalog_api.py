@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import base64
+import binascii
 import json
 import logging
+import re
 import os
 import threading
 from dataclasses import dataclass
@@ -15,6 +17,11 @@ from psycopg.rows import dict_row
 from psycopg_pool import ConnectionPool
 
 logger = logging.getLogger(__name__)
+
+_MUSICBRAINZ_RECORDING_MBID = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+)
+_CURSOR_TOKEN = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 @dataclass(frozen=True)
@@ -30,13 +37,16 @@ def _normalize_query(value: str) -> str:
 
 def _encode_cursor(rank_score: Any, recording_mbid: str, query: str) -> str:
     score = Decimal(str(rank_score))
+    normalized_mbid = str(recording_mbid).strip().lower()
     if not score.is_finite() or score < 0:
         raise ValueError("Invalid catalogue rank score.")
+    if not _MUSICBRAINZ_RECORDING_MBID.fullmatch(normalized_mbid):
+        raise ValueError("Invalid MusicBrainz recording identifier.")
     payload = {
         "v": 1,
         "q": _normalize_query(query),
         "r": format(score, "f"),
-        "id": recording_mbid,
+        "id": normalized_mbid,
     }
     encoded = base64.urlsafe_b64encode(
         json.dumps(payload, separators=(",", ":"), ensure_ascii=True).encode()
@@ -45,11 +55,16 @@ def _encode_cursor(rank_score: Any, recording_mbid: str, query: str) -> str:
 
 
 def _decode_cursor(value: str, query: str) -> SearchCursor:
-    if len(value) > 1024:
+    if len(value) > 1024 or not _CURSOR_TOKEN.fullmatch(value):
         raise ValueError("Invalid catalogue cursor.")
     try:
         padded = value + ("=" * (-len(value) % 4))
-        payload = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")))
+        decoded = base64.b64decode(
+            padded.encode("ascii"),
+            altchars=b"-_",
+            validate=True,
+        )
+        payload = json.loads(decoded)
         if not isinstance(payload, dict) or payload.get("v") != 1:
             raise ValueError("Invalid cursor version.")
         if payload.get("q") != _normalize_query(query):
@@ -57,16 +72,26 @@ def _decode_cursor(value: str, query: str) -> SearchCursor:
         score = Decimal(str(payload.get("r")))
         if not score.is_finite() or score < 0:
             raise ValueError("Invalid cursor rank.")
-        recording_mbid = str(payload.get("id", ""))
-        if len(recording_mbid) != 36:
+        raw_recording_mbid = payload.get("id")
+        if not isinstance(raw_recording_mbid, str):
+            raise ValueError("Invalid recording identifier.")
+        recording_mbid = raw_recording_mbid.strip().lower()
+        if not _MUSICBRAINZ_RECORDING_MBID.fullmatch(recording_mbid):
             raise ValueError("Invalid recording identifier.")
         return SearchCursor(
             rank_score=format(score, "f"),
             recording_mbid=recording_mbid,
             query=_normalize_query(query),
         )
-    except (ValueError, TypeError, KeyError, json.JSONDecodeError,
-            UnicodeDecodeError, InvalidOperation) as error:
+    except (
+        ValueError,
+        TypeError,
+        KeyError,
+        json.JSONDecodeError,
+        UnicodeDecodeError,
+        binascii.Error,
+        InvalidOperation,
+    ) as error:
         raise ValueError("Invalid catalogue cursor.") from error
 
 
