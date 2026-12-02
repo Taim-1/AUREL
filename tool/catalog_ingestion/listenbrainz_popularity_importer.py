@@ -81,11 +81,18 @@ def recording_mbid_from_listen(listen: dict[str, Any]) -> str | None:
     if isinstance(mapping, dict):
         candidates.append(mapping.get("recording_mbid"))
 
-    for candidate in candidates:
-        mbid = clean_mbid(candidate)
-        if mbid:
-            return mbid
-    return None
+    # A listen may carry the same match in several metadata locations. If
+    # multiple valid fields disagree, do not guess which recording received
+    # the listen: dropping one ambiguous event is safer than corrupting
+    # popularity rankings for two different recordings.
+    matched_mbids = {
+        mbid
+        for candidate in candidates
+        if (mbid := clean_mbid(candidate)) is not None
+    }
+    if len(matched_mbids) != 1:
+        return None
+    return next(iter(matched_mbids))
 
 
 def listen_date_from_listen(listen: dict[str, Any]) -> date | None:
@@ -93,12 +100,25 @@ def listen_date_from_listen(listen: dict[str, Any]) -> date | None:
     raw_timestamp = listen.get("listened_at")
     if isinstance(raw_timestamp, bool):
         return None
+
+    # ListenBrainz listened_at is an integer Unix timestamp. Do not silently
+    # truncate floating-point values or decimal strings into a different day.
+    if isinstance(raw_timestamp, int):
+        timestamp = raw_timestamp
+    elif (
+        isinstance(raw_timestamp, str)
+        and raw_timestamp.strip().isascii()
+        and raw_timestamp.strip().isdigit()
+    ):
+        timestamp = int(raw_timestamp.strip())
+    else:
+        return None
+
+    if timestamp <= 0:
+        return None
     try:
-        timestamp = int(raw_timestamp)
-        if timestamp <= 0:
-            return None
         return datetime.fromtimestamp(timestamp, tz=timezone.utc).date()
-    except (TypeError, ValueError, OverflowError, OSError):
+    except (OverflowError, OSError, ValueError):
         return None
 
 
