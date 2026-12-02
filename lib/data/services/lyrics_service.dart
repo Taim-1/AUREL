@@ -6,22 +6,47 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import '../models/lyrics_document.dart';
 import '../models/track.dart';
 
+abstract interface class LyricsKeyStorage {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+class _SecureLyricsKeyStorage implements LyricsKeyStorage {
+  const _SecureLyricsKeyStorage();
+
+  static const FlutterSecureStorage _storage = FlutterSecureStorage();
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
 class LyricsService {
-  LyricsService()
-    : _dio = Dio(
-        BaseOptions(
-          baseUrl: 'https://api.musixmatch.com/ws/1.1/',
-          connectTimeout: const Duration(seconds: 10),
-          receiveTimeout: const Duration(seconds: 16),
-          sendTimeout: const Duration(seconds: 10),
-          responseType: ResponseType.json,
-          headers: const {'Accept': 'application/json'},
-        ),
-      );
+  LyricsService({Dio? dio, LyricsKeyStorage? keyStorage})
+    : _dio =
+          dio ??
+          Dio(
+            BaseOptions(
+              baseUrl: 'https://api.musixmatch.com/ws/1.1/',
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 16),
+              sendTimeout: const Duration(seconds: 10),
+              responseType: ResponseType.json,
+              headers: const {'Accept': 'application/json'},
+            ),
+          ),
+      _storage = keyStorage ?? const _SecureLyricsKeyStorage();
 
   static const _storageKey = 'aurel.musixmatch.api_key';
   final Dio _dio;
-  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final LyricsKeyStorage _storage;
   final Map<String, LyricsDocument?> _cache = {};
   final Map<String, Future<LyricsDocument?>> _inFlight = {};
   CancelToken _networkCancelToken = CancelToken();
@@ -31,7 +56,7 @@ class LyricsService {
   bool get hasApiKey => _apiKey?.isNotEmpty == true;
 
   Future<void> initialize() async {
-    _apiKey = await _storage.read(key: _storageKey);
+    _apiKey = await _storage.read(_storageKey);
   }
 
   Future<void> saveApiKey(String value) async {
@@ -39,14 +64,14 @@ class LyricsService {
     if (key.isEmpty) {
       throw const LyricsServiceException('Enter a Musixmatch API key first.');
     }
-    await _storage.write(key: _storageKey, value: key);
+    await _storage.write(_storageKey, key);
     _apiKey = key;
     cancelPendingRequests('Lyrics API key changed');
     _cache.clear();
   }
 
   Future<void> clearApiKey() async {
-    await _storage.delete(key: _storageKey);
+    await _storage.delete(_storageKey);
     _apiKey = null;
     cancelPendingRequests('Lyrics API key removed');
     _cache.clear();
