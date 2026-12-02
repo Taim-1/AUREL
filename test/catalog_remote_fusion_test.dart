@@ -76,14 +76,14 @@ Map<String, dynamic> commonsResponse({required bool includeRecording}) => {
 
 MusicCatalogService createCatalog({required bool includeLicensedCopy}) {
   return MusicCatalogService(
-    openverse: OpenverseService(
-      dio: dioReturning({'results': <Object>[]}),
-    ),
+    openverse: OpenverseService(dio: dioReturning({'results': <Object>[]})),
     internetArchive: InternetArchiveService(
       dio: dioReturning({'response': {'docs': <Object>[]}}),
     ),
     wikimediaCommons: WikimediaCommonsService(
-      dio: dioReturning(commonsResponse(includeRecording: includeLicensedCopy)),
+      dio: dioReturning(
+        commonsResponse(includeRecording: includeLicensedCopy),
+      ),
     ),
     musicBrainz: MusicBrainzService(
       dio: dioReturning({'recordings': <Object>[]}),
@@ -124,7 +124,10 @@ void main() {
         expect(recording.licenseName, 'CC BY 4.0');
         expect(recording.licenseUrl, licenseUrl);
         expect(recording.alternatives, hasLength(1));
-        expect(recording.alternatives.single.providerId, 'aurel_catalog_index');
+        expect(
+          recording.alternatives.single.providerId,
+          'aurel_catalog_index',
+        );
         expect(recording.alternatives.single.isMetadataOnly, isTrue);
         expect(recording.alternatives.single.canPlay, isFalse);
         expect(recording.matchedSources, contains('AUREL Catalogue Index'));
