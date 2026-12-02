@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     with psycopg.connect(
         database_url,
         autocommit=True,
-        kwargs={"options": "-c default_transaction_read_only=on"},
+        options="-c default_transaction_read_only=on",
     ) as connection:
         report = run_catalogue_audit(connection)
 
