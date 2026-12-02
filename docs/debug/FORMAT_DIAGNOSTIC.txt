@@ -1,0 +1,1 @@
+Temporary diagnostic commit to trigger pull_request synchronization and capture the Dart formatter output. This file must be removed before any merge.
