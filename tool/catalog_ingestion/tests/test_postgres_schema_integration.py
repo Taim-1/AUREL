@@ -559,5 +559,45 @@ class PostgreSQLCatalogueSchemaTests(unittest.TestCase):
         self.assertTrue(expected_order_indexes.issubset(popularity_indexes))
 
 
+    def test_read_only_catalogue_audit_executes_on_postgres_and_cannot_write(self):
+        import uuid
+        import psycopg
+
+        from tool.catalog_ingestion.catalog_integrity_audit import (
+            run_catalogue_audit,
+        )
+
+        connection = psycopg.connect(
+            DATABASE_URL,
+            autocommit=True,
+            options="-c default_transaction_read_only=on",
+        )
+        try:
+            report = run_catalogue_audit(connection)
+
+            self.assertTrue(report["read_only"])
+            self.assertIn(report["status"], {"healthy", "attention", "blocked"})
+            self.assertIn("unique_metadata_recordings", report["catalogue"])
+            self.assertIn("currently_downloadable_recordings", report["catalogue"])
+            self.assertGreaterEqual(
+                report["catalogue"]["unique_metadata_recordings"],
+                0,
+            )
+
+            # This connection-level guard is independent of the audit code.
+            # Even an accidental DML statement from a future edit must fail.
+            with self.assertRaises(psycopg.errors.ReadOnlySqlTransaction):
+                connection.execute(
+                    """
+                    INSERT INTO aurel_catalog_import_checkpoints
+                        (snapshot_id, dump_kind)
+                    VALUES (%s, 'audit-write-guard')
+                    """,
+                    ("audit-readonly-" + uuid.uuid4().hex,),
+                )
+        finally:
+            connection.close()
+
+
 if __name__ == "__main__":
     unittest.main()
