@@ -13,8 +13,7 @@ import 'package:aurel/data/catalog/providers/wikimedia_commons_service.dart';
 const recordingMbid = '12345678-1234-4234-8234-123456789abc';
 const mediaUrl =
     'https://upload.wikimedia.org/wikipedia/commons/a/a0/Video_Games.ogg';
-const sourceUrl =
-    'https://commons.wikimedia.org/wiki/File:Video_Games.ogg';
+const sourceUrl = 'https://commons.wikimedia.org/wiki/File:Video_Games.ogg';
 const licenseUrl = 'https://creativecommons.org/licenses/by/4.0/';
 
 Dio dioReturning(Map<String, dynamic> body) {
@@ -78,7 +77,9 @@ MusicCatalogService createCatalog({required bool includeLicensedCopy}) {
   return MusicCatalogService(
     openverse: OpenverseService(dio: dioReturning({'results': <Object>[]})),
     internetArchive: InternetArchiveService(
-      dio: dioReturning({'response': {'docs': <Object>[]}}),
+      dio: dioReturning({
+        'response': {'docs': <Object>[]},
+      }),
     ),
     wikimediaCommons: WikimediaCommonsService(
       dio: dioReturning(commonsResponse(includeRecording: includeLicensedCopy)),
@@ -88,7 +89,9 @@ MusicCatalogService createCatalog({required bool includeLicensedCopy}) {
     ),
     lastFm: LastFmCatalogService(apiKey: '', termsApproved: false),
     listenBrainz: ListenBrainzCatalogService(
-      dio: dioReturning({'payload': {'recordings': <Object>[]}}),
+      dio: dioReturning({
+        'payload': {'recordings': <Object>[]},
+      }),
     ),
     remoteCatalog: AurelRemoteCatalogService(
       dio: dioReturning(remoteRecording()),
@@ -122,10 +125,7 @@ void main() {
         expect(recording.licenseName, 'CC BY 4.0');
         expect(recording.licenseUrl, licenseUrl);
         expect(recording.alternatives, hasLength(1));
-        expect(
-          recording.alternatives.single.providerId,
-          'aurel_catalog_index',
-        );
+        expect(recording.alternatives.single.providerId, 'aurel_catalog_index');
         expect(recording.alternatives.single.isMetadataOnly, isTrue);
         expect(recording.alternatives.single.canPlay, isFalse);
         expect(recording.matchedSources, contains('AUREL Catalogue Index'));
