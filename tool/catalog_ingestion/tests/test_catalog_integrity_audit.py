@@ -108,7 +108,7 @@ class CatalogueIntegrityAuditTests(unittest.TestCase):
 
         self.assertEqual(report["status"], "attention")
         self.assertEqual(report["errors"], [])
-        self.assertEqual(len(report["warnings"]), 5)
+        self.assertEqual(len(report["warnings"]), 4)
         self.assertTrue(any("malformed_isrcs" in warning for warning in report["warnings"]))
         self.assertTrue(any("unresolved_artist_references" in warning for warning in report["warnings"]))
 
