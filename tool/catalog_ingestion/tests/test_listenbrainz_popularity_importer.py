@@ -220,6 +220,33 @@ class ListenBrainzPopularityTests(unittest.TestCase):
             )
         )
 
+    def test_rejects_conflicting_valid_recording_mbid_fields(self):
+        event = listen(RECORDING_A)
+        event["track_metadata"]["recording_mbid"] = RECORDING_B
+        event["track_metadata"]["mbid_mapping"] = {
+            "recording_mbid": RECORDING_A.upper(),
+        }
+
+        self.assertIsNone(recording_mbid_from_listen(event))
+
+    def test_accepts_agreeing_recording_mbid_fields_case_insensitively(self):
+        event = listen(RECORDING_A)
+        event["track_metadata"]["recording_mbid"] = RECORDING_A.upper()
+        event["track_metadata"]["mbid_mapping"] = {
+            "recording_mbid": RECORDING_A,
+        }
+
+        self.assertEqual(recording_mbid_from_listen(event), RECORDING_A)
+
+    def test_ignores_invalid_extra_ids_when_one_valid_id_remains(self):
+        event = listen(RECORDING_A)
+        event["track_metadata"]["recording_mbid"] = "not-a-recording-mbid"
+        event["track_metadata"]["mbid_mapping"] = {
+            "recording_mbid": None,
+        }
+
+        self.assertEqual(recording_mbid_from_listen(event), RECORDING_A)
+
     def test_converts_listened_at_to_a_utc_day(self):
         self.assertEqual(
             listen_date_from_listen(listen(RECORDING_A)),
@@ -234,6 +261,23 @@ class ListenBrainzPopularityTests(unittest.TestCase):
             listen_date_from_listen(
                 {"listened_at": True, "track_metadata": {}}
             )
+        )
+
+        self.assertIsNone(
+            listen_date_from_listen(
+                {"listened_at": 1700000000.75, "track_metadata": {}}
+            )
+        )
+        self.assertIsNone(
+            listen_date_from_listen(
+                {"listened_at": "1700000000.75", "track_metadata": {}}
+            )
+        )
+        self.assertEqual(
+            listen_date_from_listen(
+                {"listened_at": "1700000000", "track_metadata": {}}
+            ),
+            date(2023, 11, 14),
         )
 
     def test_window_end_date_is_explicit_and_iso_formatted(self):
