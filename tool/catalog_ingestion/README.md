@@ -338,3 +338,26 @@ newer snapshot cannot replace an older complete one, and an older snapshot
 cannot roll the active pointer backwards.
 
 Use the same \`--snapshot-id YYYYMMDD-HHMMSS\` for all three dump archives.
+
+
+## Read-only catalogue integrity audit
+
+Before exporting a metadata snapshot or reviewing rollout readiness, run the
+read-only integrity audit against the PostgreSQL catalogue:
+
+    export AUREL_CATALOG_DATABASE_URL='postgresql://USER:PASSWORD@HOST:5432/DB'
+    python -m tool.catalog_ingestion.catalog_integrity_audit
+
+The audit runs in a PostgreSQL session with
+`default_transaction_read_only=on`. It reports the active MusicBrainz
+snapshot and whether all Artist/Recording/Release imports completed, active
+ListenBrainz and canonical-map snapshot state, metadata/artist/ISRC integrity,
+popularity coverage, stale rights-candidate references, and current playable
+and downloadable counts.
+
+Exit code 2 means the core metadata snapshot is missing or incomplete. Use
+`--fail-on-warning` to return exit code 1 when optional popularity snapshots
+or metadata integrity checks need attention. This tool reports state only; it
+does not activate snapshots, repair rows, grant playback rights, or deploy
+infrastructure. A zero playable/downloadable count is a measured result, not
+a reason to weaken the provider-rights checks.
