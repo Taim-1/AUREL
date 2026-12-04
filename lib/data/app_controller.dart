@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Color, FileImage;
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
@@ -75,7 +76,7 @@ class AurelController extends ChangeNotifier {
     if (d != null && a != null && s != null) {
       _wallpaperTheme = AurelThemeData.fromWallpaper(dominant: Color(d), accent: Color(a), secondary: Color(s));
     }
-    if (selectedTheme == 'custom' && _wallpaperTheme == null) {
+    if (selectedTheme == 'custom' && (_wallpaperTheme == null || wallpaperPath == null)) {
       selectedTheme = 'champagne';
       await prefs.setString(_themeKey, selectedTheme);
     }
