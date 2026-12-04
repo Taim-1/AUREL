@@ -139,7 +139,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
                 child: Card(
-                  color: Colors.orange.withValues(alpha: .12),
+                  color: palette.accent.withValues(alpha: .12),
                   child: ListTile(
                     dense: true,
                     title: Text(app.errorMessage!, style: const TextStyle(fontSize: 12)),
