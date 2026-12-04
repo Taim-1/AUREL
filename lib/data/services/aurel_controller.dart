@@ -285,7 +285,7 @@ class AurelController extends ChangeNotifier {
     offlineMode =
         await repository.loadOfflineMode() && downloadedTracks.isNotEmpty;
     await repository.saveOfflineMode(offlineMode);
-    if (account.isSignedIn) {
+    if (account.isSignedIn && !offlineMode) {
       await restoreCloudLibrary();
     }
     _notifySafely();
@@ -296,6 +296,10 @@ class AurelController extends ChangeNotifier {
   }
 
   Future<void> restoreCloudLibrary() async {
+    // Keep Offline mode genuinely local: do not read cloud collections until
+    // the user explicitly returns online. Local edits are merged on reconnect.
+    if (offlineMode) return;
+
     final userId = account.currentUser?.uid;
     if (userId == null) return;
     if (account.isDeletionPending) {
@@ -359,7 +363,7 @@ class AurelController extends ChangeNotifier {
 
   Future<void> syncCloudLibrary() {
     final accountUid = account.currentUser?.uid;
-    if (accountUid == null || account.isDeletionPending) {
+    if (offlineMode || accountUid == null || account.isDeletionPending) {
       return Future<void>.value();
     }
 
@@ -414,14 +418,17 @@ class AurelController extends ChangeNotifier {
     String accountUid,
     Future<void> Function() write,
   ) {
-    if (_accountDeletionInProgress || account.isDeletionPending) {
+    if (offlineMode ||
+        _accountDeletionInProgress ||
+        account.isDeletionPending) {
       return Future<void>.value();
     }
 
     final revision = ++_cloudSyncRevision;
     final operation = _cloudSyncTail.then((_) async {
       // Drop queued writes when deletion begins or the Firebase identity changes.
-      if (_accountDeletionInProgress ||
+      if (offlineMode ||
+          _accountDeletionInProgress ||
           account.isDeletionPending ||
           revision != _cloudSyncRevision ||
           account.currentUser?.uid != accountUid) {
@@ -1105,6 +1112,9 @@ class AurelController extends ChangeNotifier {
     await repository.saveOfflineMode(offlineMode);
 
     if (!offlineMode) {
+      if (account.isSignedIn) {
+        await restoreCloudLibrary();
+      }
       unawaited(refreshCatalogStats());
       await refreshDiscover();
     }
@@ -1112,6 +1122,9 @@ class AurelController extends ChangeNotifier {
   }
 
   Future<void> _cancelNetworkActivityForOfflineMode() async {
+    // Drop cloud writes that are queued but have not started yet. On reconnect,
+    // restoreCloudLibrary merges local changes with the latest cloud snapshot.
+    ++_cloudSyncRevision;
     ++_discoverGeneration;
     _discoverCancelToken?.cancel('Offline mode enabled');
     _discoverCancelToken = null;
