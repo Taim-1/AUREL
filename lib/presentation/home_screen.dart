@@ -318,7 +318,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = context.read<AurelController>();
     if (app.playlists.isEmpty) {
       final name = await _askName(context, 'Create a playlist');
-      if (!mounted) return;
+      if (!context.mounted) return;
       if (name != null && name.trim().isNotEmpty) {
         await app.createPlaylist(name);
         await app.addToPlaylist(name.trim(), track);
@@ -349,10 +349,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-    if (!mounted) return;
+    if (!context.mounted) return;
     if (selected == '__create__') {
       final name = await _askName(context, 'New playlist');
-      if (!mounted) return;
+      if (!context.mounted) return;
       if (name != null && name.trim().isNotEmpty) {
         await app.createPlaylist(name);
         await app.addToPlaylist(name.trim(), track);
@@ -364,7 +364,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _createPlaylist(BuildContext context) async {
     final name = await _askName(context, 'New playlist');
-    if (!mounted) return;
+    if (!context.mounted) return;
     if (name != null && name.trim().isNotEmpty) {
       await context.read<AurelController>().createPlaylist(name);
     }
