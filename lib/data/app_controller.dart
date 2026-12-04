@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -10,8 +11,8 @@ import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'local_track.dart';
 import '../theme/aurel_theme.dart';
+import 'local_track.dart';
 
 class AurelController extends ChangeNotifier {
   static const _media = MethodChannel('com.aurel.aurel/media');
@@ -25,6 +26,7 @@ class AurelController extends ChangeNotifier {
   final List<LocalTrack> tracks = [];
   final Set<String> favorites = {};
   final Map<String, List<String>> playlists = {};
+  final Map<String, Uint8List> _artworkCache = {};
 
   List<LocalTrack> queue = [];
   int currentIndex = -1;
@@ -43,6 +45,12 @@ class AurelController extends ChangeNotifier {
           ? queue[currentIndex]
           : null;
 
+  bool get sleepTimerActive => _sleepTimer?.isActive ?? false;
+
+  AurelThemeData get theme =>
+      AurelThemeData.presets[selectedTheme] ??
+      AurelThemeData.presets.values.first;
+
   List<LocalTrack> get visibleTracks {
     final query = searchQuery.trim().toLowerCase();
     if (query.isEmpty) return tracks;
@@ -53,25 +61,22 @@ class AurelController extends ChangeNotifier {
     }).toList(growable: false);
   }
 
-  bool get sleepTimerActive => _sleepTimer?.isActive ?? false;
-
-  AurelThemeData get theme =>
-      AurelThemeData.presets[selectedTheme] ??
-      AurelThemeData.presets.values.first;
-
   Future<void> initialize() async {
     final prefs = await SharedPreferences.getInstance();
     favorites.addAll(prefs.getStringList(_favoritesKey) ?? const []);
     selectedTheme = prefs.getString(_themeKey) ?? 'champagne';
     wallpaperPath = prefs.getString(_wallpaperKey);
+
     final rawPlaylists = prefs.getString(_playlistsKey);
     if (rawPlaylists != null) {
       try {
         final decoded = jsonDecode(rawPlaylists) as Map<String, dynamic>;
         for (final entry in decoded.entries) {
-          playlists[entry.key] = (entry.value as List<dynamic>)
-              .map((item) => item.toString())
-              .toList();
+          final values = entry.value;
+          if (values is List) {
+            playlists[entry.key] =
+                values.map((value) => value.toString()).toList();
+          }
         }
       } on FormatException {
         playlists.clear();
@@ -79,13 +84,18 @@ class AurelController extends ChangeNotifier {
         playlists.clear();
       }
     }
+
     _indexSubscription = player.currentIndexStream.listen((index) {
       currentIndex = index ?? -1;
       notifyListeners();
     });
-    _stateSubscription = player.playerStateStream.listen((_) {
-      notifyListeners();
-    });
+    _stateSubscription =
+        player.playerStateStream.listen((_) => notifyListeners());
+    notifyListeners();
+  }
+
+  void setSearchQuery(String value) {
+    searchQuery = value;
     notifyListeners();
   }
 
@@ -94,6 +104,7 @@ class AurelController extends ChangeNotifier {
     isScanning = true;
     errorMessage = null;
     notifyListeners();
+
     try {
       permissionGranted =
           await _media.invokeMethod<bool>('requestAudioPermission') ?? false;
@@ -104,12 +115,12 @@ class AurelController extends ChangeNotifier {
         final result =
             await _media.invokeMethod<List<dynamic>>('queryAudio') ?? [];
         final found = result
-            .map((item) => LocalTrack.fromMap(item as Map<dynamic, dynamic>))
+            .whereType<Map<dynamic, dynamic>>()
+            .map(LocalTrack.fromMap)
             .where((track) => track.uri.isNotEmpty && track.durationMs > 0)
-            .toList();
-        found.sort((a, b) => a.title.toLowerCase().compareTo(
-              b.title.toLowerCase(),
-            ));
+            .toList()
+          ..sort((a, b) =>
+              a.title.toLowerCase().compareTo(b.title.toLowerCase()));
         tracks
           ..clear()
           ..addAll(found);
@@ -124,18 +135,53 @@ class AurelController extends ChangeNotifier {
     }
   }
 
+  Future<Uint8List?> getArtwork(String? uri) async {
+    if (uri == null || uri.isEmpty) return null;
+    final cached = _artworkCache[uri];
+    if (cached != null) return cached;
+    try {
+      final bytes =
+          await _media.invokeMethod<Uint8List>('getArtwork', {'uri': uri});
+      if (bytes != null) _artworkCache[uri] = bytes;
+      return bytes;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   Future<void> playTrack(LocalTrack track, {List<LocalTrack>? source}) async {
     final items = source ?? tracks;
+    if (items.isEmpty) return;
     final index = items.indexWhere((item) => item.id == track.id);
     queue = List<LocalTrack>.of(items);
     currentIndex = index < 0 ? 0 : index;
-    final sources = queue.map(_audioSource).toList(growable: false);
-    await player.setAudioSources(
-      sources,
-      initialIndex: currentIndex,
-      initialPosition: Duration.zero,
-    );
-    await player.play();
+    errorMessage = null;
+    notifyListeners();
+    try {
+      await player.setAudioSources(
+        queue.map(_audioSource).toList(growable: false),
+        initialIndex: currentIndex,
+        initialPosition: Duration.zero,
+      );
+      await player.play();
+    } catch (_) {
+      errorMessage = 'This audio file could not be played.';
+      notifyListeners();
+    }
+  }
+
+  Future<void> playNext(LocalTrack track) async {
+    if (queue.isEmpty || currentIndex < 0) {
+      await playTrack(track);
+      return;
+    }
+    final insertionIndex = currentIndex + 1;
+    await player.insertAudioSource(insertionIndex, _audioSource(track));
+    queue = [
+      ...queue.take(insertionIndex),
+      track,
+      ...queue.skip(insertionIndex),
+    ];
     notifyListeners();
   }
 
@@ -146,9 +192,8 @@ class AurelController extends ChangeNotifier {
           title: track.title,
           artist: track.artist,
           album: track.album,
-          artUri: track.artworkUri == null
-              ? null
-              : Uri.parse(track.artworkUri!),
+          artUri:
+              track.artworkUri == null ? null : Uri.parse(track.artworkUri!),
         ),
       );
 
@@ -174,15 +219,15 @@ class AurelController extends ChangeNotifier {
       maxWidth: 2200,
     );
     if (image == null) return;
+
     final directory = await getApplicationSupportDirectory();
     final extension = image.path.contains('.')
         ? image.path.split('.').last.toLowerCase()
         : 'jpg';
-    final destination = File(
-      '${directory.path}/aurel_wallpaper.$extension',
-    );
+    final destination = File('${directory.path}/aurel_wallpaper.$extension');
     await File(image.path).copy(destination.path);
     wallpaperPath = destination.path;
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_wallpaperKey, wallpaperPath!);
     notifyListeners();
@@ -202,8 +247,14 @@ class AurelController extends ChangeNotifier {
 
   Future<void> createPlaylist(String name) async {
     final value = name.trim();
-    if (value.isEmpty) return;
-    playlists.putIfAbsent(value, () => []);
+    if (value.isEmpty || playlists.containsKey(value)) return;
+    playlists[value] = [];
+    await _savePlaylists();
+    notifyListeners();
+  }
+
+  Future<void> deletePlaylist(String name) async {
+    playlists.remove(name);
     await _savePlaylists();
     notifyListeners();
   }
@@ -212,6 +263,12 @@ class AurelController extends ChangeNotifier {
     final list = playlists[name];
     if (list == null || list.contains(track.id)) return;
     list.add(track.id);
+    await _savePlaylists();
+    notifyListeners();
+  }
+
+  Future<void> removeFromPlaylist(String name, LocalTrack track) async {
+    playlists[name]?.remove(track.id);
     await _savePlaylists();
     notifyListeners();
   }
@@ -226,10 +283,8 @@ class AurelController extends ChangeNotifier {
 
   List<LocalTrack> tracksForPlaylist(String name) {
     final ids = playlists[name] ?? const <String>[];
-    return ids
-        .map((id) => tracks.where((track) => track.id == id).firstOrNull)
-        .whereType<LocalTrack>()
-        .toList();
+    final byId = {for (final track in tracks) track.id: track};
+    return ids.map((id) => byId[id]).whereType<LocalTrack>().toList();
   }
 
   Future<void> setShuffle(bool enabled) async {
@@ -251,12 +306,18 @@ class AurelController extends ChangeNotifier {
 
   void setSleepTimer(Duration duration) {
     _sleepTimer?.cancel();
-    _sleepTimer = Timer(duration, () => player.pause());
+    _sleepTimer = Timer(duration, () {
+      unawaited(player.pause());
+      _sleepTimer = null;
+      notifyListeners();
+    });
+    notifyListeners();
   }
 
   void cancelSleepTimer() {
     _sleepTimer?.cancel();
     _sleepTimer = null;
+    notifyListeners();
   }
 
   @override
