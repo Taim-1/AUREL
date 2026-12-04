@@ -106,6 +106,7 @@ class AurelController extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final prefs = await SharedPreferences.getInstance();
       permissionGranted =
           await _media.invokeMethod<bool>('requestAudioPermission') ?? false;
       if (!permissionGranted) {
