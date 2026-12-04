@@ -691,7 +691,7 @@ class AppearanceScreen extends StatelessWidget {
                 onTap: () => app.selectTheme(theme.id),
                 leading: CircleAvatar(backgroundColor: theme.background, child: Icon(Icons.palette, color: theme.accent)),
                 title: Text(theme.name),
-                subtitle: Row(children: [theme.background, theme.surface, theme.accent].map((color) => Container(width: 23, height: 8, margin: const EdgeInsets.only(right: 5, top: 8), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6))).toList()),
+                subtitle: Row(children: [theme.background, theme.surface, theme.accent].map((color) => Container(width: 23, height: 8, margin: const EdgeInsets.only(right: 5, top: 8), decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(6)))).toList()),
                 trailing: app.selectedTheme == theme.id ? Icon(Icons.check_circle, color: theme.accent) : null,
               ),
             ),
