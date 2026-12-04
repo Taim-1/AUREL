@@ -294,11 +294,10 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: const Icon(Icons.play_arrow),
               title: const Text('Play next'),
               onTap: () async {
-                final current = app.queue;
-                final next = [...current];
-                final index = app.currentIndex.clamp(0, next.length);
-                next.insert(index + 1, track);
-                await app.playTrack(next.first, source: next);
+                await app.playNext(track);
+                if (!context.mounted) {
+                  return;
+                }
                 Navigator.pop(context);
               },
             ),
@@ -307,7 +306,9 @@ class _HomeScreenState extends State<HomeScreen> {
               title: const Text('Create playlist'),
               onTap: () async {
                 final name = await _askName(context, 'New playlist');
-                if (!context.mounted) return;
+                if (!context.mounted) {
+                  return;
+                }
                 Navigator.pop(context);
                 if (name != null) {
                   await app.createPlaylist(name);
@@ -529,7 +530,9 @@ class NowPlayingScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AurelController>();
     final track = app.currentTrack;
-    if (track == null) return const Scaffold(body: Center(child: Text('Nothing is playing')));
+    if (track == null) {
+      return const Scaffold(body: Center(child: Text('Nothing is playing')));
+    }
     final accent = app.theme.accent;
     return Scaffold(
       backgroundColor: app.theme.background,

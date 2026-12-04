@@ -43,5 +43,8 @@ jobs:
       - name: Test
         run: flutter test
 
+      - name: Generate AUREL launcher icons
+        run: dart run flutter_launcher_icons
+
       - name: Build Android debug APK
         run: flutter build apk --debug
