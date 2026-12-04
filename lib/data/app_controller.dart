@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:palette_generator/palette_generator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../theme/aurel_theme.dart';
@@ -18,6 +19,9 @@ class AurelController extends ChangeNotifier {
   static const _favoritesKey = 'aurel.v2.favorites';
   static const _themeKey = 'aurel.v2.theme';
   static const _wallpaperKey = 'aurel.v2.wallpaper';
+  static const _wallpaperDominantKey = 'aurel.v2.wallpaper.dominant';
+  static const _wallpaperAccentKey = 'aurel.v2.wallpaper.accent';
+  static const _wallpaperSecondaryKey = 'aurel.v2.wallpaper.secondary';
   static const _playlistsKey = 'aurel.v2.playlists';
   static const _notificationPromptedKey = 'aurel.v2.notification_prompted';
 
@@ -31,6 +35,7 @@ class AurelController extends ChangeNotifier {
   List<LocalTrack> queue = [];
   int currentIndex = -1;
   String selectedTheme = 'champagne';
+  AurelThemeData? _wallpaperTheme;
   String? wallpaperPath;
   String? errorMessage;
   bool isScanning = false;
@@ -47,9 +52,7 @@ class AurelController extends ChangeNotifier {
 
   bool get sleepTimerActive => _sleepTimer?.isActive ?? false;
 
-  AurelThemeData get theme =>
-      AurelThemeData.presets[selectedTheme] ??
-      AurelThemeData.presets.values.first;
+  AurelThemeData get theme => selectedTheme == 'custom' && _wallpaperTheme != null ? _wallpaperTheme! : AurelThemeData.presets[selectedTheme] ?? AurelThemeData.presets['champagne']!;
 
   List<LocalTrack> get visibleTracks {
     final query = searchQuery.trim().toLowerCase();
@@ -66,6 +69,24 @@ class AurelController extends ChangeNotifier {
     favorites.addAll(prefs.getStringList(_favoritesKey) ?? const []);
     selectedTheme = prefs.getString(_themeKey) ?? 'champagne';
     wallpaperPath = prefs.getString(_wallpaperKey);
+    final d = prefs.getInt(_wallpaperDominantKey);
+    final a = prefs.getInt(_wallpaperAccentKey);
+    final s = prefs.getInt(_wallpaperSecondaryKey);
+    if (d != null && a != null && s != null) {
+      _wallpaperTheme = AurelThemeData.fromWallpaper(dominant: Color(d), accent: Color(a), secondary: Color(s));
+    }
+    if (selectedTheme == 'custom' && _wallpaperTheme == null) {
+      selectedTheme = 'champagne';
+      await prefs.setString(_themeKey, selectedTheme);
+    }
+    if (wallpaperPath != null && !await File(wallpaperPath!).exists()) {
+      wallpaperPath = null;
+      await prefs.remove(_wallpaperKey);
+      if (selectedTheme == 'custom') {
+        selectedTheme = 'champagne';
+        await prefs.setString(_themeKey, selectedTheme);
+      }
+    }
 
     final rawPlaylists = prefs.getString(_playlistsKey);
     if (rawPlaylists != null) {
@@ -236,10 +257,19 @@ class AurelController extends ChangeNotifier {
         : 'jpg';
     final destination = File('${directory.path}/aurel_wallpaper.$extension');
     await File(image.path).copy(destination.path);
+    final palette = await PaletteGenerator.fromImageProvider(FileImage(destination), maximumColorCount: 16);
+    final dominant = palette.dominantColor?.color ?? const Color(0xFF25252A);
+    final accent = palette.vibrantColor?.color ?? palette.lightVibrantColor?.color ?? palette.mutedColor?.color ?? dominant;
+    final secondary = palette.lightMutedColor?.color ?? palette.darkVibrantColor?.color ?? palette.mutedColor?.color ?? accent;
+    _wallpaperTheme = AurelThemeData.fromWallpaper(dominant: dominant, accent: accent, secondary: secondary);
     wallpaperPath = destination.path;
-
+    selectedTheme = 'custom';
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_wallpaperKey, wallpaperPath!);
+    await prefs.setString(_themeKey, selectedTheme);
+    await prefs.setInt(_wallpaperDominantKey, dominant.toARGB32());
+    await prefs.setInt(_wallpaperAccentKey, accent.toARGB32());
+    await prefs.setInt(_wallpaperSecondaryKey, secondary.toARGB32());
     notifyListeners();
   }
 
@@ -248,6 +278,14 @@ class AurelController extends ChangeNotifier {
     wallpaperPath = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_wallpaperKey);
+    await prefs.remove(_wallpaperDominantKey);
+    await prefs.remove(_wallpaperAccentKey);
+    await prefs.remove(_wallpaperSecondaryKey);
+    _wallpaperTheme = null;
+    if (selectedTheme == 'custom') {
+      selectedTheme = 'champagne';
+      await prefs.setString(_themeKey, selectedTheme);
+    }
     if (path != null) {
       final file = File(path);
       if (await file.exists()) await file.delete();

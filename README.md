@@ -9,7 +9,9 @@ AUREL is being rebuilt as a premium, offline-first Android music player for audi
 - Keep audio files on the device; AUREL does not upload music or personal photos.
 - Background playback, media notification/lock-screen controls, queue, shuffle, repeat, seek and playback speed.
 - Local favourites and playlists.
-- Multiple colour themes and a personal wallpaper selected through Android's system photo picker.
+- Five curated colour themes plus an automatic wallpaper-matched palette extracted from the selected photo.
+- Wallpaper colors update app surfaces, controls, navigation and player accents, and are restored locally on the next launch.
+- Palette sampling happens on-device; personal photos are never uploaded.
 - AUREL's champagne-gold identity remains the default theme; personal themes are optional.
 - No fake catalogue, streaming claims or network dependency for local playback.
 
@@ -19,7 +21,7 @@ AUREL is being rebuilt as a premium, offline-first Android music player for audi
 - Android MediaStore bridge for reliable device audio discovery.
 - just_audio + just_audio_background for playback and media controls.
 - SharedPreferences for local favourites, playlists and appearance settings.
-- App-private storage for a copied wallpaper image.
+- App-private storage for a copied wallpaper image and locally persisted palette colors.
 
 ## Build
 

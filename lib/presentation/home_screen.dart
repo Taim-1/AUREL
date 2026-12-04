@@ -737,6 +737,13 @@ class _SettingsScreen extends StatelessWidget {
           fontSize: 19, fontWeight: FontWeight.w700,
         )),
         const SizedBox(height: 10),
+        if (app.selectedTheme == 'custom')
+          Card(color: palette.surface, child: ListTile(
+            leading: CircleAvatar(backgroundColor: palette.background, child: Icon(Icons.auto_awesome, color: palette.accent)),
+            title: const Text('Wallpaper Colors'),
+            subtitle: const Text('The interface palette is matched to your photo'),
+            trailing: Icon(Icons.check_circle, color: palette.accent),
+          )),
         for (final theme in AurelThemeData.presets.values)
           Card(
             color: theme.surface,
