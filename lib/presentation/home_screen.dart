@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -409,10 +410,11 @@ class _Artwork extends StatelessWidget {
         color: context.watch<AurelController>().theme.surface,
         child: track.artworkUri == null
             ? const Icon(Icons.music_note_rounded, color: Colors.white38)
-            : Image.network(
-                track.artworkUri!,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => const Icon(Icons.music_note_rounded),
+            : FutureBuilder<Uint8List?>(
+                future: context.read<AurelController>().getArtwork(track.artworkUri),
+                builder: (context, snapshot) => snapshot.data == null
+                    ? const Icon(Icons.music_note_rounded, color: Colors.white38)
+                    : Image.memory(snapshot.data!, fit: BoxFit.cover),
               ),
       ),
     );
@@ -543,7 +545,12 @@ class NowPlayingScreen extends StatelessWidget {
                     color: app.theme.surface,
                     child: track.artworkUri == null
                         ? const AspectRatio(aspectRatio: 1, child: Icon(Icons.music_note, size: 100))
-                        : Image.network(track.artworkUri!, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.music_note, size: 100)),
+                        : FutureBuilder<Uint8List?>(
+                            future: app.getArtwork(track.artworkUri),
+                            builder: (context, snapshot) => snapshot.data == null
+                                ? const AspectRatio(aspectRatio: 1, child: Icon(Icons.music_note, size: 100))
+                                : Image.memory(snapshot.data!, fit: BoxFit.cover),
+                          ),
                   ),
                 ),
               ),
@@ -572,11 +579,11 @@ class NowPlayingScreen extends StatelessWidget {
                 builder: (context, snapshot) {
                   final position = snapshot.data ?? Duration.zero;
                   final total = app.player.duration ?? Duration(milliseconds: track.durationMs);
-                  final max = total.inMilliseconds.toDouble().clamp(1, double.infinity);
+                  final max = total.inMilliseconds.toDouble().clamp(1, double.infinity).toDouble();
                   return Column(
                     children: [
                       Slider(
-                        value: position.inMilliseconds.toDouble().clamp(0, max),
+                        value: position.inMilliseconds.toDouble().clamp(0, max).toDouble(),
                         max: max,
                         onChanged: (value) => app.player.seek(Duration(milliseconds: value.round())),
                       ),
