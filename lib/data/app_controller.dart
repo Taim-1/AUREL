@@ -258,10 +258,27 @@ class AurelController extends ChangeNotifier {
         : 'jpg';
     final destination = File('${directory.path}/aurel_wallpaper.$extension');
     await File(image.path).copy(destination.path);
-    final palette = await PaletteGenerator.fromImageProvider(FileImage(destination), maximumColorCount: 16);
-    final dominant = palette.dominantColor?.color ?? const Color(0xFF25252A);
-    final accent = palette.vibrantColor?.color ?? palette.lightVibrantColor?.color ?? palette.mutedColor?.color ?? dominant;
-    final secondary = palette.lightMutedColor?.color ?? palette.darkVibrantColor?.color ?? palette.mutedColor?.color ?? accent;
+    Color dominant = const Color(0xFF25252A);
+    Color accent = const Color(0xFFD9BC91);
+    Color secondary = const Color(0xFFF1DEC1);
+    try {
+      final palette = await PaletteGenerator.fromImageProvider(
+        FileImage(destination),
+        maximumColorCount: 16,
+        timeout: const Duration(seconds: 15),
+      );
+      dominant = palette.dominantColor?.color ?? dominant;
+      accent = palette.vibrantColor?.color ??
+          palette.lightVibrantColor?.color ??
+          palette.mutedColor?.color ??
+          dominant;
+      secondary = palette.lightMutedColor?.color ??
+          palette.darkVibrantColor?.color ??
+          palette.mutedColor?.color ??
+          accent;
+    } catch (_) {
+      // Keep wallpaper selection reliable even if color sampling fails.
+    }
     _wallpaperTheme = AurelThemeData.fromWallpaper(dominant: dominant, accent: accent, secondary: secondary);
     wallpaperPath = destination.path;
     selectedTheme = 'custom';
