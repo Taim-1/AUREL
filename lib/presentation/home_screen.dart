@@ -228,27 +228,25 @@ class _HomeScreenState extends State<HomeScreen> {
             app.player.playing;
         return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
-              child: _HomeHero(
-                track: featuredTrack,
-                trackCount: app.tracks.length,
-                isPlaying: featuredPlaying,
-                onAction: () {
-                  if (featuredTrack == null) {
-                    app.refreshLibrary();
-                  } else if (app.currentTrack?.id == featuredTrack.id) {
-                    if (app.player.playing) {
-                      app.player.pause();
+            if (featuredTrack != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+                child: _HomeHero(
+                  track: featuredTrack,
+                  isPlaying: featuredPlaying,
+                  onAction: () {
+                    if (app.currentTrack?.id == featuredTrack.id) {
+                      if (app.player.playing) {
+                        app.player.pause();
+                      } else {
+                        app.player.play();
+                      }
                     } else {
-                      app.player.play();
+                      app.playTrack(featuredTrack);
                     }
-                  } else {
-                    app.playTrack(featuredTrack);
-                  }
-                },
+                  },
+                ),
               ),
-            ),
             Expanded(
               child: _trackList(
                 app,
@@ -442,13 +440,11 @@ class _HomeScreenState extends State<HomeScreen> {
 class _HomeHero extends StatelessWidget {
   const _HomeHero({
     required this.track,
-    required this.trackCount,
     required this.isPlaying,
     required this.onAction,
   });
 
   final LocalTrack? track;
-  final int trackCount;
   final bool isPlaying;
   final VoidCallback onAction;
 
@@ -457,9 +453,7 @@ class _HomeHero extends StatelessWidget {
     final palette = context.watch<AurelController>().theme;
     final hasTrack = track != null;
     final title = hasTrack ? track!.title : 'Your music starts here';
-    final subtitle = hasTrack
-        ? track!.artist
-        : 'Scan the songs already on your phone.';
+    final subtitle = track!.artist;
     final label = hasTrack
         ? (isPlaying ? 'NOW PLAYING' : 'READY WHEN YOU ARE')
         : 'AUREL  •  FEEL THE MUSIC';
@@ -555,9 +549,7 @@ class _HomeHero extends StatelessWidget {
                         ),
                         const SizedBox(height: 5),
                         Text(
-                          hasTrack ? subtitle : (trackCount == 0
-                              ? subtitle
-                              : '$trackCount songs on this device'),
+                          subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -708,7 +700,27 @@ class _EmptyLibrary extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.library_music_outlined, size: 68, color: accent),
+            Container(
+              width: 84,
+              height: 84,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(21),
+                border: Border.all(
+                  color: accent.withValues(alpha: 0.28),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.08),
+                    blurRadius: 22,
+                  ),
+                ],
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Image.asset(
+                'assets/branding/aurel_app_icon.jpg',
+                fit: BoxFit.cover,
+              ),
+            ),
             const SizedBox(height: 18),
             Text(
               title,
