@@ -18,8 +18,8 @@ class AurelThemeData {
   final Color secondary;
 
   factory AurelThemeData.fromWallpaper({required Color dominant, required Color accent, required Color secondary}) {
-    final a = accent.computeLuminance() < 0.30 ? Color.lerp(accent, Colors.white, 0.42)! : accent.computeLuminance() > 0.88 ? Color.lerp(accent, Colors.black, 0.12)! : accent;
-    final s = secondary.computeLuminance() < 0.42 ? Color.lerp(secondary, Colors.white, 0.48)! : secondary;
+    final a = accent.computeLuminance() < 0.30 ? Color.lerp(accent, Colors.white, 0.58)! : accent.computeLuminance() > 0.88 ? Color.lerp(accent, Colors.black, 0.12)! : accent;
+    final s = secondary.computeLuminance() < 0.42 ? Color.lerp(secondary, Colors.white, 0.62)! : secondary;
     return AurelThemeData(id: 'custom', name: 'Wallpaper Colors', background: Color.lerp(Colors.black, dominant, 0.22)!, surface: Color.lerp(Colors.black, dominant, 0.40)!, accent: a, secondary: s);
   }
 
