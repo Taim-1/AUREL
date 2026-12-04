@@ -36,9 +36,6 @@ jobs:
           --health-retries 5
     env:
       AUREL_CATALOG_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/aurel_catalog_test
-      JAMENDO_CLIENT_ID: ${{ secrets.JAMENDO_CLIENT_ID }}
-      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
-      LASTFM_API_APPROVED: ${{ secrets.LASTFM_API_APPROVED }}
       AUREL_FIREBASE_API_KEY: ${{ secrets.AUREL_FIREBASE_API_KEY }}
       AUREL_FIREBASE_APP_ID: ${{ secrets.AUREL_FIREBASE_APP_ID }}
       AUREL_FIREBASE_PROJECT_ID: ${{ secrets.AUREL_FIREBASE_PROJECT_ID }}
@@ -94,15 +91,6 @@ jobs:
             for key in "${missing[@]}"; do
               echo "::warning title=Missing cloud account setting::$key is not configured"
             done
-          fi
-
-      - name: Report music catalogue configuration
-        shell: bash
-        run: |
-          if [[ -n "$JAMENDO_CLIENT_ID" ]]; then
-            echo "Jamendo application ID is configured."
-          else
-            echo "::warning title=Jamendo is not configured::Add JAMENDO_CLIENT_ID to repository Actions secrets."
           fi
 
       - name: Validate zero-billing Cloudflare deployment script
