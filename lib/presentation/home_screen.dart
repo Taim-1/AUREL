@@ -444,20 +444,13 @@ class _HomeHero extends StatelessWidget {
     required this.onAction,
   });
 
-  final LocalTrack? track;
+  final LocalTrack track;
   final bool isPlaying;
   final VoidCallback onAction;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.watch<AurelController>().theme;
-    final hasTrack = track != null;
-    final title = hasTrack ? track!.title : 'Your music starts here';
-    final subtitle = track!.artist;
-    final label = hasTrack
-        ? (isPlaying ? 'NOW PLAYING' : 'READY WHEN YOU ARE')
-        : 'AUREL  •  FEEL THE MUSIC';
-
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(23),
@@ -510,12 +503,7 @@ class _HomeHero extends StatelessWidget {
                     child: SizedBox(
                       width: 72,
                       height: 72,
-                      child: hasTrack
-                          ? _Artwork(track: track!, size: 72)
-                          : Image.asset(
-                              'assets/branding/aurel_app_icon.jpg',
-                              fit: BoxFit.cover,
-                            ),
+                      child: _Artwork(track: track, size: 72),
                     ),
                   ),
                   const SizedBox(width: 13),
@@ -525,7 +513,7 @@ class _HomeHero extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          label,
+                          isPlaying ? 'NOW PLAYING' : 'READY WHEN YOU ARE',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -537,7 +525,7 @@ class _HomeHero extends StatelessWidget {
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          title,
+                          track.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -549,7 +537,7 @@ class _HomeHero extends StatelessWidget {
                         ),
                         const SizedBox(height: 5),
                         Text(
-                          subtitle,
+                          track.artist,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
@@ -565,16 +553,12 @@ class _HomeHero extends StatelessWidget {
                     color: palette.accent,
                     shape: const CircleBorder(),
                     child: IconButton(
-                      tooltip: hasTrack
-                          ? (isPlaying ? 'Pause' : 'Play')
-                          : 'Scan device music',
+                      tooltip: isPlaying ? 'Pause' : 'Play',
                       onPressed: onAction,
                       icon: Icon(
-                        hasTrack
-                            ? (isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded)
-                            : Icons.folder_open_rounded,
+                        isPlaying
+                            ? Icons.pause_rounded
+                            : Icons.play_arrow_rounded,
                         color: palette.background,
                         size: 24,
                       ),
