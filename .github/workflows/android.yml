@@ -68,6 +68,9 @@ jobs:
           done
           exit 1
 
+      - name: Build Android release variant (CI validation only)
+        run: flutter build apk --release --no-pub
+
       - name: Upload Android debug APK
         uses: actions/upload-artifact@v4
         with:
