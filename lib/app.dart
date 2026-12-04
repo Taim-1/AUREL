@@ -79,11 +79,6 @@ class AurelApp extends StatelessWidget {
               thumbColor: palette.secondary,
               inactiveTrackColor: Colors.white24,
             ),
-            sliderTheme: SliderThemeData(
-              activeTrackColor: palette.accent,
-              thumbColor: palette.secondary,
-              inactiveTrackColor: Colors.white24,
-            ),
           ),
           home: DecoratedBox(
             decoration: BoxDecoration(
