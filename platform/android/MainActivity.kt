@@ -33,7 +33,8 @@ class MainActivity : AudioServiceActivity() {
                             result.success(null)
                         } else {
                             try {
-                                val bytes = contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
+                                val bytes = contentResolver.openInputStream(Uri.parse(uri))
+                                    ?.use { it.readBytes() }
                                 result.success(bytes)
                             } catch (_: Exception) {
                                 result.success(null)
@@ -51,7 +52,8 @@ class MainActivity : AudioServiceActivity() {
 
     private fun hasAudioPermission(): Boolean =
         Build.VERSION.SDK_INT < 23 ||
-            ContextCompat.checkSelfPermission(this, requiredPermission()) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(this, requiredPermission()) ==
+            PackageManager.PERMISSION_GRANTED
 
     private fun requestAudioPermission(result: MethodChannel.Result) {
         if (hasAudioPermission()) {
@@ -63,7 +65,11 @@ class MainActivity : AudioServiceActivity() {
             return
         }
         permissionResult = result
-        ActivityCompat.requestPermissions(this, arrayOf(requiredPermission()), permissionRequestCode)
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(requiredPermission()),
+            permissionRequestCode
+        )
     }
 
     override fun onRequestPermissionsResult(
@@ -106,9 +112,8 @@ class MainActivity : AudioServiceActivity() {
                 val id = cursor.getLong(idColumn)
                 val albumId = cursor.getLong(albumIdColumn)
                 val contentUri = ContentUris.withAppendedId(collection, id)
-                val artworkUri = ContentUris.withAppendedId(
-                    MediaStore.Audio.Albums.EXTERNAL_CONTENT_URI,
-                    albumId
+                val artworkUri = Uri.parse(
+                    "content://media/external/audio/albumart/$albumId"
                 )
                 songs.add(
                     mapOf(

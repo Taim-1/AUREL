@@ -25,7 +25,6 @@ class AurelController extends ChangeNotifier {
   final List<LocalTrack> tracks = [];
   final Set<String> favorites = {};
   final Map<String, List<String>> playlists = {};
-  final Map<String, Uint8List> _artworkCache = {};
 
   List<LocalTrack> queue = [];
   int currentIndex = -1;
@@ -53,6 +52,8 @@ class AurelController extends ChangeNotifier {
           track.album.toLowerCase().contains(query);
     }).toList(growable: false);
   }
+
+  bool get sleepTimerActive => _sleepTimer?.isActive ?? false;
 
   AurelThemeData get theme =>
       AurelThemeData.presets[selectedTheme] ??
@@ -121,34 +122,6 @@ class AurelController extends ChangeNotifier {
       isScanning = false;
       notifyListeners();
     }
-  }
-
-  void setSearchQuery(String value) {
-    searchQuery = value;
-    notifyListeners();
-  }
-
-  Future<Uint8List?> getArtwork(String? uri) async {
-    if (uri == null || uri.isEmpty) return null;
-    if (_artworkCache.containsKey(uri)) return _artworkCache[uri];
-    try {
-      final bytes = await _media.invokeMethod<Uint8List>('getArtwork', {'uri': uri});
-      if (bytes != null) _artworkCache[uri] = bytes;
-      return bytes;
-    } on PlatformException {
-      return null;
-    }
-  }
-
-  Future<void> playNext(LocalTrack track) async {
-    if (queue.isEmpty || currentIndex < 0) {
-      await playTrack(track);
-      return;
-    }
-    final insertionIndex = currentIndex + 1;
-    await player.insertAudioSource(insertionIndex, _audioSource(track));
-    queue = [...queue.take(insertionIndex), track, ...queue.skip(insertionIndex)];
-    notifyListeners();
   }
 
   Future<void> playTrack(LocalTrack track, {List<LocalTrack>? source}) async {
@@ -253,16 +226,10 @@ class AurelController extends ChangeNotifier {
 
   List<LocalTrack> tracksForPlaylist(String name) {
     final ids = playlists[name] ?? const <String>[];
-    final result = <LocalTrack>[];
-    for (final id in ids) {
-      for (final track in tracks) {
-        if (track.id == id) {
-          result.add(track);
-          break;
-        }
-      }
-    }
-    return result;
+    return ids
+        .map((id) => tracks.where((track) => track.id == id).firstOrNull)
+        .whereType<LocalTrack>()
+        .toList();
   }
 
   Future<void> setShuffle(bool enabled) async {
