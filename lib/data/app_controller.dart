@@ -19,6 +19,7 @@ class AurelController extends ChangeNotifier {
   static const _themeKey = 'aurel.v2.theme';
   static const _wallpaperKey = 'aurel.v2.wallpaper';
   static const _playlistsKey = 'aurel.v2.playlists';
+  static const _notificationPromptedKey = 'aurel.v2.notification_prompted';
 
   final AudioPlayer player = AudioPlayer();
   final ImagePicker _picker = ImagePicker();
@@ -111,6 +112,15 @@ class AurelController extends ChangeNotifier {
         tracks.clear();
         errorMessage = 'Allow audio access to scan music on this device.';
       } else {
+        if (!(prefs.getBool(_notificationPromptedKey) ?? false)) {
+          try {
+            await _media.invokeMethod<bool>('requestNotificationPermission');
+          } on PlatformException {
+            // Notification access is optional and can be changed in Android settings.
+          } finally {
+            await prefs.setBool(_notificationPromptedKey, true);
+          }
+        }
         final result =
             await _media.invokeMethod<List<dynamic>>('queryAudio') ?? [];
         final found = result

@@ -16,6 +16,7 @@ class MainActivity : AudioServiceActivity() {
     private val channelName = "com.aurel.aurel/media"
     private val permissionRequestCode = 7402
     private var permissionResult: MethodChannel.Result? = null
+    private var notificationPermissionResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -27,6 +28,7 @@ class MainActivity : AudioServiceActivity() {
                         if (hasAudioPermission()) result.success(queryAudio())
                         else result.error("permission_denied", "Audio permission is required.", null)
                     }
+                    "requestNotificationPermission" -> requestNotificationPermission(result)
                     "getArtwork" -> {
                         val uri = call.argument<String>("uri")
                         if (uri == null) {
@@ -78,12 +80,42 @@ class MainActivity : AudioServiceActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == permissionRequestCode) {
-            val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
-            permissionResult?.success(granted)
-            permissionResult = null
+        when (requestCode) {
+            permissionRequestCode -> {
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                permissionResult?.success(granted)
+                permissionResult = null
+            }
+            notificationPermissionRequestCode -> {
+                val granted = grantResults.isNotEmpty() &&
+                    grantResults[0] == PackageManager.PERMISSION_GRANTED
+                notificationPermissionResult?.success(granted)
+                notificationPermissionResult = null
+            }
         }
+    }
+
+    private val notificationPermissionRequestCode = 7403
+
+    private fun requestNotificationPermission(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            result.success(true)
+            return
+        }
+        if (notificationPermissionResult != null) {
+            result.error("permission_request_in_progress", "A notification permission request is already active.", null)
+            return
+        }
+        notificationPermissionResult = result
+        ActivityCompat.requestPermissions(
+            this,
+            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+            notificationPermissionRequestCode
+        )
     }
 
     private fun queryAudio(): List<Map<String, Any?>> {
