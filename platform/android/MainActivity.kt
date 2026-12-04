@@ -3,6 +3,7 @@ package com.aurel.aurel
 import android.Manifest
 import android.content.ContentUris
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import androidx.core.app.ActivityCompat
@@ -25,6 +26,19 @@ class MainActivity : AudioServiceActivity() {
                     "queryAudio" -> {
                         if (hasAudioPermission()) result.success(queryAudio())
                         else result.error("permission_denied", "Audio permission is required.", null)
+                    }
+                    "getArtwork" -> {
+                        val uri = call.argument<String>("uri")
+                        if (uri == null) {
+                            result.success(null)
+                        } else {
+                            try {
+                                val bytes = contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
+                                result.success(bytes)
+                            } catch (_: Exception) {
+                                result.success(null)
+                            }
+                        }
                     }
                     else -> result.notImplemented()
                 }
