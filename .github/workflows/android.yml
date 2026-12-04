@@ -17,6 +17,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -30,6 +31,16 @@ jobs:
 
       - name: Generate Android project
         run: bash tool/bootstrap_android.sh
+
+      - name: Cache Gradle dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
 
       - name: Resolve packages
         run: flutter pub get
@@ -47,7 +58,7 @@ jobs:
         shell: bash
         run: |
           for attempt in 1 2 3; do
-            if flutter build apk --debug; then
+            if flutter build apk --debug --no-pub; then
               exit 0
             fi
             if [[ "$attempt" -lt 3 ]]; then
