@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -254,10 +253,16 @@ class AurelController extends ChangeNotifier {
 
   List<LocalTrack> tracksForPlaylist(String name) {
     final ids = playlists[name] ?? const <String>[];
-    return ids
-        .map((id) => tracks.where((track) => track.id == id).firstOrNull)
-        .whereType<LocalTrack>()
-        .toList();
+    final result = <LocalTrack>[];
+    for (final id in ids) {
+      for (final track in tracks) {
+        if (track.id == id) {
+          result.add(track);
+          break;
+        }
+      }
+    }
+    return result;
   }
 
   Future<void> setShuffle(bool enabled) async {

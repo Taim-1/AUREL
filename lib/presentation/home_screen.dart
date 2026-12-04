@@ -1,12 +1,13 @@
 import 'dart:io';
 import 'dart:typed_data';
-import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 
 import '../data/app_controller.dart';
 import '../data/local_track.dart';
+import '../theme/aurel_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -147,9 +148,15 @@ class _HomeScreenState extends State<HomeScreen> {
                   PopupMenuButton<String>(
                     icon: const Icon(Icons.more_horiz_rounded),
                     onSelected: (value) {
-                      if (value == 'themes') _openAppearance(context);
-                      if (value == 'timer') _openSleepTimer(context);
-                      if (value == 'scan') app.refreshLibrary();
+                      if (value == 'themes') {
+                        _openAppearance(context);
+                      }
+                      if (value == 'timer') {
+                        _openSleepTimer(context);
+                      }
+                      if (value == 'scan') {
+                        app.refreshLibrary();
+                      }
                     },
                     itemBuilder: (context) => const [
                       PopupMenuItem(value: 'themes', child: Text('Themes & wallpaper')),
@@ -180,7 +187,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(16, 2, 16, 130),
                           itemCount: tracks.length,
-                          separatorBuilder: (_, __) =>
+                          separatorBuilder: (context, index) =>
                               const SizedBox(height: 3),
                           itemBuilder: (context, index) => _TrackTile(
                             track: tracks[index],
@@ -299,8 +306,9 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: const Icon(Icons.playlist_add),
               title: const Text('Create playlist'),
               onTap: () async {
-                Navigator.pop(context);
                 final name = await _askName(context, 'New playlist');
+                if (!context.mounted) return;
+                Navigator.pop(context);
                 if (name != null) {
                   await app.createPlaylist(name);
                   await app.addToPlaylist(name, track);
@@ -641,11 +649,13 @@ class NowPlayingScreen extends StatelessWidget {
                   DropdownButton<double>(
                     value: app.player.speed,
                     underline: const SizedBox.shrink(),
-                    items: const [0.75, 1, 1.25, 1.5, 2]
+                    items: const <double>[0.75, 1.0, 1.25, 1.5, 2.0]
                         .map((speed) => DropdownMenuItem(value: speed, child: Text('${speed}x')))
                         .toList(),
                     onChanged: (speed) {
-                      if (speed != null) app.setSpeed(speed);
+                      if (speed != null) {
+                        app.setSpeed(speed);
+                      }
                     },
                   ),
                 ],
