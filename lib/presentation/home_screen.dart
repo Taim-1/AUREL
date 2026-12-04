@@ -1,8 +1,7 @@
 import 'dart:io';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:provider/provider.dart';
 
@@ -245,7 +244,7 @@ class _HomeScreenState extends State<HomeScreen> {
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(14, 0, 14, 22),
       itemCount: tracks.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 2),
+      separatorBuilder: (_, _) => const SizedBox(height: 2),
       itemBuilder: (context, index) {
         final track = tracks[index];
         return _TrackTile(
@@ -319,6 +318,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final app = context.read<AurelController>();
     if (app.playlists.isEmpty) {
       final name = await _askName(context, 'Create a playlist');
+      if (!mounted) return;
       if (name != null && name.trim().isNotEmpty) {
         await app.createPlaylist(name);
         await app.addToPlaylist(name.trim(), track);
@@ -349,8 +349,10 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    if (!mounted) return;
     if (selected == '__create__') {
       final name = await _askName(context, 'New playlist');
+      if (!mounted) return;
       if (name != null && name.trim().isNotEmpty) {
         await app.createPlaylist(name);
         await app.addToPlaylist(name.trim(), track);
@@ -362,6 +364,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _createPlaylist(BuildContext context) async {
     final name = await _askName(context, 'New playlist');
+    if (!mounted) return;
     if (name != null && name.trim().isNotEmpty) {
       await context.read<AurelController>().createPlaylist(name);
     }
@@ -1019,7 +1022,7 @@ class NowPlayingScreen extends StatelessWidget {
                     DropdownButton<double>(
                       value: app.player.speed,
                       underline: const SizedBox.shrink(),
-                      items: const [0.75, 1, 1.25, 1.5, 2]
+                      items: const [0.75, 1.0, 1.25, 1.5, 2.0]
                           .map((speed) => DropdownMenuItem(
                                 value: speed,
                                 child: Text('Playback speed  ${speed}x'),
