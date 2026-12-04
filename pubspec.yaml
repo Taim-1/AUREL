@@ -1,7 +1,7 @@
 name: aurel
-description: AUREL — a refined music experience for Android.
+description: AUREL — a premium offline music player for Android.
 publish_to: "none"
-version: 1.0.0+1
+version: 2.0.0+1
 
 environment:
   sdk: ">=3.12.0 <4.0.0"
@@ -9,28 +9,19 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.11.1
-  audio_service: ^0.18.19
   audio_session: ^0.2.2
-  dio: ^5.11.1
+  image_picker: ^1.1.2
   just_audio: ^0.10.6
   just_audio_background: ^0.0.1-beta.17
-  path_provider: ^2.1.6
+  path_provider: ^2.1.5
   provider: ^6.1.5+1
-  url_launcher: ^6.3.3
-  shared_preferences: ^2.5.6
-  flutter_secure_storage: ^11.2.0
-  firebase_core: ^5.2.0
-  firebase_auth: ^7.1.0
-  cloud_firestore: ^7.2.0
-  google_sign_in: ^7.2.0
+  shared_preferences: ^2.5.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
   flutter_launcher_icons: ^0.14.4
-  shared_preferences_platform_interface: ^2.4.2
 
 flutter_launcher_icons:
   android: true

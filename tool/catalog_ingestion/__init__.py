@@ -1,1 +1,0 @@
-"""AUREL catalogue ingestion tools."""

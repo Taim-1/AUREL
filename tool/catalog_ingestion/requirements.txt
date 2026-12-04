@@ -1,8 +1,0 @@
-# Optional dependency for the large-scale PostgreSQL metadata importer.
-psycopg[binary]>=3.2,<4
-zstandard>=0.22,<1
-
-# Optional read-only HTTP API for the remote recording index.
-fastapi>=0.115,<1
-uvicorn>=0.30,<1
-psycopg_pool>=3.2,<4

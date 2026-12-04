@@ -1,0 +1,268 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'local_track.dart';
+import '../theme/aurel_theme.dart';
+
+class AurelController extends ChangeNotifier {
+  static const _media = MethodChannel('com.aurel.aurel/media');
+  static const _favoritesKey = 'aurel.v2.favorites';
+  static const _themeKey = 'aurel.v2.theme';
+  static const _wallpaperKey = 'aurel.v2.wallpaper';
+  static const _playlistsKey = 'aurel.v2.playlists';
+
+  final AudioPlayer player = AudioPlayer();
+  final ImagePicker _picker = ImagePicker();
+  final List<LocalTrack> tracks = [];
+  final Set<String> favorites = {};
+  final Map<String, List<String>> playlists = {};
+
+  List<LocalTrack> queue = [];
+  int currentIndex = -1;
+  String selectedTheme = 'champagne';
+  String? wallpaperPath;
+  String? errorMessage;
+  bool isScanning = false;
+  bool permissionGranted = false;
+  String searchQuery = '';
+  Timer? _sleepTimer;
+  StreamSubscription<int?>? _indexSubscription;
+  StreamSubscription<PlayerState>? _stateSubscription;
+
+  LocalTrack? get currentTrack =>
+      currentIndex >= 0 && currentIndex < queue.length
+          ? queue[currentIndex]
+          : null;
+
+  List<LocalTrack> get visibleTracks {
+    final query = searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return tracks;
+    return tracks.where((track) {
+      return track.title.toLowerCase().contains(query) ||
+          track.artist.toLowerCase().contains(query) ||
+          track.album.toLowerCase().contains(query);
+    }).toList(growable: false);
+  }
+
+  AurelThemeData get theme =>
+      AurelThemeData.presets[selectedTheme] ??
+      AurelThemeData.presets.values.first;
+
+  Future<void> initialize() async {
+    final prefs = await SharedPreferences.getInstance();
+    favorites.addAll(prefs.getStringList(_favoritesKey) ?? const []);
+    selectedTheme = prefs.getString(_themeKey) ?? 'champagne';
+    wallpaperPath = prefs.getString(_wallpaperKey);
+    final rawPlaylists = prefs.getString(_playlistsKey);
+    if (rawPlaylists != null) {
+      try {
+        final decoded = jsonDecode(rawPlaylists) as Map<String, dynamic>;
+        for (final entry in decoded.entries) {
+          playlists[entry.key] = (entry.value as List<dynamic>)
+              .map((item) => item.toString())
+              .toList();
+        }
+      } on FormatException {
+        playlists.clear();
+      } on TypeError {
+        playlists.clear();
+      }
+    }
+    _indexSubscription = player.currentIndexStream.listen((index) {
+      currentIndex = index ?? -1;
+      notifyListeners();
+    });
+    _stateSubscription = player.playerStateStream.listen((_) {
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  Future<void> refreshLibrary() async {
+    if (isScanning) return;
+    isScanning = true;
+    errorMessage = null;
+    notifyListeners();
+    try {
+      permissionGranted =
+          await _media.invokeMethod<bool>('requestAudioPermission') ?? false;
+      if (!permissionGranted) {
+        tracks.clear();
+        errorMessage = 'Allow audio access to scan music on this device.';
+      } else {
+        final result =
+            await _media.invokeMethod<List<dynamic>>('queryAudio') ?? [];
+        final found = result
+            .map((item) => LocalTrack.fromMap(item as Map<dynamic, dynamic>))
+            .where((track) => track.uri.isNotEmpty && track.durationMs > 0)
+            .toList();
+        found.sort((a, b) => a.title.toLowerCase().compareTo(
+              b.title.toLowerCase(),
+            ));
+        tracks
+          ..clear()
+          ..addAll(found);
+      }
+    } on PlatformException catch (error) {
+      errorMessage = error.message ?? 'Could not read the music library.';
+    } catch (_) {
+      errorMessage = 'Could not read the music library. Please try again.';
+    } finally {
+      isScanning = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> playTrack(LocalTrack track, {List<LocalTrack>? source}) async {
+    final items = source ?? tracks;
+    final index = items.indexWhere((item) => item.id == track.id);
+    queue = List<LocalTrack>.of(items);
+    currentIndex = index < 0 ? 0 : index;
+    final sources = queue.map(_audioSource).toList(growable: false);
+    await player.setAudioSources(
+      sources,
+      initialIndex: currentIndex,
+      initialPosition: Duration.zero,
+    );
+    await player.play();
+    notifyListeners();
+  }
+
+  AudioSource _audioSource(LocalTrack track) => AudioSource.uri(
+        Uri.parse(track.uri),
+        tag: MediaItem(
+          id: track.id,
+          title: track.title,
+          artist: track.artist,
+          album: track.album,
+          artUri: track.artworkUri == null
+              ? null
+              : Uri.parse(track.artworkUri!),
+        ),
+      );
+
+  Future<void> toggleFavorite(LocalTrack track) async {
+    if (!favorites.add(track.id)) favorites.remove(track.id);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_favoritesKey, favorites.toList());
+    notifyListeners();
+  }
+
+  Future<void> selectTheme(String id) async {
+    if (!AurelThemeData.presets.containsKey(id)) return;
+    selectedTheme = id;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_themeKey, id);
+    notifyListeners();
+  }
+
+  Future<void> chooseWallpaper() async {
+    final image = await _picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 88,
+      maxWidth: 2200,
+    );
+    if (image == null) return;
+    final directory = await getApplicationSupportDirectory();
+    final extension = image.path.contains('.')
+        ? image.path.split('.').last.toLowerCase()
+        : 'jpg';
+    final destination = File(
+      '${directory.path}/aurel_wallpaper.$extension',
+    );
+    await File(image.path).copy(destination.path);
+    wallpaperPath = destination.path;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_wallpaperKey, wallpaperPath!);
+    notifyListeners();
+  }
+
+  Future<void> clearWallpaper() async {
+    final path = wallpaperPath;
+    wallpaperPath = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_wallpaperKey);
+    if (path != null) {
+      final file = File(path);
+      if (await file.exists()) await file.delete();
+    }
+    notifyListeners();
+  }
+
+  Future<void> createPlaylist(String name) async {
+    final value = name.trim();
+    if (value.isEmpty) return;
+    playlists.putIfAbsent(value, () => []);
+    await _savePlaylists();
+    notifyListeners();
+  }
+
+  Future<void> addToPlaylist(String name, LocalTrack track) async {
+    final list = playlists[name];
+    if (list == null || list.contains(track.id)) return;
+    list.add(track.id);
+    await _savePlaylists();
+    notifyListeners();
+  }
+
+  Future<void> _savePlaylists() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_playlistsKey, jsonEncode(playlists));
+  }
+
+  List<LocalTrack> favoriteTracks() =>
+      tracks.where((track) => favorites.contains(track.id)).toList();
+
+  List<LocalTrack> tracksForPlaylist(String name) {
+    final ids = playlists[name] ?? const <String>[];
+    return ids
+        .map((id) => tracks.where((track) => track.id == id).firstOrNull)
+        .whereType<LocalTrack>()
+        .toList();
+  }
+
+  Future<void> setShuffle(bool enabled) async {
+    await player.setShuffleModeEnabled(enabled);
+    notifyListeners();
+  }
+
+  Future<void> cycleRepeatMode() async {
+    final next = switch (player.loopMode) {
+      LoopMode.off => LoopMode.all,
+      LoopMode.all => LoopMode.one,
+      LoopMode.one => LoopMode.off,
+    };
+    await player.setLoopMode(next);
+    notifyListeners();
+  }
+
+  Future<void> setSpeed(double speed) => player.setSpeed(speed);
+
+  void setSleepTimer(Duration duration) {
+    _sleepTimer?.cancel();
+    _sleepTimer = Timer(duration, () => player.pause());
+  }
+
+  void cancelSleepTimer() {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+  }
+
+  @override
+  void dispose() {
+    _sleepTimer?.cancel();
+    _indexSubscription?.cancel();
+    _stateSubscription?.cancel();
+    unawaited(player.dispose());
+    super.dispose();
+  }
+}

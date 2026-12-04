@@ -1,4 +1,4 @@
-name: AUREL Free Verification
+name: AUREL Android Verification
 
 on:
   push:
@@ -11,125 +11,15 @@ permissions:
   contents: read
 
 concurrency:
-  # Isolate each commit so a later push cannot cancel its predecessor while
-  # the previous job is still provisioning runners or services.
-  group: aurel-verify-${{ github.workflow }}-${{ github.sha }}
+  group: aurel-android-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   verify:
-    name: Verify Flutter app and free catalogue services
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: aurel_catalog_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d aurel_catalog_test"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      AUREL_CATALOG_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/aurel_catalog_test
-      AUREL_FIREBASE_API_KEY: ${{ secrets.AUREL_FIREBASE_API_KEY }}
-      AUREL_FIREBASE_APP_ID: ${{ secrets.AUREL_FIREBASE_APP_ID }}
-      AUREL_FIREBASE_PROJECT_ID: ${{ secrets.AUREL_FIREBASE_PROJECT_ID }}
-      AUREL_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.AUREL_FIREBASE_MESSAGING_SENDER_ID }}
-      AUREL_GOOGLE_SERVER_CLIENT_ID: ${{ secrets.AUREL_GOOGLE_SERVER_CLIENT_ID }}
     steps:
-      - name: Checkout source
+      - name: Checkout
         uses: actions/checkout@v5
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
-          fetch-depth: 0
-
-      - name: Set up Node for Cloudflare Edge Worker
-        uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-
-      - name: Report cloud account configuration
-        env:
-          AUREL_FIREBASE_API_KEY: ${{ secrets.AUREL_FIREBASE_API_KEY }}
-          AUREL_FIREBASE_APP_ID: ${{ secrets.AUREL_FIREBASE_APP_ID }}
-          AUREL_FIREBASE_PROJECT_ID: ${{ secrets.AUREL_FIREBASE_PROJECT_ID }}
-          AUREL_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.AUREL_FIREBASE_MESSAGING_SENDER_ID }}
-          AUREL_GOOGLE_SERVER_CLIENT_ID: ${{ secrets.AUREL_GOOGLE_SERVER_CLIENT_ID }}
-        shell: bash
-        run: |
-          missing=()
-          for key in \
-            AUREL_FIREBASE_API_KEY \
-            AUREL_FIREBASE_APP_ID \
-            AUREL_FIREBASE_PROJECT_ID \
-            AUREL_FIREBASE_MESSAGING_SENDER_ID \
-            AUREL_GOOGLE_SERVER_CLIENT_ID; do
-            if [[ -z "${!key}" ]]; then
-              missing+=("$key")
-            fi
-          done
-          {
-            echo "## AUREL cloud accounts"
-            if (( ${#missing[@]} == 0 )); then
-              echo "Firebase and Google client configuration is present."
-            else
-              echo "Cloud account sign-in is not fully configured in this build."
-              echo
-              echo "Missing repository Actions secrets:"
-              for key in "${missing[@]}"; do echo "- $key"; done
-              echo
-              echo "No secret values are printed by this check."
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-          if (( ${#missing[@]} > 0 )); then
-            for key in "${missing[@]}"; do
-              echo "::warning title=Missing cloud account setting::$key is not configured"
-            done
-          fi
-
-      - name: Validate zero-billing Cloudflare deployment script
-        shell: bash
-        run: |
-          bash -n cloud/worker/scripts/deploy-free.sh
-          set +e
-          missing_output="$(env -u AUREL_D1_DATABASE_ID bash cloud/worker/scripts/deploy-free.sh 2>&1)"
-          missing_status=$?
-          set -e
-          [[ "$missing_status" -eq 2 ]]
-          grep -q "Missing AUREL_D1_DATABASE_ID" <<< "$missing_output"
-
-          set +e
-          invalid_output="$(AUREL_D1_DATABASE_ID=12345678-1234-4234-8234-123456789abc \
-            AUREL_D1_DATABASE_NAME=bad/name \
-            bash cloud/worker/scripts/deploy-free.sh 2>&1)"
-          invalid_status=$?
-          set -e
-          [[ "$invalid_status" -eq 2 ]]
-          grep -q "AUREL_D1_DATABASE_NAME" <<< "$invalid_output"
-
-      - name: Test AUREL Edge Worker
-        working-directory: cloud/worker
-        run: npm test
-
-      - name: Set up Python for catalogue ingestion tests
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-
-      - name: Install catalogue ingestion dependencies
-        run: python -m pip install --disable-pip-version-check -r tool/catalog_ingestion/requirements.txt
-
-      - name: Build remote catalogue API container
-        run: docker build --file deploy/catalog-api.Dockerfile --tag aurel-catalog-api:ci .
-
-      - name: Test catalogue ingestion tools
-        run: python -m unittest discover -s tool/catalog_ingestion/tests -v
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -138,126 +28,20 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Generate Android project and apply AUREL platform files
+      - name: Generate Android project
         run: bash tool/bootstrap_android.sh
 
-      - name: Resolve dependencies
+      - name: Resolve packages
         run: flutter pub get
 
-      - name: Restore stable CI debug signing key
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: aurel-ci-debug-keystore-v1
-
-      - name: Report Android signing fingerprints for Firebase OAuth
-        working-directory: android
-        timeout-minutes: 5
-        shell: bash
-        run: |
-          set -euo pipefail
-          debug_keystore="$HOME/.android/debug.keystore"
-
-          mkdir -p "$(dirname "$debug_keystore")"
-          if [[ ! -f "$debug_keystore" ]]; then
-            keytool -genkeypair -v \
-              -keystore "$debug_keystore" \
-              -storepass android \
-              -alias AndroidDebugKey \
-              -keypass android \
-              -keyalg RSA \
-              -keysize 2048 \
-              -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
-          fi
-
-          certificate_report="$(keytool -list -v \
-            -keystore "$debug_keystore" \
-            -storepass android \
-            -alias AndroidDebugKey)"
-          printf '%s\n' "$certificate_report"
-
-          debug_sha1="$(printf '%s\n' "$certificate_report" | awk '
-            /^[[:space:]]*SHA1:/ {
-              sub(/^[[:space:]]*SHA1:[[:space:]]*/, "")
-              print
-              exit
-            }
-          ')"
-
-          if [[ -z "$debug_sha1" ]]; then
-            echo "Could not find the Android debug SHA-1 in Gradle signingReport output." >&2
-            exit 1
-          fi
-
-          {
-            echo "## Firebase Android debug signing fingerprint"
-            echo
-            printf '**SHA-1:** `%s`\n' "$debug_sha1"
-            echo
-            echo "Add this fingerprint under Firebase Project settings → Your apps → AUREL Android → SHA certificate fingerprints."
-            echo
-            echo "This is the temporary GitHub Actions debug certificate. A separately signed release build will have its own fingerprint."
-            if [[ -n "${AUREL_GOOGLE_SERVER_CLIENT_ID:-}" ]]; then
-              echo "**Google OAuth Web client ID:** configured"
-            else
-              echo "**Google OAuth Web client ID:** missing"
-            fi
-          } >> "$GITHUB_STEP_SUMMARY"
-
-          echo "::notice title=Firebase Android debug SHA-1::$debug_sha1"
-
-      - name: Save stable CI debug signing key
-        if: success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: aurel-ci-debug-keystore-v1
-
-      - name: Generate AUREL launcher icons
-        run: dart run flutter_launcher_icons
-
-      - name: Format changed Dart sources
-        id: format_dart
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          EVENT_NAME: ${{ github.event_name }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          base_sha="$BASE_SHA"
-          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
-            base_sha="$(git merge-base origin/main HEAD)"
-          elif [[ -z "$base_sha" || "$base_sha" =~ ^0+$ ]]; then
-            base_sha="$(git rev-parse HEAD^)"
-          fi
-          mapfile -t dart_files < <(
-            git diff --name-only "$base_sha" HEAD |
-              while IFS= read -r file; do
-                case "$file" in
-                  lib/*.dart|test/*.dart) echo "$file" ;;
-                esac
-              done
-          )
-          if (( ${#dart_files[@]} > 0 )); then
-            dart format --output=none --set-exit-if-changed "${dart_files[@]}"
-            {
-              echo "files<<EOF"
-              printf '%s\n' "${dart_files[@]}"
-              echo "EOF"
-            } >> "$GITHUB_OUTPUT"
-          else
-            echo "No Dart files changed; formatting baseline is unchanged."
-          fi
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Analyze
-        run: flutter analyze
+        run: flutter analyze --fatal-infos
 
-      - name: Run tests
+      - name: Test
         run: flutter test
 
-      # Android APK/AAB compilation is intentionally deferred while AUREL's
-      # catalogue and rights architecture are being expanded. Keep Flutter
-      # formatting, analysis, unit tests, free Worker/API checks and Android
-      # project generation active; do not generate or upload installable builds.
+      - name: Build Android debug APK
+        run: flutter build apk --debug
