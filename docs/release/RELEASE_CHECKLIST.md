@@ -4,7 +4,7 @@ Status: engineering work in progress. Nothing in this checklist is marked comple
 
 ## 1. Code and automated verification
 
-- [ ] Latest commit on `feature/download-first-catalog` has a successful GitHub Actions run covering Flutter formatting, analysis, all tests, Worker tests, catalogue-ingestion tests and remote catalogue API build.
+- [ ] Latest commit on `main` has a successful GitHub Actions run covering Flutter formatting, analysis, all tests, Worker tests, catalogue-ingestion tests and remote catalogue API build.
 - [ ] Review the final diff and confirm there are no stale paid-provider token references, obsolete stream-only policies or unused credentials in active app composition.
 - [ ] Dependency and license audit for every Flutter and Android dependency.
 - [ ] Confirm no secret, private API key, service-account key, signing key or password is committed.
