@@ -221,11 +221,43 @@ class _HomeScreenState extends State<HomeScreen> {
         if (app.isScanning && app.tracks.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
-        return _trackList(
-          app,
-          app.visibleTracks,
-          emptyTitle: 'Your music lives here',
-          showScan: true,
+        final featuredTrack = app.currentTrack ??
+            (app.tracks.isEmpty ? null : app.tracks.first);
+        final featuredPlaying = featuredTrack != null &&
+            app.currentTrack?.id == featuredTrack.id &&
+            app.player.playing;
+        return Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
+              child: _HomeHero(
+                track: featuredTrack,
+                trackCount: app.tracks.length,
+                isPlaying: featuredPlaying,
+                onAction: () {
+                  if (featuredTrack == null) {
+                    app.refreshLibrary();
+                  } else if (app.currentTrack?.id == featuredTrack.id) {
+                    if (app.player.playing) {
+                      app.player.pause();
+                    } else {
+                      app.player.play();
+                    }
+                  } else {
+                    app.playTrack(featuredTrack);
+                  }
+                },
+              ),
+            ),
+            Expanded(
+              child: _trackList(
+                app,
+                app.visibleTracks,
+                emptyTitle: 'Your music lives here',
+                showScan: true,
+              ),
+            ),
+          ],
         );
     }
   }
@@ -403,6 +435,165 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const NowPlayingScreen()),
+    );
+  }
+}
+
+class _HomeHero extends StatelessWidget {
+  const _HomeHero({
+    required this.track,
+    required this.trackCount,
+    required this.isPlaying,
+    required this.onAction,
+  });
+
+  final LocalTrack? track;
+  final int trackCount;
+  final bool isPlaying;
+  final VoidCallback onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.watch<AurelController>().theme;
+    final hasTrack = track != null;
+    final title = hasTrack ? track!.title : 'Your music starts here';
+    final subtitle = hasTrack
+        ? track!.artist
+        : 'Scan the songs already on your phone.';
+    final label = hasTrack
+        ? (isPlaying ? 'NOW PLAYING' : 'READY WHEN YOU ARE')
+        : 'AUREL  •  FEEL THE MUSIC';
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(23),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            palette.surface,
+            Color.lerp(palette.surface, palette.background, 0.32)!,
+          ],
+        ),
+        border: Border.all(
+          color: palette.accent.withValues(alpha: 0.22),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: palette.accent.withValues(alpha: 0.055),
+            blurRadius: 24,
+            offset: const Offset(0, 9),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(23),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -68,
+              right: -38,
+              child: Container(
+                width: 176,
+                height: 176,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      palette.accent.withValues(alpha: 0.16),
+                      palette.accent.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 17),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(17),
+                    child: SizedBox(
+                      width: 72,
+                      height: 72,
+                      child: hasTrack
+                          ? _Artwork(track: track!, size: 72)
+                          : Image.asset(
+                              'assets/branding/aurel_app_icon.jpg',
+                              fit: BoxFit.cover,
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 13),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: palette.accent,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.55,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                            height: 1.15,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          hasTrack ? subtitle : (trackCount == 0
+                              ? subtitle
+                              : '$trackCount songs on this device'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white60,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: palette.accent,
+                    shape: const CircleBorder(),
+                    child: IconButton(
+                      tooltip: hasTrack
+                          ? (isPlaying ? 'Pause' : 'Play')
+                          : 'Scan device music',
+                      onPressed: onAction,
+                      icon: Icon(
+                        hasTrack
+                            ? (isPlaying
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded)
+                            : Icons.folder_open_rounded,
+                        color: palette.background,
+                        size: 24,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
