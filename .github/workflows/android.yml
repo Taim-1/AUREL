@@ -10,9 +10,11 @@ on:
 permissions:
   contents: read
 
+# Keep each commit's verification independent so a slow Gradle download
+# cannot cancel or block validation of the newest AUREL source.
 concurrency:
-  group: aurel-android-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: aurel-android-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
   verify:
