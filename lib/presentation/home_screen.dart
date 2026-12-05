@@ -1021,58 +1021,106 @@ class _MiniPlayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AurelController>();
     final track = app.currentTrack!;
-    final accent = app.theme.accent;
-    return InkWell(
-      onTap: onOpen,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 7),
-        child: Row(
-          children: [
-            _Artwork(track: track, size: 42),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final palette = app.theme;
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surface.withValues(alpha: 0.82),
+        border: Border(
+          top: BorderSide(color: palette.accent.withValues(alpha: 0.16)),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          InkWell(
+            onTap: onOpen,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 9, 12, 7),
+              child: Row(
                 children: [
-                  Text(
-                    track.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  _Artwork(track: track, size: 43),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          track.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          track.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white60,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  Text(
-                    track.artist,
-                    maxLines: 1,
-                    style: const TextStyle(color: Colors.white60, fontSize: 11),
+                  IconButton(
+                    tooltip: 'Previous',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: app.player.hasPrevious
+                        ? app.player.seekToPrevious
+                        : null,
+                    icon: const Icon(Icons.skip_previous_rounded, size: 23),
+                  ),
+                  IconButton(
+                    tooltip: app.player.playing ? 'Pause' : 'Play',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => app.player.playing
+                        ? app.player.pause()
+                        : app.player.play(),
+                    icon: Icon(
+                      app.player.playing
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                      color: palette.accent,
+                      size: 29,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Next',
+                    visualDensity: VisualDensity.compact,
+                    onPressed:
+                        app.player.hasNext ? app.player.seekToNext : null,
+                    icon: const Icon(Icons.skip_next_rounded, size: 23),
                   ),
                 ],
               ),
             ),
-            IconButton(
-              tooltip: 'Previous',
-              onPressed: app.player.hasPrevious ? app.player.seekToPrevious : null,
-              icon: const Icon(Icons.skip_previous_rounded),
-            ),
-            IconButton(
-              tooltip: app.player.playing ? 'Pause' : 'Play',
-              onPressed: () => app.player.playing
-                  ? app.player.pause()
-                  : app.player.play(),
-              icon: Icon(
-                app.player.playing
-                    ? Icons.pause_rounded
-                    : Icons.play_arrow_rounded,
-                color: accent,
-                size: 29,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Next',
-              onPressed: app.player.hasNext ? app.player.seekToNext : null,
-              icon: const Icon(Icons.skip_next_rounded),
-            ),
-          ],
-        ),
+          ),
+          StreamBuilder<Duration>(
+            stream: app.player.positionStream,
+            builder: (context, snapshot) {
+              final duration = app.player.duration ??
+                  Duration(milliseconds: track.durationMs);
+              final total = duration.inMilliseconds;
+              final position = snapshot.data?.inMilliseconds ?? 0;
+              final progress = total <= 0
+                  ? 0.0
+                  : (position / total).clamp(0.0, 1.0);
+              return SizedBox(
+                height: 2,
+                child: LinearProgressIndicator(
+                  value: progress,
+                  backgroundColor: Colors.white.withValues(alpha: 0.08),
+                  valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
+                  minHeight: 2,
+                ),
+              );
+            },
+          ),
+        ],
       ),
     );
   }
