@@ -1391,6 +1391,8 @@ class NowPlayingScreen extends StatelessWidget {
                             _HarmonySeekBar(
                               progress: progress,
                               accent: palette.accent,
+                              phase: position.inMilliseconds / 1000,
+                              isPlaying: app.player.playing,
                               onSeek: (value) => app.player.seek(
                                 Duration(milliseconds: (value * totalMs).round()),
                               ),
@@ -1532,11 +1534,15 @@ class _HarmonySeekBar extends StatelessWidget {
   const _HarmonySeekBar({
     required this.progress,
     required this.accent,
+    required this.phase,
+    required this.isPlaying,
     required this.onSeek,
   });
 
   final double progress;
   final Color accent;
+  final double phase;
+  final bool isPlaying;
   final ValueChanged<double> onSeek;
 
   @override
@@ -1554,7 +1560,12 @@ class _HarmonySeekBar extends StatelessWidget {
           height: 38,
           width: double.infinity,
           child: CustomPaint(
-            painter: _HarmonyPainter(progress: progress, accent: accent),
+            painter: _HarmonyPainter(
+              progress: progress,
+              accent: accent,
+              phase: phase,
+              isPlaying: isPlaying,
+            ),
           ),
         ),
       ),
@@ -1563,10 +1574,17 @@ class _HarmonySeekBar extends StatelessWidget {
 }
 
 class _HarmonyPainter extends CustomPainter {
-  const _HarmonyPainter({required this.progress, required this.accent});
+  const _HarmonyPainter({
+    required this.progress,
+    required this.accent,
+    required this.phase,
+    required this.isPlaying,
+  });
 
   final double progress;
   final Color accent;
+  final double phase;
+  final bool isPlaying;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1574,15 +1592,21 @@ class _HarmonyPainter extends CustomPainter {
     const gap = 2.2;
     final barWidth = (size.width - gap * (count - 1)) / count;
     final center = size.height / 2;
+    final motion = isPlaying ? phase * 2.2 : 0.0;
 
     for (var index = 0; index < count; index++) {
-      final phase = index / (count - 1);
-      final wave = (math.sin(phase * math.pi * 8) * 0.5 + 0.5);
+      final wavePhase = index / (count - 1);
+      final wave = math.sin(wavePhase * math.pi * 8) * 0.5 + 0.5;
       final envelope = 0.2 + wave * 0.72;
-      final height = 4 + (size.height - 8) * envelope;
+      final pulse = isPlaying
+          ? 0.84 +
+              0.16 *
+                  ((math.sin(motion + wavePhase * math.pi * 5) + 1) / 2)
+          : 0.92;
+      final height = 4 + (size.height - 8) * envelope * pulse;
       final x = index * (barWidth + gap);
       final paint = Paint()
-        ..color = phase <= progress ? accent : Colors.white24;
+        ..color = wavePhase <= progress ? accent : Colors.white24;
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           Rect.fromCenter(
@@ -1604,5 +1628,8 @@ class _HarmonyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HarmonyPainter oldDelegate) =>
-      oldDelegate.progress != progress || oldDelegate.accent != accent;
+      oldDelegate.progress != progress ||
+      oldDelegate.accent != accent ||
+      oldDelegate.phase != phase ||
+      oldDelegate.isPlaying != isPlaying;
 }
