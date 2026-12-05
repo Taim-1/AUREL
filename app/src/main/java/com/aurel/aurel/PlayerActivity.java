@@ -56,6 +56,12 @@ public final class PlayerActivity extends AppCompatActivity {
         @Override public void onPlaybackStateChanged(int state) {
             updateProgress();
         }
+        @Override public void onRepeatModeChanged(int repeatMode) {
+            updateModeLabels();
+        }
+        @Override public void onShuffleModeEnabledChanged(boolean enabled) {
+            updateModeLabels();
+        }
     };
 
     @Override protected void onCreate(@Nullable Bundle state) {
@@ -123,9 +129,11 @@ public final class PlayerActivity extends AppCompatActivity {
 
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
-        TextView back10 = control("−10");
-        back10.setOnClickListener(v -> seekBy(-10_000));
-        controls.addView(back10, new LinearLayout.LayoutParams(0, dp(54), 1));
+        TextView previous = control("PREV");
+        previous.setOnClickListener(v -> {
+            if (controller != null) controller.seekToPreviousMediaItem();
+        });
+        controls.addView(previous, new LinearLayout.LayoutParams(0, dp(54), 1));
 
         playPause = control("PLAY");
         playPause.setTextColor(0xFFD9BC82);
@@ -133,12 +141,52 @@ public final class PlayerActivity extends AppCompatActivity {
         playPause.setOnClickListener(v -> togglePlayback());
         controls.addView(playPause, new LinearLayout.LayoutParams(0, dp(54), 1.4f));
 
-        TextView forward10 = control("+10");
-        forward10.setOnClickListener(v -> seekBy(10_000));
-        controls.addView(forward10, new LinearLayout.LayoutParams(0, dp(54), 1));
-        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(-1, dp(76));
-        controlsParams.topMargin = dp(22);
+        TextView next = control("NEXT");
+        next.setOnClickListener(v -> {
+            if (controller != null) controller.seekToNextMediaItem();
+        });
+        controls.addView(next, new LinearLayout.LayoutParams(0, dp(54), 1));
+        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(-1, dp(64));
+        controlsParams.topMargin = dp(16);
         root.addView(controls, controlsParams);
+
+        LinearLayout extraControls = new LinearLayout(this);
+        extraControls.setGravity(Gravity.CENTER);
+        TextView back10 = control("−10 SEC");
+        back10.setOnClickListener(v -> seekBy(-10_000));
+        extraControls.addView(back10, new LinearLayout.LayoutParams(0, dp(42), 1));
+
+        TextView shuffle = control("SHUFFLE OFF");
+        shuffle.setOnClickListener(v -> {
+            if (controller != null) {
+                controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());
+                updateModeLabels();
+            }
+        });
+        extraControls.addView(shuffle, new LinearLayout.LayoutParams(0, dp(42), 1.2f));
+
+        TextView repeat = control("REPEAT OFF");
+        repeat.setOnClickListener(v -> {
+            if (controller != null) {
+                int mode = controller.getRepeatMode();
+                int nextMode = mode == Player.REPEAT_MODE_OFF
+                        ? Player.REPEAT_MODE_ALL
+                        : mode == Player.REPEAT_MODE_ALL
+                        ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF;
+                controller.setRepeatMode(nextMode);
+                updateModeLabels();
+            }
+        });
+        extraControls.addView(repeat, new LinearLayout.LayoutParams(0, dp(42), 1.2f));
+
+        TextView forward10 = control("+10 SEC");
+        forward10.setOnClickListener(v -> seekBy(10_000));
+        extraControls.addView(forward10, new LinearLayout.LayoutParams(0, dp(42), 1));
+        LinearLayout.LayoutParams extraParams = new LinearLayout.LayoutParams(-1, dp(48));
+        extraParams.topMargin = dp(4);
+        root.addView(extraControls, extraParams);
+        shuffle.setTag("shuffle");
+        repeat.setTag("repeat");
 
         TextView footer = label("FEEL THE MUSIC", 9, 0xFF716D65, false);
         footer.setLetterSpacing(0.2f);
@@ -178,6 +226,7 @@ public final class PlayerActivity extends AppCompatActivity {
                 controller.addListener(playerListener);
                 renderMetadata(controller.getMediaMetadata());
                 updateProgress();
+                updateModeLabels();
             } catch (Exception error) {
                 title.setText("Player unavailable");
                 artist.setText("Return to your library and try again.");
@@ -203,6 +252,27 @@ public final class PlayerActivity extends AppCompatActivity {
                 controller.getCurrentPosition() + delta));
         controller.seekTo(target);
         updateProgress();
+    }
+
+    private void updateModeLabels() {
+        if (controller == null) return;
+        View shuffle = findControl("shuffle");
+        View repeat = findControl("repeat");
+        if (shuffle instanceof TextView) {
+            ((TextView) shuffle).setText(controller.getShuffleModeEnabled()
+                    ? "SHUFFLE ON" : "SHUFFLE OFF");
+        }
+        if (repeat instanceof TextView) {
+            int mode = controller.getRepeatMode();
+            ((TextView) repeat).setText(mode == Player.REPEAT_MODE_ONE
+                    ? "REPEAT ONE" : mode == Player.REPEAT_MODE_ALL
+                    ? "REPEAT ALL" : "REPEAT OFF");
+        }
+    }
+
+    private View findControl(String tag) {
+        if (getWindow() == null || getWindow().getDecorView() == null) return null;
+        return getWindow().getDecorView().findViewWithTag(tag);
     }
 
     private void updateProgress() {
