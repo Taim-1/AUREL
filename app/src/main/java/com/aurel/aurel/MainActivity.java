@@ -8,6 +8,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
@@ -17,6 +18,7 @@ import android.widget.EditText;
 
 import androidx.appcompat.app.AlertDialog;
 import android.widget.ListView;
+import android.widget.HorizontalScrollView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -34,7 +36,11 @@ import com.aurel.aurel.playback.PlaybackService;
 import com.aurel.aurel.ui.TrackAdapter;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -56,6 +62,10 @@ public final class MainActivity extends AppCompatActivity {
     private EditText searchInput;
     private boolean destroyed;
     private int scanGeneration;
+    private String artistFilter;
+    private String albumFilter;
+    private String albumArtistFilter;
+    private boolean favoritesOnly;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -128,6 +138,18 @@ public final class MainActivity extends AppCompatActivity {
         searchParams.topMargin = dp(12);
         root.addView(searchInput, searchParams);
 
+        HorizontalScrollView browseScroll = new HorizontalScrollView(this);
+        browseScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout browseRow = new LinearLayout(this);
+        browseRow.setOrientation(LinearLayout.HORIZONTAL);
+        browseRow.setPadding(0, dp(10), 0, dp(8));
+        browseRow.addView(filterChip("ALL SONGS", this::showAllSongs));
+        browseRow.addView(filterChip("ARTISTS", this::showArtists));
+        browseRow.addView(filterChip("ALBUMS", this::showAlbums));
+        browseRow.addView(filterChip("FAVORITES", this::showFavorites));
+        browseScroll.addView(browseRow);
+        root.addView(browseScroll, new LinearLayout.LayoutParams(-1, dp(54)));
+
         ListView list = new ListView(this);
         list.setDivider(null);
         list.setBackgroundColor(0xFF090A0C);
@@ -193,10 +215,116 @@ public final class MainActivity extends AppCompatActivity {
         });
     }
 
+    private TextView filterChip(String text, Runnable action) {
+        TextView chip = label(text, 10, 0xFFE0C58A, true);
+        chip.setPadding(dp(14), dp(10), dp(14), dp(10));
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(0xFF171719);
+        background.setCornerRadius(dp(18));
+        chip.setBackground(background);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, dp(38));
+        params.rightMargin = dp(8);
+        chip.setLayoutParams(params);
+        chip.setGravity(Gravity.CENTER);
+        chip.setOnClickListener(v -> action.run());
+        return chip;
+    }
+
+    private void showAllSongs() {
+        artistFilter = null;
+        albumFilter = null;
+        albumArtistFilter = null;
+        favoritesOnly = false;
+        filterTracks(searchInput == null ? "" : searchInput.getText().toString());
+        status.setText("ALL SONGS");
+    }
+
+    private void showArtists() {
+        TreeSet<String> artists = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        for (MusicTrack track : tracks) {
+            if (!track.artist.isEmpty() && !"Unknown artist".equals(track.artist)) artists.add(track.artist);
+        }
+        if (artists.isEmpty()) {
+            Toast.makeText(this, "No artist information found.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] names = artists.toArray(new String[0]);
+        new AlertDialog.Builder(this)
+                .setTitle("BROWSE ARTISTS")
+                .setItems(names, (dialog, which) -> {
+                    artistFilter = names[which];
+                    albumFilter = null;
+                    albumArtistFilter = null;
+                    favoritesOnly = false;
+                    filterTracks(searchInput.getText().toString());
+                    status.setText("ARTIST  ·  " + artistFilter);
+                })
+                .setNegativeButton("CLOSE", null)
+                .show();
+    }
+
+    private void showAlbums() {
+        TreeMap<String, MusicTrack> albums = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (MusicTrack track : tracks) {
+            if (track.album.isEmpty() || "Unknown album".equals(track.album)) continue;
+            String key = track.album + "  —  " + track.artist;
+            if (!albums.containsKey(key)) albums.put(key, track);
+        }
+        if (albums.isEmpty()) {
+            Toast.makeText(this, "No album information found.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] names = albums.keySet().toArray(new String[0]);
+        List<MusicTrack> choices = new ArrayList<>(albums.values());
+        new AlertDialog.Builder(this)
+                .setTitle("BROWSE ALBUMS")
+                .setItems(names, (dialog, which) -> {
+                    MusicTrack selected = choices.get(which);
+                    artistFilter = null;
+                    albumFilter = selected.album;
+                    albumArtistFilter = selected.artist;
+                    favoritesOnly = false;
+                    filterTracks(searchInput.getText().toString());
+                    status.setText("ALBUM  ·  " + selected.album);
+                })
+                .setNegativeButton("CLOSE", null)
+                .show();
+    }
+
+    private void showFavorites() {
+        ensureFavoritesPlaylist();
+        artistFilter = null;
+        albumFilter = null;
+        albumArtistFilter = null;
+        favoritesOnly = true;
+        filterTracks(searchInput == null ? "" : searchInput.getText().toString());
+        status.setText("FAVORITES");
+        if (visibleTracks.isEmpty()) {
+            Toast.makeText(this, "Favorites is empty. Long-press a song to add it.",
+                    Toast.LENGTH_LONG).show();
+        }
+    }
+
     private void filterTracks(String query) {
         String needle = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        Set<String> favoriteUris = new HashSet<>();
+        if (favoritesOnly) {
+            for (PlaylistStore.Playlist playlist : playlistStore.getAll()) {
+                if ("Favorites".equalsIgnoreCase(playlist.name)) {
+                    favoriteUris.addAll(playlistStore.getTrackUris(playlist.id));
+                    break;
+                }
+            }
+        }
+
         visibleTracks.clear();
         for (MusicTrack track : tracks) {
+            if (artistFilter != null && !artistFilter.equalsIgnoreCase(track.artist)) continue;
+            if (albumFilter != null && (!albumFilter.equalsIgnoreCase(track.album)
+                    || (albumArtistFilter != null
+                    && !albumArtistFilter.equalsIgnoreCase(track.artist)))) continue;
+            if (favoritesOnly && !favoriteUris.contains(track.uri.toString())) continue;
+
             if (needle.isEmpty() || track.title.toLowerCase(java.util.Locale.ROOT).contains(needle)
                     || track.artist.toLowerCase(java.util.Locale.ROOT).contains(needle)
                     || track.album.toLowerCase(java.util.Locale.ROOT).contains(needle)) {
@@ -258,12 +386,48 @@ public final class MainActivity extends AppCompatActivity {
                             .setTitle(selected.name)
                             .setMessage(playlistStore.getTrackUris(selected.id).size()
                                     + " tracks saved on this device.")
-                            .setPositiveButton("PLAY", (d, w) -> playPlaylist(selected))
+                            .setItems(new String[]{"PLAY", "RENAME", "DELETE"}, (d, action) -> {
+                                if (action == 0) {
+                                    playPlaylist(selected);
+                                } else if (action == 1) {
+                                    renamePlaylist(selected);
+                                } else {
+                                    new AlertDialog.Builder(this)
+                                            .setTitle("DELETE PLAYLIST")
+                                            .setMessage("Delete " + selected.name
+                                                    + "? Audio files on your device stay untouched.")
+                                            .setPositiveButton("DELETE", (confirm, whichAction) -> {
+                                                playlistStore.delete(selected.id);
+                                                Toast.makeText(this, "Playlist deleted.",
+                                                        Toast.LENGTH_SHORT).show();
+                                            })
+                                            .setNegativeButton("CANCEL", null)
+                                            .show();
+                                }
+                            })
                             .setNegativeButton("CLOSE", null)
                             .show();
                 })
                 .setNeutralButton("NEW PLAYLIST", (dialog, which) -> showCreatePlaylist())
                 .setNegativeButton("CLOSE", null)
+                .show();
+    }
+
+    private void renamePlaylist(PlaylistStore.Playlist playlist) {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setText(playlist.name);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        new AlertDialog.Builder(this)
+                .setTitle("RENAME PLAYLIST")
+                .setView(input)
+                .setPositiveButton("SAVE", (dialog, which) -> {
+                    String name = input.getText() == null ? "" : input.getText().toString();
+                    boolean renamed = playlistStore.rename(playlist.id, name);
+                    Toast.makeText(this, renamed ? "Playlist renamed."
+                            : "That name is unavailable.", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("CANCEL", null)
                 .show();
     }
 
