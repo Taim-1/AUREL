@@ -70,6 +70,10 @@ class AurelController extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     favorites.addAll(prefs.getStringList(_favoritesKey) ?? const []);
     selectedTheme = prefs.getString(_themeKey) ?? 'champagne';
+    if (selectedTheme != 'champagne' && selectedTheme != 'custom') {
+      selectedTheme = 'champagne';
+      await prefs.setString(_themeKey, selectedTheme);
+    }
     wallpaperPath = prefs.getString(_wallpaperKey);
     final d = prefs.getInt(_wallpaperDominantKey);
     final a = prefs.getInt(_wallpaperAccentKey);
@@ -258,7 +262,7 @@ class AurelController extends ChangeNotifier {
   }
 
   Future<void> selectTheme(String id) async {
-    if (!AurelThemeData.presets.containsKey(id)) return;
+    if (id != 'champagne') return;
     selectedTheme = id;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_themeKey, id);
