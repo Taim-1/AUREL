@@ -97,9 +97,7 @@ public final class MainActivity extends AppCompatActivity {
         adapter = new TrackAdapter(this, tracks);
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> {
-            if (position >= 0 && position < tracks.size()) {
-                play(tracks.get(position));
-            }
+            if (position >= 0 && position < tracks.size()) play(tracks.get(position));
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -110,11 +108,8 @@ public final class MainActivity extends AppCompatActivity {
 
         setContentView(root);
 
-        if (hasPermission()) {
-            loadLibrary();
-        } else {
-            requestPermission();
-        }
+        if (hasPermission()) loadLibrary();
+        else requestPermission();
     }
 
     private void loadLibrary() {
@@ -145,10 +140,19 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void play(MusicTrack track) {
-        Intent intent = new Intent(this, PlaybackService.class);
-        intent.setAction(PlaybackService.ACTION_PLAY);
-        intent.setData(track.uri);
-        ContextCompat.startForegroundService(this, intent);
+        Intent service = new Intent(this, PlaybackService.class);
+        service.setAction(PlaybackService.ACTION_PLAY);
+        service.setData(track.uri);
+        service.putExtra(PlaybackService.EXTRA_TITLE, track.title);
+        service.putExtra(PlaybackService.EXTRA_ARTIST, track.artist);
+        service.putExtra(PlaybackService.EXTRA_ALBUM, track.album);
+
+        try {
+            ContextCompat.startForegroundService(this, service);
+            startActivity(new Intent(this, PlayerActivity.class));
+        } catch (RuntimeException error) {
+            Toast.makeText(this, "Unable to start playback.", Toast.LENGTH_SHORT).show();
+        }
     }
 
     private String audioPermission() {
@@ -197,10 +201,8 @@ public final class MainActivity extends AppCompatActivity {
         view.setText(value);
         view.setTextSize(size);
         view.setTextColor(color);
-        if (bold) {
-            view.setTypeface(android.graphics.Typeface.DEFAULT,
-                    android.graphics.Typeface.BOLD);
-        }
+        if (bold) view.setTypeface(android.graphics.Typeface.DEFAULT,
+                android.graphics.Typeface.BOLD);
         return view;
     }
 
