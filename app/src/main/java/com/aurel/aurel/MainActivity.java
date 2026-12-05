@@ -629,6 +629,8 @@ public final class MainActivity extends AppCompatActivity {
         scanGeneration++;
         playbackRequestId++;
         libraryExecutor.shutdownNow();
+        if (adapter != null) adapter.close();
+        if (playlistStore != null) playlistStore.close();
         mainHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
