@@ -62,6 +62,7 @@ public final class MainActivity extends AppCompatActivity {
     private EditText searchInput;
     private boolean destroyed;
     private int scanGeneration;
+    private int playbackRequestId;
     private String artistFilter;
     private String albumFilter;
     private String albumArtistFilter;
@@ -487,72 +488,64 @@ public final class MainActivity extends AppCompatActivity {
     private void play(MusicTrack track) {
         if (tracks.isEmpty()) return;
         int startIndex = tracks.indexOf(track);
-        if (startIndex < 0) startIndex = 0;
-
-        ArrayList<String> uris = new ArrayList<>(tracks.size());
-        ArrayList<String> titles = new ArrayList<>(tracks.size());
-        ArrayList<String> artists = new ArrayList<>(tracks.size());
-        ArrayList<String> albums = new ArrayList<>(tracks.size());
-        ArrayList<String> artworks = new ArrayList<>(tracks.size());
-        for (MusicTrack item : tracks) {
-            uris.add(item.uri.toString());
-            titles.add(item.title);
-            artists.add(item.artist);
-            albums.add(item.album);
-            Uri art = item.getArtworkUri();
-            artworks.add(art == null ? "" : art.toString());
-        }
-
-        recentStore.record(track.uri.toString());
-        Intent service = new Intent(this, PlaybackService.class);
-        service.setAction(PlaybackService.ACTION_PLAY_QUEUE);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_URIS, uris);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_TITLES, titles);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_ARTISTS, artists);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_ALBUMS, albums);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_ARTWORKS, artworks);
-        service.putExtra(PlaybackService.EXTRA_START_INDEX, startIndex);
-        launchPlayer(service);
+        prepareAndPlayQueue(new ArrayList<>(tracks), Math.max(0, startIndex));
     }
 
     private void playPlaylist(PlaylistStore.Playlist playlist) {
         List<String> savedUris = playlistStore.getTrackUris(playlist.id);
-        ArrayList<String> uris = new ArrayList<>();
-        ArrayList<String> titles = new ArrayList<>();
-        ArrayList<String> artists = new ArrayList<>();
-        ArrayList<String> albums = new ArrayList<>();
-        ArrayList<String> artworks = new ArrayList<>();
+        List<MusicTrack> queue = new ArrayList<>();
 
         for (String savedUri : savedUris) {
-            for (MusicTrack track : tracks) {
-                if (track.uri.toString().equals(savedUri)) {
-                    uris.add(savedUri);
-                    titles.add(track.title);
-                    artists.add(track.artist);
-                    albums.add(track.album);
-                    Uri art = track.getArtworkUri();
-                    artworks.add(art == null ? "" : art.toString());
-                    break;
-                }
-            }
+            MusicTrack track = findTrack(savedUri);
+            if (track != null) queue.add(track);
         }
 
-        if (uris.isEmpty()) {
+        if (queue.isEmpty()) {
             Toast.makeText(this, "No available tracks in this playlist. Refresh your library.",
                     Toast.LENGTH_LONG).show();
             return;
         }
+        prepareAndPlayQueue(queue, 0);
+    }
 
-        recentStore.record(uris.get(0));
-        Intent service = new Intent(this, PlaybackService.class);
-        service.setAction(PlaybackService.ACTION_PLAY_QUEUE);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_URIS, uris);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_TITLES, titles);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_ARTISTS, artists);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_ALBUMS, albums);
-        service.putStringArrayListExtra(PlaybackService.EXTRA_ARTWORKS, artworks);
-        service.putExtra(PlaybackService.EXTRA_START_INDEX, 0);
-        launchPlayer(service);
+    private void prepareAndPlayQueue(List<MusicTrack> tracksToPlay, int requestedIndex) {
+        if (tracksToPlay == null || tracksToPlay.isEmpty()) return;
+
+        ArrayList<MusicTrack> snapshot = new ArrayList<>(tracksToPlay);
+        int startIndex = Math.max(0, Math.min(requestedIndex, snapshot.size() - 1));
+        MusicTrack first = snapshot.get(startIndex);
+        recentStore.record(first.uri.toString());
+
+        ArrayList<PlaylistStore.QueueItem> queueItems = new ArrayList<>(snapshot.size());
+        for (MusicTrack track : snapshot) {
+            Uri artworkUri = track.getArtworkUri();
+            queueItems.add(new PlaylistStore.QueueItem(
+                    track.uri.toString(), track.title, track.artist, track.album,
+                    artworkUri == null ? "" : artworkUri.toString()));
+        }
+
+        final int requestId = ++playbackRequestId;
+        libraryExecutor.execute(() -> {
+            boolean saved = true;
+            try {
+                playlistStore.replacePlaybackQueue(queueItems);
+            } catch (RuntimeException error) {
+                saved = false;
+            }
+            final boolean queueSaved = saved;
+            mainHandler.post(() -> {
+                if (destroyed || requestId != playbackRequestId) return;
+                if (!queueSaved) {
+                    Toast.makeText(this, "Could not prepare the playback queue.",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                Intent service = new Intent(this, PlaybackService.class);
+                service.setAction(PlaybackService.ACTION_PLAY_QUEUE);
+                service.putExtra(PlaybackService.EXTRA_START_INDEX, startIndex);
+                launchPlayer(service);
+            });
+        });
     }
 
     private void launchPlayer(Intent service) {
@@ -611,6 +604,7 @@ public final class MainActivity extends AppCompatActivity {
     protected void onDestroy() {
         destroyed = true;
         scanGeneration++;
+        playbackRequestId++;
         libraryExecutor.shutdownNow();
         mainHandler.removeCallbacksAndMessages(null);
         super.onDestroy();

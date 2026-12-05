@@ -12,6 +12,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
+import com.aurel.aurel.data.PlaylistStore;
 import com.aurel.aurel.data.RecentStore;
 
 import java.util.ArrayList;
@@ -25,16 +26,12 @@ public final class PlaybackService extends MediaSessionService {
     public static final String EXTRA_ARTIST = "com.aurel.aurel.extra.ARTIST";
     public static final String EXTRA_ALBUM = "com.aurel.aurel.extra.ALBUM";
     public static final String EXTRA_ARTWORK = "com.aurel.aurel.extra.ARTWORK";
-    public static final String EXTRA_URIS = "com.aurel.aurel.extra.URIS";
-    public static final String EXTRA_TITLES = "com.aurel.aurel.extra.TITLES";
-    public static final String EXTRA_ARTISTS = "com.aurel.aurel.extra.ARTISTS";
-    public static final String EXTRA_ALBUMS = "com.aurel.aurel.extra.ALBUMS";
-    public static final String EXTRA_ARTWORKS = "com.aurel.aurel.extra.ARTWORKS";
     public static final String EXTRA_START_INDEX = "com.aurel.aurel.extra.START_INDEX";
 
     private ExoPlayer player;
     private MediaSession mediaSession;
     private RecentStore recentStore;
+    private PlaylistStore playlistStore;
 
     private final Player.Listener historyListener = new Player.Listener() {
         @Override
@@ -50,6 +47,7 @@ public final class PlaybackService extends MediaSessionService {
     public void onCreate() {
         super.onCreate();
         recentStore = new RecentStore(getApplicationContext());
+        playlistStore = new PlaylistStore(getApplicationContext());
         player = new ExoPlayer.Builder(getApplicationContext()).build();
         player.addListener(historyListener);
         mediaSession = new MediaSession.Builder(this, player).build();
@@ -72,6 +70,7 @@ public final class PlaybackService extends MediaSessionService {
     private void playSingle(Intent intent) {
         Uri uri = intent.getData();
         if (uri == null) return;
+
         MediaMetadata.Builder metadata = new MediaMetadata.Builder()
                 .setTitle(intent.getStringExtra(EXTRA_TITLE))
                 .setArtist(intent.getStringExtra(EXTRA_ARTIST))
@@ -92,44 +91,31 @@ public final class PlaybackService extends MediaSessionService {
     }
 
     private void playQueue(Intent intent) {
-        ArrayList<String> uris = intent.getStringArrayListExtra(EXTRA_URIS);
-        ArrayList<String> titles = intent.getStringArrayListExtra(EXTRA_TITLES);
-        ArrayList<String> artists = intent.getStringArrayListExtra(EXTRA_ARTISTS);
-        ArrayList<String> albums = intent.getStringArrayListExtra(EXTRA_ALBUMS);
-        ArrayList<String> artworks = intent.getStringArrayListExtra(EXTRA_ARTWORKS);
-        if (uris == null || uris.isEmpty()) return;
+        List<PlaylistStore.QueueItem> savedQueue = playlistStore.getPlaybackQueue();
+        if (savedQueue.isEmpty()) return;
 
-        List<MediaItem> items = new ArrayList<>(uris.size());
-        for (int i = 0; i < uris.size(); i++) {
-            String rawUri = uris.get(i);
-            if (rawUri == null || rawUri.isEmpty()) continue;
-
+        List<MediaItem> items = new ArrayList<>(savedQueue.size());
+        for (PlaylistStore.QueueItem track : savedQueue) {
             MediaMetadata.Builder metadata = new MediaMetadata.Builder()
-                    .setTitle(at(titles, i, "Unknown track"))
-                    .setArtist(at(artists, i, "Unknown artist"))
-                    .setAlbumTitle(at(albums, i, "Unknown album"));
-            String artwork = at(artworks, i, "");
-            if (!artwork.isEmpty()) metadata.setArtworkUri(Uri.parse(artwork));
+                    .setTitle(track.title)
+                    .setArtist(track.artist)
+                    .setAlbumTitle(track.album);
+            if (track.artworkUri != null && !track.artworkUri.isEmpty()) {
+                metadata.setArtworkUri(Uri.parse(track.artworkUri));
+            }
 
             items.add(new MediaItem.Builder()
-                    .setMediaId(rawUri)
-                    .setUri(Uri.parse(rawUri))
+                    .setMediaId(track.uri)
+                    .setUri(Uri.parse(track.uri))
                     .setMediaMetadata(metadata.build())
                     .build());
         }
 
-        if (items.isEmpty()) return;
         int requestedIndex = intent.getIntExtra(EXTRA_START_INDEX, 0);
         int startIndex = Math.max(0, Math.min(requestedIndex, items.size() - 1));
         player.setMediaItems(items, startIndex, C.TIME_UNSET);
         player.prepare();
         player.play();
-    }
-
-    private String at(ArrayList<String> values, int index, String fallback) {
-        if (values == null || index < 0 || index >= values.size()) return fallback;
-        String value = values.get(index);
-        return value == null || value.trim().isEmpty() ? fallback : value;
     }
 
     @Nullable
@@ -148,6 +134,10 @@ public final class PlaybackService extends MediaSessionService {
         if (player != null) {
             player.release();
             player = null;
+        }
+        if (playlistStore != null) {
+            playlistStore.close();
+            playlistStore = null;
         }
         super.onDestroy();
     }
