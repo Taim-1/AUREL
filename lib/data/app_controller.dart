@@ -32,6 +32,7 @@ class AurelController extends ChangeNotifier {
   final Set<String> favorites = {};
   final Map<String, List<String>> playlists = {};
   final Map<String, Uint8List> _artworkCache = {};
+  final Map<String, Future<Uint8List?>> _artworkRequests = {};
 
   List<LocalTrack> queue = [];
   int currentIndex = -1;
@@ -167,26 +168,38 @@ class AurelController extends ChangeNotifier {
     }
   }
 
-  Future<Uint8List?> getArtwork(String? uri) async {
-    if (uri == null || uri.isEmpty) return null;
+  Future<Uint8List?> getArtwork(String? uri) {
+    if (uri == null || uri.isEmpty) return Future.value(null);
     final cached = _artworkCache[uri];
-    if (cached != null) return cached;
-    try {
-      final bytes =
-          await _media.invokeMethod<Uint8List>('getArtwork', {'uri': uri});
-      if (bytes != null) _artworkCache[uri] = bytes;
-      return bytes;
-    } on PlatformException {
-      return null;
-    }
+    if (cached != null) return Future.value(cached);
+
+    return _artworkRequests.putIfAbsent(uri, () async {
+      try {
+        final bytes =
+            await _media.invokeMethod<Uint8List>('getArtwork', {'uri': uri});
+        if (bytes != null) {
+          // Keep memory use bounded when browsing very large libraries.
+          if (_artworkCache.length >= 96) {
+            _artworkCache.remove(_artworkCache.keys.first);
+          }
+          _artworkCache[uri] = bytes;
+        }
+        return bytes;
+      } on PlatformException {
+        return null;
+      } finally {
+        _artworkRequests.remove(uri);
+      }
+    });
   }
 
   Future<void> playTrack(LocalTrack track, {List<LocalTrack>? source}) async {
     final items = source ?? tracks;
     if (items.isEmpty) return;
     final index = items.indexWhere((item) => item.id == track.id);
+    if (index < 0) return;
     queue = List<LocalTrack>.of(items);
-    currentIndex = index < 0 ? 0 : index;
+    currentIndex = index;
     errorMessage = null;
     notifyListeners();
     try {
@@ -322,10 +335,35 @@ class AurelController extends ChangeNotifier {
 
   Future<void> createPlaylist(String name) async {
     final value = name.trim();
-    if (value.isEmpty || playlists.containsKey(value)) return;
+    if (value.isEmpty ||
+        playlists.keys.any((existing) => existing.toLowerCase() == value.toLowerCase())) {
+      return;
+    }
     playlists[value] = [];
     await _savePlaylists();
     notifyListeners();
+  }
+
+  Future<bool> renamePlaylist(String oldName, String newName) async {
+    final value = newName.trim();
+    if (value.isEmpty || !playlists.containsKey(oldName)) return false;
+    if (value == oldName) return true;
+    final duplicate = playlists.keys.any(
+      (existing) =>
+          existing != oldName && existing.toLowerCase() == value.toLowerCase(),
+    );
+    if (duplicate) return false;
+
+    final updated = <String, List<String>>{};
+    for (final entry in playlists.entries) {
+      updated[entry.key == oldName ? value : entry.key] = entry.value;
+    }
+    playlists
+      ..clear()
+      ..addAll(updated);
+    await _savePlaylists();
+    notifyListeners();
+    return true;
   }
 
   Future<void> deletePlaylist(String name) async {
