@@ -57,7 +57,7 @@ public final class PlayerActivity extends AppCompatActivity {
     private final Runnable progressUpdater = new Runnable() {
         @Override public void run() {
             updateProgress();
-            handler.postDelayed(this, 500);
+            handler.postDelayed(this, 50);
         }
     };
 
@@ -91,6 +91,8 @@ public final class PlayerActivity extends AppCompatActivity {
         }
         @Override public void onIsPlayingChanged(boolean isPlaying) {
             if (playPause != null) playPause.setText(isPlaying ? "PAUSE" : "PLAY");
+            if (!isPlaying) AudioVisualizerState.reset();
+            updateProgress();
         }
         @Override public void onPlaybackStateChanged(int state) {
             updateProgress();

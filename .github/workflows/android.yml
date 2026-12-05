@@ -32,3 +32,5 @@ jobs:
         run: gradle --no-daemon :app:testDebugUnitTest
       - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
+      - name: Build minified release APK
+        run: gradle --no-daemon :app:assembleRelease
