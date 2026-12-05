@@ -1,7 +1,0 @@
-cmake_minimum_required(VERSION 3.22.1)
-project(aurel_dsp LANGUAGES CXX)
-add_library(aurel_dsp SHARED audio_analyzer.cpp)
-find_library(log-lib log)
-target_compile_features(aurel_dsp PRIVATE cxx_std_17)
-target_compile_options(aurel_dsp PRIVATE -O3 -Wall -Wextra -fvisibility=hidden)
-target_link_libraries(aurel_dsp ${log-lib})
