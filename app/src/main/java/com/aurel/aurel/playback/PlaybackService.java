@@ -4,11 +4,15 @@ import android.content.Intent;
 import android.net.Uri;
 
 import androidx.annotation.Nullable;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.Player;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
+
+import com.aurel.aurel.data.RecentStore;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,20 +28,36 @@ public final class PlaybackService extends MediaSessionService {
     public static final String EXTRA_TITLES = "com.aurel.aurel.extra.TITLES";
     public static final String EXTRA_ARTISTS = "com.aurel.aurel.extra.ARTISTS";
     public static final String EXTRA_ALBUMS = "com.aurel.aurel.extra.ALBUMS";
+    public static final String EXTRA_START_INDEX = "com.aurel.aurel.extra.START_INDEX";
 
     private ExoPlayer player;
     private MediaSession mediaSession;
+    private RecentStore recentStore;
+
+    private final Player.Listener historyListener = new Player.Listener() {
+        @Override
+        public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
+            if (mediaItem != null && mediaItem.mediaId != null
+                    && !mediaItem.mediaId.trim().isEmpty()) {
+                recentStore.record(mediaItem.mediaId);
+            }
+        }
+    };
 
     @Override
     public void onCreate() {
         super.onCreate();
+        recentStore = new RecentStore(getApplicationContext());
         player = new ExoPlayer.Builder(getApplicationContext()).build();
+        player.addListener(historyListener);
         mediaSession = new MediaSession.Builder(this, player).build();
     }
 
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
-        if (intent == null || player == null) return super.onStartCommand(intent, flags, startId);
+        if (intent == null || player == null) {
+            return super.onStartCommand(intent, flags, startId);
+        }
 
         if (ACTION_PLAY.equals(intent.getAction())) {
             playSingle(intent);
@@ -58,9 +78,11 @@ public final class PlaybackService extends MediaSessionService {
                 .build();
 
         MediaItem item = new MediaItem.Builder()
+                .setMediaId(uri.toString())
                 .setUri(uri)
                 .setMediaMetadata(metadata)
                 .build();
+
         player.setMediaItem(item);
         player.prepare();
         player.play();
@@ -83,6 +105,7 @@ public final class PlaybackService extends MediaSessionService {
                     .setArtist(at(artists, i, "Unknown artist"))
                     .setAlbumTitle(at(albums, i, "Unknown album"))
                     .build();
+
             items.add(new MediaItem.Builder()
                     .setMediaId(rawUri)
                     .setUri(Uri.parse(rawUri))
@@ -91,7 +114,9 @@ public final class PlaybackService extends MediaSessionService {
         }
 
         if (items.isEmpty()) return;
-        player.setMediaItems(items);
+        int requestedIndex = intent.getIntExtra(EXTRA_START_INDEX, 0);
+        int startIndex = Math.max(0, Math.min(requestedIndex, items.size() - 1));
+        player.setMediaItems(items, startIndex, C.TIME_UNSET);
         player.prepare();
         player.play();
     }
@@ -110,6 +135,9 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        if (player != null) {
+            player.removeListener(historyListener);
+        }
         if (mediaSession != null) {
             mediaSession.release();
             mediaSession = null;

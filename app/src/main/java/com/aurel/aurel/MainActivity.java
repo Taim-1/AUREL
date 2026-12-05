@@ -321,13 +321,29 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void play(MusicTrack track) {
+        if (tracks.isEmpty()) return;
+        int startIndex = tracks.indexOf(track);
+        if (startIndex < 0) startIndex = 0;
+
+        ArrayList<String> uris = new ArrayList<>(tracks.size());
+        ArrayList<String> titles = new ArrayList<>(tracks.size());
+        ArrayList<String> artists = new ArrayList<>(tracks.size());
+        ArrayList<String> albums = new ArrayList<>(tracks.size());
+        for (MusicTrack item : tracks) {
+            uris.add(item.uri.toString());
+            titles.add(item.title);
+            artists.add(item.artist);
+            albums.add(item.album);
+        }
+
         recentStore.record(track.uri.toString());
         Intent service = new Intent(this, PlaybackService.class);
-        service.setAction(PlaybackService.ACTION_PLAY);
-        service.setData(track.uri);
-        service.putExtra(PlaybackService.EXTRA_TITLE, track.title);
-        service.putExtra(PlaybackService.EXTRA_ARTIST, track.artist);
-        service.putExtra(PlaybackService.EXTRA_ALBUM, track.album);
+        service.setAction(PlaybackService.ACTION_PLAY_QUEUE);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_URIS, uris);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_TITLES, titles);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_ARTISTS, artists);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_ALBUMS, albums);
+        service.putExtra(PlaybackService.EXTRA_START_INDEX, startIndex);
         launchPlayer(service);
     }
 
@@ -363,6 +379,7 @@ public final class MainActivity extends AppCompatActivity {
         service.putStringArrayListExtra(PlaybackService.EXTRA_TITLES, titles);
         service.putStringArrayListExtra(PlaybackService.EXTRA_ARTISTS, artists);
         service.putStringArrayListExtra(PlaybackService.EXTRA_ALBUMS, albums);
+        service.putExtra(PlaybackService.EXTRA_START_INDEX, 0);
         launchPlayer(service);
     }
 
