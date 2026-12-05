@@ -10,12 +10,20 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Owns the player for background playback and Android media controls. */
 public final class PlaybackService extends MediaSessionService {
     public static final String ACTION_PLAY = "com.aurel.aurel.action.PLAY";
+    public static final String ACTION_PLAY_QUEUE = "com.aurel.aurel.action.PLAY_QUEUE";
     public static final String EXTRA_TITLE = "com.aurel.aurel.extra.TITLE";
     public static final String EXTRA_ARTIST = "com.aurel.aurel.extra.ARTIST";
     public static final String EXTRA_ALBUM = "com.aurel.aurel.extra.ALBUM";
+    public static final String EXTRA_URIS = "com.aurel.aurel.extra.URIS";
+    public static final String EXTRA_TITLES = "com.aurel.aurel.extra.TITLES";
+    public static final String EXTRA_ARTISTS = "com.aurel.aurel.extra.ARTISTS";
+    public static final String EXTRA_ALBUMS = "com.aurel.aurel.extra.ALBUMS";
 
     private ExoPlayer player;
     private MediaSession mediaSession;
@@ -29,26 +37,69 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_PLAY.equals(intent.getAction())) {
-            Uri uri = intent.getData();
-            if (uri != null && player != null) {
-                MediaMetadata metadata = new MediaMetadata.Builder()
-                        .setTitle(intent.getStringExtra(EXTRA_TITLE))
-                        .setArtist(intent.getStringExtra(EXTRA_ARTIST))
-                        .setAlbumTitle(intent.getStringExtra(EXTRA_ALBUM))
-                        .build();
+        if (intent == null || player == null) return super.onStartCommand(intent, flags, startId);
 
-                MediaItem item = new MediaItem.Builder()
-                        .setUri(uri)
-                        .setMediaMetadata(metadata)
-                        .build();
-
-                player.setMediaItem(item);
-                player.prepare();
-                player.play();
-            }
+        if (ACTION_PLAY.equals(intent.getAction())) {
+            playSingle(intent);
+        } else if (ACTION_PLAY_QUEUE.equals(intent.getAction())) {
+            playQueue(intent);
         }
         return super.onStartCommand(intent, flags, startId);
+    }
+
+    private void playSingle(Intent intent) {
+        Uri uri = intent.getData();
+        if (uri == null) return;
+
+        MediaMetadata metadata = new MediaMetadata.Builder()
+                .setTitle(intent.getStringExtra(EXTRA_TITLE))
+                .setArtist(intent.getStringExtra(EXTRA_ARTIST))
+                .setAlbumTitle(intent.getStringExtra(EXTRA_ALBUM))
+                .build();
+
+        MediaItem item = new MediaItem.Builder()
+                .setUri(uri)
+                .setMediaMetadata(metadata)
+                .build();
+        player.setMediaItem(item);
+        player.prepare();
+        player.play();
+    }
+
+    private void playQueue(Intent intent) {
+        ArrayList<String> uris = intent.getStringArrayListExtra(EXTRA_URIS);
+        ArrayList<String> titles = intent.getStringArrayListExtra(EXTRA_TITLES);
+        ArrayList<String> artists = intent.getStringArrayListExtra(EXTRA_ARTISTS);
+        ArrayList<String> albums = intent.getStringArrayListExtra(EXTRA_ALBUMS);
+        if (uris == null || uris.isEmpty()) return;
+
+        List<MediaItem> items = new ArrayList<>(uris.size());
+        for (int i = 0; i < uris.size(); i++) {
+            String rawUri = uris.get(i);
+            if (rawUri == null || rawUri.isEmpty()) continue;
+
+            MediaMetadata metadata = new MediaMetadata.Builder()
+                    .setTitle(at(titles, i, "Unknown track"))
+                    .setArtist(at(artists, i, "Unknown artist"))
+                    .setAlbumTitle(at(albums, i, "Unknown album"))
+                    .build();
+            items.add(new MediaItem.Builder()
+                    .setMediaId(rawUri)
+                    .setUri(Uri.parse(rawUri))
+                    .setMediaMetadata(metadata)
+                    .build());
+        }
+
+        if (items.isEmpty()) return;
+        player.setMediaItems(items);
+        player.prepare();
+        player.play();
+    }
+
+    private String at(ArrayList<String> values, int index, String fallback) {
+        if (values == null || index < 0 || index >= values.size()) return fallback;
+        String value = values.get(index);
+        return value == null || value.trim().isEmpty() ? fallback : value;
     }
 
     @Nullable
