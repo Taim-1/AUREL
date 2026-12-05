@@ -170,27 +170,35 @@ class AurelController extends ChangeNotifier {
 
   Future<Uint8List?> getArtwork(String? uri) {
     if (uri == null || uri.isEmpty) return Future.value(null);
-    final cached = _artworkCache[uri];
-    if (cached != null) return Future.value(cached);
+    final existingRequest = _artworkRequests[uri];
+    if (existingRequest != null) return existingRequest;
 
-    return _artworkRequests.putIfAbsent(uri, () async {
-      try {
-        final bytes =
-            await _media.invokeMethod<Uint8List>('getArtwork', {'uri': uri});
-        if (bytes != null) {
-          // Keep memory use bounded when browsing very large libraries.
-          if (_artworkCache.length >= 96) {
-            _artworkCache.remove(_artworkCache.keys.first);
-          }
-          _artworkCache[uri] = bytes;
-        }
-        return bytes;
-      } on PlatformException {
-        return null;
-      } finally {
-        _artworkRequests.remove(uri);
+    // Keep the completed Future as well as the bytes. FutureBuilder can then
+    // reuse the same Future across player-state rebuilds without flashing.
+    final request = _loadArtwork(uri);
+    _artworkRequests[uri] = request;
+    return request;
+  }
+
+  Future<Uint8List?> _loadArtwork(String uri) async {
+    try {
+      final bytes =
+          await _media.invokeMethod<Uint8List>('getArtwork', {'uri': uri});
+      if (bytes == null) return null;
+
+      // Bound the artwork cache so very large libraries do not grow memory
+      // without limit. Evict the matching completed Future at the same time.
+      if (_artworkCache.length >= 96) {
+        final oldestUri = _artworkCache.keys.first;
+        _artworkCache.remove(oldestUri);
+        _artworkRequests.remove(oldestUri);
       }
-    });
+      _artworkCache[uri] = bytes;
+      return bytes;
+    } on PlatformException {
+      _artworkRequests.remove(uri);
+      return null;
+    }
   }
 
   Future<void> playTrack(LocalTrack track, {List<LocalTrack>? source}) async {
