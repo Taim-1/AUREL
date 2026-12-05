@@ -1,47 +1,24 @@
-name: AUREL Android Verification
-
+name: Android CI
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: aurel-android-${{ github.sha }}
-  cancel-in-progress: false
-
 jobs:
-  verify:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
+      - uses: actions/setup-java@v4
         with:
-          channel: stable
-          cache: true
-      - name: Generate Android project
-        run: bash tool/bootstrap_android.sh
-      - name: Resolve packages
-        run: flutter pub get
-      - name: Format
-        run: dart format lib test
-      - name: Analyze
-        run: flutter analyze --fatal-infos
-      - name: Test
-        run: flutter test
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android native build tools
+        run: sdkmanager "cmake;3.22.1" "ndk;27.0.12077973"
       - name: Build debug APK
-        run: flutter build apk --debug
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: AUREL-android-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          if-no-files-found: error
-          retention-days: 14
-      - name: Build release APK
-        run: flutter build apk --release
+        run: gradle --no-daemon :app:assembleDebug

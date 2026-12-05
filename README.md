@@ -1,28 +1,9 @@
 # AUREL
 
-AUREL is an offline-first Android music player designed around a calm, premium listening experience.
+Native offline Android music player. Application code is Java; performance-sensitive audio analysis is C++ via Android NDK. No Flutter, Dart, or Kotlin source is included in this project tree.
 
-## Product principles
-- Local music playback. No account, streaming catalog, or server dependency.
-- Read embedded artist, album, title, duration, and artwork metadata where available.
-- Filter likely voice recordings from the music library using media classification and metadata heuristics.
-- Playlists, favorites, queue, and recently played are local-first.
-- Lyrics are read from embedded metadata when supported or matching local LRC sidecar files.
-- Background playback uses Android media-session integration.
-- Deep charcoal and warm champagne-gold identity with restrained motion.
+Minimum Android version: 7.0 (API 24). Playback uses AndroidX Media3. The app scans MediaStore music entries and plays local files offline. Timed lyrics are supported from local LRC files; availability depends on locally stored lyrics or embedded metadata.
 
-## Compatibility
-Android 7.0 (API 24) and newer. Platform permissions and media access are handled according to Android version. Real-device verification is required across representative Android versions and manufacturers.
+This is the initial native foundation, not a finished product. Library filtering, persistent playlists, full player UI, visualizer integration, album art, accessibility, and device testing remain active engineering work.
 
-## Development
-Install Flutter stable, then run:
-1. `flutter pub get`
-2. `dart format lib test`
-3. `flutter analyze`
-4. `flutter test`
-5. `flutter build apk`
-
-## Honest limitations
-- Lyrics cannot be guaranteed for every track offline. AUREL displays embedded lyrics or local LRC files when available.
-- Media metadata is inconsistent across devices. AUREL uses Android's music classification, duration, and metadata checks; a small number of files may still need manual review.
-- APK size is not inflated artificially. Assets and native playback dependencies are included only when they improve the product.
+Build requirements: Android Studio, Java 17, Android SDK 35, Android NDK, and CMake 3.22.1. A green CI workflow is required before calling a build verified.
