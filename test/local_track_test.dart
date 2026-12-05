@@ -19,6 +19,29 @@ void main() {
     expect(track.durationMs, 180000);
   });
 
+  test('parses duration values returned as strings', () {
+    final track = LocalTrack.fromMap({
+      'id': '77',
+      'title': 'A Song',
+      'artist': 'An Artist',
+      'album': 'An Album',
+      'durationMs': '245000',
+      'uri': 'content://media/external/audio/media/77',
+    });
+
+    expect(track.durationMs, 245000);
+  });
+
+  test('uses a safe duration for malformed MediaStore values', () {
+    final track = LocalTrack.fromMap({
+      'id': '78',
+      'durationMs': 'not-a-duration',
+      'uri': 'content://media/external/audio/media/78',
+    });
+
+    expect(track.durationMs, 0);
+  });
+
   test('groups artists without case-sensitive duplicates', () {
     final tracks = [
       _track('1', 'Northern Lights', 'The Aures', 'First Light'),
