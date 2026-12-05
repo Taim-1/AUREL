@@ -102,11 +102,76 @@ class AurelApp extends StatelessWidget {
                   ],
                 ),
               ),
-              child: const HomeScreen(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  IgnorePointer(
+                    child: CustomPaint(
+                      painter: _AurelLightStreaksPainter(palette.accent),
+                    ),
+                  ),
+                  const HomeScreen(),
+                ],
+              ),
             ),
           ),
         );
       },
     );
   }
+}
+
+
+/// A restrained pair of champagne light paths that gives the canvas
+/// the same flowing character as AUREL's approved brand artwork.
+class _AurelLightStreaksPainter extends CustomPainter {
+  const _AurelLightStreaksPainter(this.accent);
+
+  final Color accent;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fine = Paint()
+      ..color = accent.withValues(alpha: 0.055)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15
+      ..strokeCap = StrokeCap.round;
+
+    final soft = Paint()
+      ..color = accent.withValues(alpha: 0.022)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round;
+
+    final upper = Path()
+      ..moveTo(size.width * 0.72, -size.height * 0.02)
+      ..cubicTo(
+        size.width * 0.58,
+        size.height * 0.10,
+        size.width * 0.88,
+        size.height * 0.17,
+        size.width * 1.04,
+        size.height * 0.30,
+      );
+
+    final lower = Path()
+      ..moveTo(size.width * 0.96, size.height * 0.56)
+      ..cubicTo(
+        size.width * 0.73,
+        size.height * 0.66,
+        size.width * 0.84,
+        size.height * 0.82,
+        size.width * 0.60,
+        size.height * 1.02,
+      );
+
+    canvas.drawPath(upper, soft);
+    canvas.drawPath(lower, soft);
+    canvas.drawPath(upper, fine);
+    canvas.drawPath(lower, fine);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AurelLightStreaksPainter oldDelegate) =>
+      oldDelegate.accent != accent;
 }
