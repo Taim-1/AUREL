@@ -377,8 +377,15 @@ class _HomeScreenState extends State<HomeScreen> {
       final name = await _askName(context, 'Create a playlist');
       if (!context.mounted) return;
       if (name != null && name.trim().isNotEmpty) {
-        await app.createPlaylist(name);
-        await app.addToPlaylist(name.trim(), track);
+        final created = await app.createPlaylist(name);
+        if (!context.mounted) return;
+        if (created) {
+          await app.addToPlaylist(name.trim(), track);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('A playlist with that name already exists.')),
+          );
+        }
       }
       return;
     }
@@ -411,8 +418,15 @@ class _HomeScreenState extends State<HomeScreen> {
       final name = await _askName(context, 'New playlist');
       if (!context.mounted) return;
       if (name != null && name.trim().isNotEmpty) {
-        await app.createPlaylist(name);
-        await app.addToPlaylist(name.trim(), track);
+        final created = await app.createPlaylist(name);
+        if (!context.mounted) return;
+        if (created) {
+          await app.addToPlaylist(name.trim(), track);
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('A playlist with that name already exists.')),
+          );
+        }
       }
     } else if (selected != null) {
       await app.addToPlaylist(selected, track);
@@ -423,7 +437,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final name = await _askName(context, 'New playlist');
     if (!context.mounted) return;
     if (name != null && name.trim().isNotEmpty) {
-      await context.read<AurelController>().createPlaylist(name);
+      final created = await context.read<AurelController>().createPlaylist(name);
+      if (!created && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A playlist with that name already exists.')),
+        );
+      }
     }
   }
 
@@ -1154,7 +1173,7 @@ class _PlaylistList extends StatelessWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w650,
+                            fontWeight: FontWeight.w600,
                             fontSize: 15,
                           ),
                         ),
@@ -1258,7 +1277,7 @@ Future<bool> _renamePlaylist(
   return renamed;
 }
 
-Future<void> _confirmDeletePlaylist(
+Future<bool> _confirmDeletePlaylist(
   BuildContext context,
   AurelController app,
   String name,
@@ -1282,7 +1301,9 @@ Future<void> _confirmDeletePlaylist(
       ],
     ),
   );
-  if (confirmed == true) await app.deletePlaylist(name);
+  if (confirmed != true) return false;
+  await app.deletePlaylist(name);
+  return true;
 }
 
 class PlaylistScreen extends StatelessWidget {
