@@ -181,10 +181,7 @@ public final class MainActivity extends AppCompatActivity {
                             .setTitle(selected.name)
                             .setMessage(playlistStore.getTrackUris(selected.id).size()
                                     + " tracks saved on this device.")
-                            .setPositiveButton("ADD TRACKS", (d, w) -> {
-                                if (!tracks.isEmpty()) showAddToPlaylist(tracks.get(0));
-                            })
-                            .setNegativeButton("CLOSE", null)
+                            .setPositiveButton("OK", null)
                             .show();
                 })
                 .setNeutralButton("NEW PLAYLIST", (dialog, which) -> showCreatePlaylist())
