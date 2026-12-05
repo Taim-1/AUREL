@@ -333,15 +333,18 @@ class AurelController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> createPlaylist(String name) async {
+  Future<bool> createPlaylist(String name) async {
     final value = name.trim();
     if (value.isEmpty ||
-        playlists.keys.any((existing) => existing.toLowerCase() == value.toLowerCase())) {
-      return;
+        playlists.keys.any(
+          (existing) => existing.toLowerCase() == value.toLowerCase(),
+        )) {
+      return false;
     }
     playlists[value] = [];
     await _savePlaylists();
     notifyListeners();
+    return true;
   }
 
   Future<bool> renamePlaylist(String oldName, String newName) async {
