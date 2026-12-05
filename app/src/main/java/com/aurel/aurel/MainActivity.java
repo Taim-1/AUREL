@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat;
 import com.aurel.aurel.data.MusicRepository;
 import com.aurel.aurel.data.MusicTrack;
 import com.aurel.aurel.data.PlaylistStore;
+import com.aurel.aurel.data.RecentStore;
 import com.aurel.aurel.playback.PlaybackService;
 import com.aurel.aurel.ui.TrackAdapter;
 
@@ -48,6 +49,7 @@ public final class MainActivity extends AppCompatActivity {
 
     private TrackAdapter adapter;
     private PlaylistStore playlistStore;
+    private RecentStore recentStore;
     private ProgressBar progress;
     private TextView status;
     private EditText searchInput;
@@ -58,6 +60,7 @@ public final class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         playlistStore = new PlaylistStore(this);
+        recentStore = new RecentStore(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -87,6 +90,11 @@ public final class MainActivity extends AppCompatActivity {
         refresh.setPadding(dp(12), dp(9), dp(4), dp(9));
         refresh.setOnClickListener(v -> loadLibrary());
         section.addView(refresh);
+
+        TextView recent = label("RECENT", 10, 0xFFD8B978, true);
+        recent.setPadding(dp(12), dp(9), 0, dp(9));
+        recent.setOnClickListener(v -> showRecent());
+        section.addView(recent);
 
         TextView playlists = label("PLAYLISTS", 10, 0xFFD8B978, true);
         playlists.setPadding(dp(14), dp(9), 0, dp(9));
@@ -195,6 +203,35 @@ public final class MainActivity extends AppCompatActivity {
         if (adapter != null) adapter.notifyDataSetChanged();
     }
 
+    private void showRecent() {
+        List<MusicTrack> recentTracks = new ArrayList<>();
+        for (String uri : recentStore.getRecentUris()) {
+            MusicTrack track = findTrack(uri);
+            if (track != null) recentTracks.add(track);
+        }
+        if (recentTracks.isEmpty()) {
+            Toast.makeText(this, "Your listening history is empty.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] labels = new String[recentTracks.size()];
+        for (int i = 0; i < recentTracks.size(); i++) {
+            MusicTrack track = recentTracks.get(i);
+            labels[i] = track.title + "  ·  " + track.artist;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("RECENTLY PLAYED")
+                .setItems(labels, (dialog, which) -> play(recentTracks.get(which)))
+                .setNegativeButton("CLOSE", null)
+                .show();
+    }
+
+    private MusicTrack findTrack(String uri) {
+        for (MusicTrack track : tracks) {
+            if (track.uri.toString().equals(uri)) return track;
+        }
+        return null;
+    }
+
     private void showPlaylists() {
         ensureFavoritesPlaylist();
         List<PlaylistStore.Playlist> playlists = playlistStore.getAll();
@@ -281,6 +318,7 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void play(MusicTrack track) {
+        recentStore.record(track.uri.toString());
         Intent service = new Intent(this, PlaybackService.class);
         service.setAction(PlaybackService.ACTION_PLAY);
         service.setData(track.uri);
@@ -315,6 +353,7 @@ public final class MainActivity extends AppCompatActivity {
             return;
         }
 
+        recentStore.record(uris.get(0));
         Intent service = new Intent(this, PlaybackService.class);
         service.setAction(PlaybackService.ACTION_PLAY_QUEUE);
         service.putStringArrayListExtra(PlaybackService.EXTRA_URIS, uris);
