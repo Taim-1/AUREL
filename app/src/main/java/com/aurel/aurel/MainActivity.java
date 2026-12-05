@@ -2,6 +2,7 @@ package com.aurel.aurel;
 
 import android.Manifest;
 import android.content.Intent;
+import android.text.InputType;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -10,6 +11,9 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.EditText;
+
+import androidx.appcompat.app.AlertDialog;
 import android.widget.ListView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -22,6 +26,7 @@ import androidx.core.content.ContextCompat;
 
 import com.aurel.aurel.data.MusicRepository;
 import com.aurel.aurel.data.MusicTrack;
+import com.aurel.aurel.data.PlaylistStore;
 import com.aurel.aurel.playback.PlaybackService;
 import com.aurel.aurel.ui.TrackAdapter;
 
@@ -39,6 +44,7 @@ public final class MainActivity extends AppCompatActivity {
     private final ExecutorService libraryExecutor = Executors.newSingleThreadExecutor();
 
     private TrackAdapter adapter;
+    private PlaylistStore playlistStore;
     private ProgressBar progress;
     private TextView status;
     private boolean destroyed;
@@ -47,6 +53,7 @@ public final class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        playlistStore = new PlaylistStore(this);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -76,6 +83,11 @@ public final class MainActivity extends AppCompatActivity {
         refresh.setPadding(dp(12), dp(9), dp(4), dp(9));
         refresh.setOnClickListener(v -> loadLibrary());
         section.addView(refresh);
+
+        TextView playlists = label("PLAYLISTS", 10, 0xFFD8B978, true);
+        playlists.setPadding(dp(14), dp(9), 0, dp(9));
+        playlists.setOnClickListener(v -> showPlaylists());
+        section.addView(playlists);
         root.addView(section, sectionParams);
 
         progress = new ProgressBar(this);
@@ -98,6 +110,13 @@ public final class MainActivity extends AppCompatActivity {
         list.setAdapter(adapter);
         list.setOnItemClickListener((parent, view, position, id) -> {
             if (position >= 0 && position < tracks.size()) play(tracks.get(position));
+        });
+        list.setOnItemLongClickListener((parent, view, position, id) -> {
+            if (position >= 0 && position < tracks.size()) {
+                showAddToPlaylist(tracks.get(position));
+                return true;
+            }
+            return false;
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
 
@@ -137,6 +156,93 @@ public final class MainActivity extends AppCompatActivity {
                         ? " track in your library" : " tracks in your library"));
             });
         });
+    }
+
+    private void showPlaylists() {
+        ensureFavoritesPlaylist();
+        List<PlaylistStore.Playlist> playlists = playlistStore.getAll();
+        if (playlists.isEmpty()) {
+            showCreatePlaylist();
+            return;
+        }
+
+        String[] names = new String[playlists.size()];
+        for (int i = 0; i < playlists.size(); i++) {
+            PlaylistStore.Playlist playlist = playlists.get(i);
+            int count = playlistStore.getTrackUris(playlist.id).size();
+            names[i] = playlist.name + "  ·  " + count;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("YOUR PLAYLISTS")
+                .setItems(names, (dialog, which) -> {
+                    PlaylistStore.Playlist selected = playlists.get(which);
+                    new AlertDialog.Builder(this)
+                            .setTitle(selected.name)
+                            .setMessage(playlistStore.getTrackUris(selected.id).size()
+                                    + " tracks saved on this device.")
+                            .setPositiveButton("ADD TRACKS", (d, w) -> {
+                                if (!tracks.isEmpty()) showAddToPlaylist(tracks.get(0));
+                            })
+                            .setNegativeButton("CLOSE", null)
+                            .show();
+                })
+                .setNeutralButton("NEW PLAYLIST", (dialog, which) -> showCreatePlaylist())
+                .setNegativeButton("CLOSE", null)
+                .show();
+    }
+
+    private void showCreatePlaylist() {
+        EditText input = new EditText(this);
+        input.setSingleLine(true);
+        input.setHint("Playlist name");
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+
+        new AlertDialog.Builder(this)
+                .setTitle("CREATE PLAYLIST")
+                .setView(input)
+                .setPositiveButton("CREATE", (dialog, which) -> {
+                    String name = input.getText() == null ? "" : input.getText().toString();
+                    try {
+                        playlistStore.create(name);
+                        Toast.makeText(this, "Playlist created.", Toast.LENGTH_SHORT).show();
+                    } catch (RuntimeException error) {
+                        Toast.makeText(this, "That playlist name is unavailable.",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void showAddToPlaylist(MusicTrack track) {
+        ensureFavoritesPlaylist();
+        List<PlaylistStore.Playlist> playlists = playlistStore.getAll();
+        String[] names = new String[playlists.size()];
+        for (int i = 0; i < playlists.size(); i++) names[i] = playlists.get(i).name;
+
+        new AlertDialog.Builder(this)
+                .setTitle("ADD TO PLAYLIST")
+                .setItems(names, (dialog, which) -> {
+                    PlaylistStore.Playlist playlist = playlists.get(which);
+                    boolean added = playlistStore.addTrack(playlist.id, track.uri.toString());
+                    Toast.makeText(this, added ? "Added to " + playlist.name
+                            : "Track is already in this playlist.", Toast.LENGTH_SHORT).show();
+                })
+                .setNeutralButton("NEW PLAYLIST", (dialog, which) -> showCreatePlaylist())
+                .setNegativeButton("CANCEL", null)
+                .show();
+    }
+
+    private void ensureFavoritesPlaylist() {
+        for (PlaylistStore.Playlist playlist : playlistStore.getAll()) {
+            if ("Favorites".equalsIgnoreCase(playlist.name)) return;
+        }
+        try {
+            playlistStore.create("Favorites");
+        } catch (RuntimeException ignored) {
+            // Another UI action may have created it at the same time.
+        }
     }
 
     private void play(MusicTrack track) {
