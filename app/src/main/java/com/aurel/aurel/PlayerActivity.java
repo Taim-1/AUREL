@@ -1,6 +1,8 @@
 package com.aurel.aurel;
 
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
@@ -14,10 +16,12 @@ import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.media3.common.MediaMetadata;
@@ -25,10 +29,18 @@ import androidx.media3.common.Player;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
+import com.aurel.aurel.data.LyricsStore;
+import com.aurel.aurel.lyrics.LrcParser;
 import com.aurel.aurel.playback.PlaybackService;
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.io.BufferedReader;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -36,8 +48,10 @@ import java.util.concurrent.TimeUnit;
 
 /** Full-screen controller connected to the background MediaSession. */
 public final class PlayerActivity extends AppCompatActivity {
+    private static final int REQUEST_LRC_FILE = 820;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService artworkExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService lyricsExecutor = Executors.newSingleThreadExecutor();
     private final Runnable progressUpdater = new Runnable() {
         @Override public void run() {
             updateProgress();
@@ -56,6 +70,13 @@ public final class PlayerActivity extends AppCompatActivity {
     private ImageView artworkImage;
     private SeekBar seekBar;
     private Uri requestedArtwork;
+    private LyricsStore lyricsStore;
+    private String currentTrackUri;
+    private List<LrcParser.Line> lyricLines = Collections.emptyList();
+    private final List<TextView> lyricRows = new ArrayList<>();
+    private AlertDialog lyricsDialog;
+    private ScrollView lyricsScroll;
+    private int activeLyricIndex = -2;
     private boolean userSeeking;
     private boolean destroyed;
 
@@ -75,10 +96,16 @@ public final class PlayerActivity extends AppCompatActivity {
         @Override public void onShuffleModeEnabledChanged(boolean enabled) {
             updateModeLabels();
         }
+        @Override public void onMediaItemTransition(@Nullable androidx.media3.common.MediaItem item,
+                                                    int reason) {
+            currentTrackUri = item == null ? null : item.mediaId;
+            dismissLyrics();
+        }
     };
 
     @Override protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
+        lyricsStore = new LyricsStore(this);
         buildUi();
         connect();
     }
@@ -219,6 +246,11 @@ public final class PlayerActivity extends AppCompatActivity {
         footer.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, dp(30));
         footerParams.topMargin = dp(12);
+
+        TextView lyricsButton = control("OPEN LYRICS");
+        lyricsButton.setTextColor(0xFFD9BC82);
+        lyricsButton.setOnClickListener(v -> openLyrics());
+        root.addView(lyricsButton, new LinearLayout.LayoutParams(-1, dp(38)));
         root.addView(footer, footerParams);
 
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -251,6 +283,8 @@ public final class PlayerActivity extends AppCompatActivity {
             try {
                 controller = controllerFuture.get();
                 controller.addListener(playerListener);
+                androidx.media3.common.MediaItem current = controller.getCurrentMediaItem();
+                currentTrackUri = current == null ? null : current.mediaId;
                 renderMetadata(controller.getMediaMetadata());
                 updateProgress();
                 updateModeLabels();
@@ -327,6 +361,166 @@ public final class PlayerActivity extends AppCompatActivity {
         }
     }
 
+    private void openLyrics() {
+        if (controller == null || controller.getCurrentMediaItem() == null) {
+            android.widget.Toast.makeText(this, "Play a song first.",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+        androidx.media3.common.MediaItem current = controller.getCurrentMediaItem();
+        currentTrackUri = current == null ? null : current.mediaId;
+        if (currentTrackUri == null || currentTrackUri.isEmpty()) {
+            selectLyricsFile();
+            return;
+        }
+
+        Uri saved = lyricsStore.find(currentTrackUri);
+        if (saved != null) {
+            loadLyrics(saved, currentTrackUri);
+        } else {
+            selectLyricsFile();
+        }
+    }
+
+    private void selectLyricsFile() {
+        Intent request = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        request.addCategory(Intent.CATEGORY_OPENABLE);
+        request.setType("*/*");
+        request.putExtra(Intent.EXTRA_TITLE, "Choose an LRC lyrics file");
+        try {
+            startActivityForResult(request, REQUEST_LRC_FILE);
+        } catch (ActivityNotFoundException error) {
+            android.widget.Toast.makeText(this, "No document picker is available.",
+                    android.widget.Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_LRC_FILE || resultCode != RESULT_OK
+                || data == null || data.getData() == null) return;
+
+        Uri selected = data.getData();
+        try {
+            int flags = data.getFlags()
+                    & (Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+            getContentResolver().takePersistableUriPermission(
+                    selected, flags & Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        } catch (SecurityException ignored) {
+            // Some document providers grant only temporary read access.
+        }
+
+        if (currentTrackUri != null) lyricsStore.remember(currentTrackUri, selected);
+        loadLyrics(selected, currentTrackUri);
+    }
+
+    private void loadLyrics(Uri source, String mediaUri) {
+        lyricsExecutor.execute(() -> {
+            List<LrcParser.Line> parsed = Collections.emptyList();
+            try (InputStream stream = getContentResolver().openInputStream(source);
+                 BufferedReader reader = stream == null ? null
+                         : new BufferedReader(new InputStreamReader(stream, StandardCharsets.UTF_8))) {
+                if (reader != null) {
+                    StringBuilder content = new StringBuilder();
+                    char[] buffer = new char[4096];
+                    int count;
+                    while ((count = reader.read(buffer)) != -1) content.append(buffer, 0, count);
+                    parsed = LrcParser.parse(content.toString());
+                }
+            } catch (Exception ignored) {
+                // Missing permission or unavailable document: let the user choose another file.
+            }
+
+            List<LrcParser.Line> result = parsed;
+            handler.post(() -> {
+                if (destroyed || (mediaUri != null && !mediaUri.equals(currentTrackUri))) return;
+                if (result.isEmpty()) {
+                    android.widget.Toast.makeText(this,
+                            "No valid timestamped lyrics were found in that file.",
+                            android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                showLyrics(result);
+            });
+        });
+    }
+
+    private void showLyrics(List<LrcParser.Line> lines) {
+        dismissLyrics();
+        lyricLines = lines;
+        lyricRows.clear();
+        activeLyricIndex = -2;
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(18), dp(12), dp(18), dp(18));
+
+        for (LrcParser.Line line : lines) {
+            TextView row = label(line.text.isEmpty() ? "♪" : line.text,
+                    14, 0xFFA8A196, false);
+            row.setPadding(0, dp(12), 0, dp(12));
+            row.setGravity(Gravity.CENTER);
+            row.setLineSpacing(dp(3), 1.0f);
+            content.addView(row, new LinearLayout.LayoutParams(-1, -2));
+            lyricRows.add(row);
+        }
+
+        lyricsScroll = new ScrollView(this);
+        lyricsScroll.setFillViewport(true);
+        lyricsScroll.addView(content);
+        lyricsDialog = new AlertDialog.Builder(this)
+                .setTitle("LYRICS")
+                .setView(lyricsScroll)
+                .setPositiveButton("CLOSE", null)
+                .create();
+        lyricsDialog.setOnDismissListener(dialog -> {
+            lyricsDialog = null;
+            lyricsScroll = null;
+            lyricRows.clear();
+            lyricLines = Collections.emptyList();
+            activeLyricIndex = -2;
+        });
+        lyricsDialog.show();
+        updateActiveLyrics();
+    }
+
+    private void updateActiveLyrics() {
+        if (lyricsDialog == null || !lyricsDialog.isShowing()
+                || controller == null || lyricLines.isEmpty()) return;
+
+        int active = LrcParser.activeLine(lyricLines, controller.getCurrentPosition());
+        if (active == activeLyricIndex) return;
+
+        if (activeLyricIndex >= 0 && activeLyricIndex < lyricRows.size()) {
+            TextView previous = lyricRows.get(activeLyricIndex);
+            previous.setTextColor(0xFFA8A196);
+            previous.setTypeface(Typeface.DEFAULT, Typeface.NORMAL);
+        }
+        activeLyricIndex = active;
+        if (active >= 0 && active < lyricRows.size()) {
+            TextView current = lyricRows.get(active);
+            current.setTextColor(0xFFD9BC82);
+            current.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            if (lyricsScroll != null) {
+                lyricsScroll.post(() -> lyricsScroll.smoothScrollTo(0,
+                        Math.max(0, current.getTop() - lyricsScroll.getHeight() / 2)));
+            }
+        }
+    }
+
+    private void dismissLyrics() {
+        if (lyricsDialog != null && lyricsDialog.isShowing()) {
+            lyricsDialog.dismiss();
+        }
+        lyricsDialog = null;
+        lyricsScroll = null;
+        lyricRows.clear();
+        lyricLines = Collections.emptyList();
+        activeLyricIndex = -2;
+    }
+
     private void togglePlayback() {
         if (controller == null) return;
         if (controller.isPlaying()) controller.pause();
@@ -366,6 +560,7 @@ public final class PlayerActivity extends AppCompatActivity {
         elapsed.setText(formatTime(current));
         duration.setText(formatTime(total));
         playPause.setText(controller.isPlaying() ? "PAUSE" : "PLAY");
+        updateActiveLyrics();
     }
 
     private String formatTime(long millis) {
@@ -406,6 +601,8 @@ public final class PlayerActivity extends AppCompatActivity {
         destroyed = true;
         handler.removeCallbacksAndMessages(null);
         artworkExecutor.shutdownNow();
+        lyricsExecutor.shutdownNow();
+        dismissLyrics();
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         super.onDestroy();
