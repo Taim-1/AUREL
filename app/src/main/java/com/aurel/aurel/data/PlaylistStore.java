@@ -93,6 +93,15 @@ public final class PlaylistStore extends SQLiteOpenHelper {
         }
     }
 
+    public boolean containsTrack(long playlistId, String mediaUri) {
+        if (playlistId <= 0L || mediaUri == null || mediaUri.trim().isEmpty()) return false;
+        try (Cursor cursor = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM playlist_tracks WHERE playlist_id=? AND media_uri=? LIMIT 1",
+                new String[]{Long.toString(playlistId), mediaUri})) {
+            return cursor.moveToFirst();
+        }
+    }
+
     public void removeTrack(long playlistId, String mediaUri) {
         getWritableDatabase().delete("playlist_tracks", "playlist_id=? AND media_uri=?",
                 new String[]{Long.toString(playlistId), mediaUri});

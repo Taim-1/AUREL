@@ -23,12 +23,15 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
 import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
 import com.aurel.aurel.data.LyricsStore;
+import com.aurel.aurel.data.PlaylistStore;
 import com.aurel.aurel.data.AppearanceStore;
 import com.aurel.aurel.lyrics.LrcParser;
 import com.aurel.aurel.playback.PlaybackService;
@@ -54,6 +57,7 @@ public final class PlayerActivity extends AppCompatActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService artworkExecutor = Executors.newSingleThreadExecutor();
     private final ExecutorService lyricsExecutor = Executors.newSingleThreadExecutor();
+    private final ExecutorService databaseExecutor = Executors.newSingleThreadExecutor();
     private final Runnable progressUpdater = new Runnable() {
         @Override public void run() {
             updateProgress();
@@ -68,6 +72,7 @@ public final class PlayerActivity extends AppCompatActivity {
     private TextView playPause;
     private TextView elapsed;
     private TextView duration;
+    private TextView favoriteButton;
     private TextView artworkFallback;
     private ImageView artworkImage;
     private HarmonyProgressView harmonyProgress;
@@ -75,6 +80,7 @@ public final class PlayerActivity extends AppCompatActivity {
     private Uri requestedArtwork;
     private LyricsStore lyricsStore;
     private AppearanceStore appearanceStore;
+    private PlaylistStore playlistStore;
     private View rootView;
     private String currentTrackUri;
     private List<LrcParser.Line> lyricLines = Collections.emptyList();
@@ -82,6 +88,7 @@ public final class PlayerActivity extends AppCompatActivity {
     private AlertDialog lyricsDialog;
     private ScrollView lyricsScroll;
     private int activeLyricIndex = -2;
+    private int favoriteRequestId;
     private boolean userSeeking;
     private boolean destroyed;
 
@@ -107,6 +114,7 @@ public final class PlayerActivity extends AppCompatActivity {
                                                     int reason) {
             currentTrackUri = item == null ? null : item.mediaId;
             dismissLyrics();
+            refreshFavoriteState();
         }
     };
 
@@ -114,6 +122,7 @@ public final class PlayerActivity extends AppCompatActivity {
         super.onCreate(state);
         lyricsStore = new LyricsStore(this);
         appearanceStore = new AppearanceStore(this);
+        playlistStore = new PlaylistStore(this);
         buildUi();
         connect();
     }
@@ -139,7 +148,7 @@ public final class PlayerActivity extends AppCompatActivity {
 
         FrameLayout artworkFrame = new FrameLayout(this);
         artworkFrame.setBackgroundColor(0xFF171719);
-        artworkFallback = label("A", 112, 0xFFD9BC82, true);
+        artworkFallback = label("A", 112, appearanceStore.getAccentColor(), true);
         artworkFallback.setGravity(Gravity.CENTER);
         artworkFrame.addView(artworkFallback, new FrameLayout.LayoutParams(-1, -1));
 
@@ -269,10 +278,27 @@ public final class PlayerActivity extends AppCompatActivity {
         LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, dp(30));
         footerParams.topMargin = dp(12);
 
+        LinearLayout actionRow = new LinearLayout(this);
+        actionRow.setGravity(Gravity.CENTER);
+
+        favoriteButton = control("ADD TO FAVORITES");
+        favoriteButton.setTextColor(appearanceStore.getAccentColor());
+        favoriteButton.setTextSize(10);
+        favoriteButton.setOnClickListener(v -> toggleFavorite());
+        actionRow.addView(favoriteButton, new LinearLayout.LayoutParams(0, dp(40), 1.2f));
+
+        TextView queueButton = control("PLAY QUEUE");
+        queueButton.setTextSize(10);
+        queueButton.setOnClickListener(v -> showQueue());
+        actionRow.addView(queueButton, new LinearLayout.LayoutParams(0, dp(40), 1));
+
+        root.addView(actionRow, new LinearLayout.LayoutParams(-1, dp(42)));
+
         TextView lyricsButton = control("OPEN LYRICS");
-        lyricsButton.setTextColor(0xFFD9BC82);
+        lyricsButton.setTextColor(appearanceStore.getAccentColor());
+        lyricsButton.setTextSize(10);
         lyricsButton.setOnClickListener(v -> openLyrics());
-        root.addView(lyricsButton, new LinearLayout.LayoutParams(-1, dp(38)));
+        root.addView(lyricsButton, new LinearLayout.LayoutParams(-1, dp(34)));
         root.addView(footer, footerParams);
 
         rootView = root;
@@ -291,6 +317,7 @@ public final class PlayerActivity extends AppCompatActivity {
                 androidx.media3.common.MediaItem current = controller.getCurrentMediaItem();
                 currentTrackUri = current == null ? null : current.mediaId;
                 renderMetadata(controller.getMediaMetadata());
+                refreshFavoriteState();
                 updateProgress();
                 updateModeLabels();
             } catch (Exception error) {
@@ -304,6 +331,7 @@ public final class PlayerActivity extends AppCompatActivity {
         if (metadata == null) return;
         if (metadata.title != null) title.setText(metadata.title);
         if (metadata.artist != null) artist.setText(metadata.artist);
+        if (artworkFallback != null) artworkFallback.setTextColor(appearanceStore.getAccentColor());
         showArtwork(metadata.artworkUri);
     }
 
@@ -364,6 +392,121 @@ public final class PlayerActivity extends AppCompatActivity {
         } catch (Exception ignored) {
             return null;
         }
+    }
+
+    private void showQueue() {
+        if (controller == null || controller.getMediaItemCount() == 0) {
+            android.widget.Toast.makeText(this, "The playback queue is empty.",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        int count = controller.getMediaItemCount();
+        int currentIndex = controller.getCurrentMediaItemIndex();
+        String[] rows = new String[count];
+        for (int i = 0; i < count; i++) {
+            MediaItem item = controller.getMediaItemAt(i);
+            MediaMetadata metadata = item.mediaMetadata;
+            String songTitle = metadata.title == null ? "Unknown track"
+                    : metadata.title.toString();
+            String songArtist = metadata.artist == null ? "Unknown artist"
+                    : metadata.artist.toString();
+            rows[i] = (i == currentIndex ? "NOW PLAYING  ·  " : "")
+                    + songTitle + "  —  " + songArtist;
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle("PLAYBACK QUEUE  ·  " + count)
+                .setItems(rows, (dialog, selected) -> {
+                    if (controller != null && selected < controller.getMediaItemCount()) {
+                        controller.seekTo(selected, C.TIME_UNSET);
+                        controller.play();
+                    }
+                })
+                .setNegativeButton("CLOSE", null)
+                .show();
+    }
+
+    private long ensureFavoritesPlaylist() {
+        for (PlaylistStore.Playlist playlist : playlistStore.getAll()) {
+            if ("Favorites".equalsIgnoreCase(playlist.name)) return playlist.id;
+        }
+        try {
+            return playlistStore.create("Favorites");
+        } catch (RuntimeException possibleDuplicate) {
+            for (PlaylistStore.Playlist playlist : playlistStore.getAll()) {
+                if ("Favorites".equalsIgnoreCase(playlist.name)) return playlist.id;
+            }
+            return -1L;
+        }
+    }
+
+    private void refreshFavoriteState() {
+        final String uri = currentTrackUri;
+        final int requestId = ++favoriteRequestId;
+        if (uri == null || uri.isEmpty()) {
+            favoriteButton.setText("ADD TO FAVORITES");
+            favoriteButton.setEnabled(false);
+            return;
+        }
+        favoriteButton.setEnabled(true);
+        databaseExecutor.execute(() -> {
+            boolean saved = false;
+            try {
+                long id = ensureFavoritesPlaylist();
+                saved = id > 0L && playlistStore.containsTrack(id, uri);
+            } catch (RuntimeException ignored) {
+                // A temporary database error leaves the action available for retry.
+            }
+            final boolean isSaved = saved;
+            handler.post(() -> {
+                if (destroyed || requestId != favoriteRequestId
+                        || !uri.equals(currentTrackUri)) return;
+                favoriteButton.setText(isSaved ? "SAVED TO FAVORITES" : "ADD TO FAVORITES");
+            });
+        });
+    }
+
+    private void toggleFavorite() {
+        final String uri = currentTrackUri;
+        if (uri == null || uri.isEmpty() || destroyed) return;
+        final int requestId = ++favoriteRequestId;
+        favoriteButton.setEnabled(false);
+        favoriteButton.setText("SAVING…");
+
+        databaseExecutor.execute(() -> {
+            boolean saved = false;
+            boolean success = false;
+            try {
+                long id = ensureFavoritesPlaylist();
+                if (id > 0L) {
+                    if (playlistStore.containsTrack(id, uri)) {
+                        playlistStore.removeTrack(id, uri);
+                        saved = false;
+                    } else {
+                        saved = playlistStore.addTrack(id, uri);
+                    }
+                    success = true;
+                }
+            } catch (RuntimeException ignored) {
+                // Surface failure without changing the saved state label.
+            }
+            final boolean isSaved = saved;
+            final boolean completed = success;
+            handler.post(() -> {
+                if (destroyed || requestId != favoriteRequestId
+                        || !uri.equals(currentTrackUri)) return;
+                favoriteButton.setEnabled(true);
+                if (completed) {
+                    favoriteButton.setText(isSaved ? "SAVED TO FAVORITES" : "ADD TO FAVORITES");
+                    android.widget.Toast.makeText(this,
+                            isSaved ? "Added to Favorites." : "Removed from Favorites.",
+                            android.widget.Toast.LENGTH_SHORT).show();
+                } else {
+                    favoriteButton.setText("TRY AGAIN");
+                }
+            });
+        });
     }
 
     private void openLyrics() {
@@ -622,6 +765,9 @@ public final class PlayerActivity extends AppCompatActivity {
         handler.removeCallbacksAndMessages(null);
         artworkExecutor.shutdownNow();
         lyricsExecutor.shutdownNow();
+        favoriteRequestId++;
+        databaseExecutor.execute(() -> playlistStore.close());
+        databaseExecutor.shutdown();
         dismissLyrics();
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
