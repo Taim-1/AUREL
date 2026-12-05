@@ -31,7 +31,7 @@ class AurelApp extends StatelessWidget {
               onSurface: Colors.white,
             ),
             appBarTheme: AppBarTheme(
-              backgroundColor: palette.background.withValues(alpha: 0.88),
+              backgroundColor: palette.background.withValues(alpha: 0.76),
               foregroundColor: Colors.white,
               elevation: 0,
               centerTitle: false,
@@ -80,7 +80,8 @@ class AurelApp extends StatelessWidget {
               inactiveTrackColor: Colors.white24,
             ),
           ),
-          home: DecoratedBox(
+          home: const HomeScreen(),
+          builder: (context, child) => DecoratedBox(
             decoration: BoxDecoration(
               color: palette.background,
               image: wallpaper == null
@@ -88,7 +89,7 @@ class AurelApp extends StatelessWidget {
                   : DecorationImage(
                       image: FileImage(File(wallpaper)),
                       fit: BoxFit.cover,
-                      opacity: 0.24,
+                      opacity: 0.40,
                     ),
             ),
             child: Container(
@@ -97,8 +98,8 @@ class AurelApp extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    palette.background.withValues(alpha: 0.78),
-                    palette.background.withValues(alpha: 0.94),
+                    palette.background.withValues(alpha: 0.62),
+                    palette.background.withValues(alpha: 0.82),
                   ],
                 ),
               ),
@@ -110,7 +111,7 @@ class AurelApp extends StatelessWidget {
                       painter: _AurelLightStreaksPainter(palette.accent),
                     ),
                   ),
-                  const HomeScreen(),
+                  child ?? const SizedBox.shrink(),
                 ],
               ),
             ),
