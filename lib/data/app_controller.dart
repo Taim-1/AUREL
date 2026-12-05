@@ -252,6 +252,7 @@ class AurelController extends ChangeNotifier {
     );
     if (image == null) return;
 
+    final previousWallpaperPath = wallpaperPath;
     final directory = await getApplicationSupportDirectory();
     final extension = image.path.contains('.')
         ? image.path.split('.').last.toLowerCase()
@@ -288,6 +289,14 @@ class AurelController extends ChangeNotifier {
     await prefs.setInt(_wallpaperDominantKey, dominant.toARGB32());
     await prefs.setInt(_wallpaperAccentKey, accent.toARGB32());
     await prefs.setInt(_wallpaperSecondaryKey, secondary.toARGB32());
+    if (previousWallpaperPath != null && previousWallpaperPath != destination.path) {
+      try {
+        final previousFile = File(previousWallpaperPath);
+        if (await previousFile.exists()) await previousFile.delete();
+      } on FileSystemException {
+        // A stale wallpaper must never prevent the new selection from applying.
+      }
+    }
     notifyListeners();
   }
 
