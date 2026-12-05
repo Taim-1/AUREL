@@ -29,6 +29,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import com.aurel.aurel.data.AppearanceStore;
 import com.aurel.aurel.data.MusicRepository;
 import com.aurel.aurel.data.MusicTrack;
 import com.aurel.aurel.data.PlaylistStore;
@@ -99,7 +100,7 @@ public final class MainActivity extends AppCompatActivity {
         sectionParams.topMargin = dp(28);
         sectionParams.bottomMargin = dp(10);
 
-        TextView heading = label("YOUR LIBRARY", 12, 0xFFE0C58A, true);
+        TextView heading = label("YOUR LIBRARY", 12, appearanceStore.getAccentColor(), true);
         section.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
 
         TextView refresh = label("REFRESH", 10, appearanceStore.getAccentColor(), true);
@@ -107,12 +108,12 @@ public final class MainActivity extends AppCompatActivity {
         refresh.setOnClickListener(v -> loadLibrary());
         section.addView(refresh);
 
-        TextView recent = label("RECENT", 10, 0xFFD8B978, true);
+        TextView recent = label("RECENT", 10, appearanceStore.getAccentColor(), true);
         recent.setPadding(dp(12), dp(9), 0, dp(9));
         recent.setOnClickListener(v -> showRecent());
         section.addView(recent);
 
-        TextView playlists = label("PLAYLISTS", 10, 0xFFD8B978, true);
+        TextView playlists = label("PLAYLISTS", 10, appearanceStore.getAccentColor(), true);
         playlists.setPadding(dp(14), dp(9), 0, dp(9));
         playlists.setOnClickListener(v -> showPlaylists());
         section.addView(playlists);

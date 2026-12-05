@@ -2,6 +2,8 @@ package com.aurel.aurel.playback;
 
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -17,6 +19,8 @@ import com.aurel.aurel.data.RecentStore;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** Owns the player for background playback and Android media controls. */
 public final class PlaybackService extends MediaSessionService {
@@ -28,10 +32,15 @@ public final class PlaybackService extends MediaSessionService {
     public static final String EXTRA_ARTWORK = "com.aurel.aurel.extra.ARTWORK";
     public static final String EXTRA_START_INDEX = "com.aurel.aurel.extra.START_INDEX";
 
+    private final ExecutorService queueExecutor =
+            Executors.newSingleThreadExecutor();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
     private ExoPlayer player;
     private MediaSession mediaSession;
     private RecentStore recentStore;
     private PlaylistStore playlistStore;
+    private int queueGeneration;
 
     private final Player.Listener historyListener = new Player.Listener() {
         @Override
@@ -60,9 +69,10 @@ public final class PlaybackService extends MediaSessionService {
         }
 
         if (ACTION_PLAY.equals(intent.getAction())) {
+            queueGeneration++;
             playSingle(intent);
         } else if (ACTION_PLAY_QUEUE.equals(intent.getAction())) {
-            playQueue(intent);
+            loadQueueAsync(intent.getIntExtra(EXTRA_START_INDEX, 0));
         }
         return super.onStartCommand(intent, flags, startId);
     }
@@ -90,32 +100,44 @@ public final class PlaybackService extends MediaSessionService {
         player.play();
     }
 
-    private void playQueue(Intent intent) {
-        List<PlaylistStore.QueueItem> savedQueue = playlistStore.getPlaybackQueue();
-        if (savedQueue.isEmpty()) return;
+    /** SQLite access and MediaItem creation happen off the service's main thread. */
+    private void loadQueueAsync(int requestedIndex) {
+        final int generation = ++queueGeneration;
+        queueExecutor.execute(() -> {
+            List<MediaItem> items = new ArrayList<>();
+            try {
+                List<PlaylistStore.QueueItem> savedQueue =
+                        playlistStore.getPlaybackQueue();
+                for (PlaylistStore.QueueItem track : savedQueue) {
+                    if (track.uri == null || track.uri.trim().isEmpty()) continue;
 
-        List<MediaItem> items = new ArrayList<>(savedQueue.size());
-        for (PlaylistStore.QueueItem track : savedQueue) {
-            MediaMetadata.Builder metadata = new MediaMetadata.Builder()
-                    .setTitle(track.title)
-                    .setArtist(track.artist)
-                    .setAlbumTitle(track.album);
-            if (track.artworkUri != null && !track.artworkUri.isEmpty()) {
-                metadata.setArtworkUri(Uri.parse(track.artworkUri));
+                    MediaMetadata.Builder metadata = new MediaMetadata.Builder()
+                            .setTitle(track.title)
+                            .setArtist(track.artist)
+                            .setAlbumTitle(track.album);
+                    if (track.artworkUri != null && !track.artworkUri.isEmpty()) {
+                        metadata.setArtworkUri(Uri.parse(track.artworkUri));
+                    }
+
+                    items.add(new MediaItem.Builder()
+                            .setMediaId(track.uri)
+                            .setUri(Uri.parse(track.uri))
+                            .setMediaMetadata(metadata.build())
+                            .build());
+                }
+            } catch (RuntimeException ignored) {
+                // A failed local database read leaves the current player untouched.
             }
 
-            items.add(new MediaItem.Builder()
-                    .setMediaId(track.uri)
-                    .setUri(Uri.parse(track.uri))
-                    .setMediaMetadata(metadata.build())
-                    .build());
-        }
-
-        int requestedIndex = intent.getIntExtra(EXTRA_START_INDEX, 0);
-        int startIndex = Math.max(0, Math.min(requestedIndex, items.size() - 1));
-        player.setMediaItems(items, startIndex, C.TIME_UNSET);
-        player.prepare();
-        player.play();
+            mainHandler.post(() -> {
+                if (player == null || generation != queueGeneration || items.isEmpty()) return;
+                int startIndex = Math.max(0,
+                        Math.min(requestedIndex, items.size() - 1));
+                player.setMediaItems(items, startIndex, C.TIME_UNSET);
+                player.prepare();
+                player.play();
+            });
+        });
     }
 
     @Nullable
@@ -126,6 +148,9 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
+        queueGeneration++;
+        queueExecutor.shutdownNow();
+        mainHandler.removeCallbacksAndMessages(null);
         if (player != null) player.removeListener(historyListener);
         if (mediaSession != null) {
             mediaSession.release();

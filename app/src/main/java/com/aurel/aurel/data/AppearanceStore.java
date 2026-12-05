@@ -83,6 +83,7 @@ public final class AppearanceStore {
         if (target == null) return;
         Uri uri = getWallpaperUri();
         if (uri == null) {
+            releaseWallpaper(target.getBackground());
             target.setBackgroundColor(0xFF090A0C);
             return;
         }
@@ -98,9 +99,20 @@ public final class AppearanceStore {
                 }
                 Drawable image = new CoverDrawable(bitmap, 88);
                 Drawable shade = new ColorDrawable(0xB8090A0C);
+                releaseWallpaper(target.getBackground());
                 target.setBackground(new LayerDrawable(new Drawable[]{image, shade}));
             });
         });
+    }
+
+    private static void releaseWallpaper(Drawable background) {
+        if (!(background instanceof LayerDrawable)) return;
+        LayerDrawable layers = (LayerDrawable) background;
+        if (layers.getNumberOfLayers() < 1) return;
+        Drawable first = layers.getDrawable(0);
+        if (first instanceof CoverDrawable) {
+            ((CoverDrawable) first).release();
+        }
     }
 
     public void applyAccent(View root) {
@@ -196,6 +208,10 @@ public final class AppearanceStore {
                     Math.min(bitmap.getHeight(), top + (int) height));
             destination.set(bounds);
             canvas.drawBitmap(bitmap, source, destination, paint);
+        }
+
+        void release() {
+            if (!bitmap.isRecycled()) bitmap.recycle();
         }
 
         @Override public void setAlpha(int alpha) { paint.setAlpha(alpha); }

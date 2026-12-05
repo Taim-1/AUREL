@@ -126,7 +126,7 @@ public final class PlayerActivity extends AppCompatActivity {
         back.setOnClickListener(v -> finish());
         root.addView(back, new LinearLayout.LayoutParams(-1, dp(36)));
 
-        TextView brand = label("AUREL", 13, 0xFFD9BC82, true);
+        TextView brand = label("AUREL", 13, appearanceStore.getAccentColor(), true);
         brand.setLetterSpacing(0.24f);
         brand.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(-1, dp(32));
@@ -164,7 +164,7 @@ public final class PlayerActivity extends AppCompatActivity {
         seekBar = new SeekBar(this);
         seekBar.setMax(1000);
         seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFD9BC82));
-        seekBar.setThumbTintList(android.content.res.ColorStateList.valueOf(0xFFF0D7A5));
+        seekBar.setThumbTintList(android.content.res.ColorStateList.valueOf(appearanceStore.getAccentColor()));
         seekBar.setProgressBackgroundTintList(
                 android.content.res.ColorStateList.valueOf(0xFF39352E));
         LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(-1, dp(38));
