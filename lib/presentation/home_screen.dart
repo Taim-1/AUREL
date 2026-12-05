@@ -19,6 +19,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
+  int _libraryView = 0;
   bool _searching = false;
   final _search = TextEditingController();
 
@@ -135,6 +136,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 ],
               ),
             ),
+            if (_tab == 0)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+                child: _LibrarySelector(
+                  selectedIndex: _libraryView,
+                  accent: palette.accent,
+                  surface: palette.surface,
+                  onChanged: (index) => setState(() => _libraryView = index),
+                ),
+              ),
             if (app.errorMessage != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 18),
@@ -218,6 +229,21 @@ class _HomeScreenState extends State<HomeScreen> {
       case 3:
         return const _SettingsScreen();
       default:
+        if (_libraryView != 0) {
+          final collections = _libraryView == 1
+              ? groupTracksByArtist(app.visibleTracks)
+              : groupTracksByAlbum(app.visibleTracks);
+          return _CollectionsList(
+            collections: collections,
+            collectionType: _libraryView == 1 ? 'artist' : 'album',
+            onOpen: (collection) => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => _CollectionScreen(collection: collection),
+              ),
+            ),
+          );
+        }
         if (app.isScanning && app.tracks.isEmpty) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -437,6 +463,235 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+class _LibrarySelector extends StatelessWidget {
+  const _LibrarySelector({
+    required this.selectedIndex,
+    required this.accent,
+    required this.surface,
+    required this.onChanged,
+  });
+
+  final int selectedIndex;
+  final Color accent;
+  final Color surface;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const labels = ['Songs', 'Artists', 'Albums'];
+    return Row(
+      children: [
+        for (var index = 0; index < labels.length; index++)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: index == labels.length - 1 ? 0 : 8),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(13),
+                  onTap: () => onChanged(index),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    curve: Curves.easeOut,
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    decoration: BoxDecoration(
+                      color: selectedIndex == index
+                          ? accent.withValues(alpha: 0.14)
+                          : surface.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(
+                        color: selectedIndex == index
+                            ? accent.withValues(alpha: 0.34)
+                            : Colors.white.withValues(alpha: 0.045),
+                      ),
+                    ),
+                    child: Text(
+                      labels[index],
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: selectedIndex == index ? accent : Colors.white60,
+                        fontSize: 12,
+                        fontWeight: selectedIndex == index
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _CollectionsList extends StatelessWidget {
+  const _CollectionsList({
+    required this.collections,
+    required this.collectionType,
+    required this.onOpen,
+  });
+
+  final List<TrackCollection> collections;
+  final String collectionType;
+  final ValueChanged<TrackCollection> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    if (collections.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Text(
+            'No $collectionType collections found yet',
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white60),
+          ),
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 22),
+      itemCount: collections.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 2),
+      itemBuilder: (context, index) {
+        final collection = collections[index];
+        final track = collection.tracks.first;
+        final subtitle = collectionType == 'album'
+            ? '${collection.subtitle}  ·  ${collection.tracks.length} songs'
+            : '${collection.tracks.length} songs';
+        return ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+          leading: _Artwork(track: track, size: 52),
+          title: Text(
+            collection.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+          subtitle: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white60, fontSize: 12),
+          ),
+          trailing: const Icon(Icons.chevron_right_rounded, size: 21),
+          onTap: () => onOpen(collection),
+        );
+      },
+    );
+  }
+}
+
+class _CollectionScreen extends StatelessWidget {
+  const _CollectionScreen({required this.collection});
+
+  final TrackCollection collection;
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AurelController>();
+    final firstTrack = collection.tracks.first;
+
+    return Scaffold(
+      backgroundColor: app.theme.background,
+      appBar: AppBar(title: Text(collection.name)),
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
+              child: Row(
+                children: [
+                  _Artwork(track: firstTrack, size: 104),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          collection.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          collection.subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white60),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          '${collection.tracks.length} songs',
+                          style: TextStyle(
+                            color: app.theme.accent,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+              leading: Icon(Icons.play_circle_fill_rounded,
+                  color: app.theme.accent, size: 34),
+              title: const Text('Play all'),
+              subtitle: const Text('Start this collection from the beginning'),
+              onTap: () => app.playTrack(firstTrack, source: collection.tracks),
+            ),
+          ),
+          SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                final track = collection.tracks[index];
+                final liked = app.favorites.contains(track.id);
+                return ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                  leading: _Artwork(track: track, size: 46),
+                  title: Text(
+                    track.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  subtitle: Text(
+                    track.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                  trailing: IconButton(
+                    tooltip: liked ? 'Remove from favourites' : 'Add to favourites',
+                    onPressed: () => app.toggleFavorite(track),
+                    icon: Icon(
+                      liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                      color: liked ? app.theme.accent : Colors.white54,
+                    ),
+                  ),
+                  onTap: () => app.playTrack(track, source: collection.tracks),
+                );
+              },
+              childCount: collection.tracks.length,
+            ),
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 20)),
+        ],
+      ),
+    );
+  }
+}
+
 class _HomeHero extends StatelessWidget {
   const _HomeHero({
     required this.track,
@@ -453,7 +708,7 @@ class _HomeHero extends StatelessWidget {
     final palette = context.watch<AurelController>().theme;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(19),
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -463,18 +718,18 @@ class _HomeHero extends StatelessWidget {
           ],
         ),
         border: Border.all(
-          color: palette.accent.withValues(alpha: 0.22),
+          color: palette.accent.withValues(alpha: 0.16),
         ),
         boxShadow: [
           BoxShadow(
-            color: palette.accent.withValues(alpha: 0.055),
+            color: palette.accent.withValues(alpha: 0.035),
             blurRadius: 24,
             offset: const Offset(0, 9),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(19),
         child: Stack(
           children: [
             Positioned(

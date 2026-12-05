@@ -19,3 +19,48 @@ void main() {
     expect(track.durationMs, 180000);
   });
 }
+
+
+  test('groups artists without case-sensitive duplicates', () {
+    final tracks = [
+      _track('1', 'Northern Lights', 'The Aures', 'First Light'),
+      _track('2', 'Quiet River', 'the aures', 'Open Water'),
+      _track('3', 'Blue Hour', 'Mira', 'Blue Hour'),
+    ];
+
+    final collections = groupTracksByArtist(tracks);
+    expect(collections.map((item) => item.name), ['Mira', 'The Aures']);
+    expect(collections.last.tracks, hasLength(2));
+    expect(collections.last.subtitle, '2 songs');
+  });
+
+  test('keeps same-named albums by different artists separate', () {
+    final tracks = [
+      _track('1', 'One', 'Artist A', 'Home'),
+      _track('2', 'Two', 'Artist B', 'Home'),
+      _track('3', 'Three', 'Artist A', 'Home'),
+    ];
+
+    final collections = groupTracksByAlbum(tracks);
+    expect(collections, hasLength(2));
+    expect(collections.map((item) => item.subtitle).toSet(),
+        {'Artist A', 'Artist B'});
+    expect(collections.first.tracks, hasLength(2));
+  });
+}
+
+LocalTrack _track(
+  String id,
+  String title,
+  String artist,
+  String album,
+) =>
+    LocalTrack(
+      id: id,
+      title: title,
+      artist: artist,
+      album: album,
+      durationMs: 180000,
+      uri: 'content://media/external/audio/media/$id',
+      artworkUri: null,
+    );

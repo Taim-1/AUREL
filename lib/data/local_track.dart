@@ -32,3 +32,64 @@ class LocalTrack {
     return text.isEmpty || text == '<unknown>' ? fallback : text;
   }
 }
+
+
+/// A browsable group of local tracks, such as one artist or one album.
+class TrackCollection {
+  const TrackCollection({
+    required this.name,
+    required this.subtitle,
+    required this.tracks,
+  });
+
+  final String name;
+  final String subtitle;
+  final List<LocalTrack> tracks;
+}
+
+/// Groups tracks by normalized artist name and keeps the original display name.
+List<TrackCollection> groupTracksByArtist(List<LocalTrack> tracks) {
+  final groups = <String, List<LocalTrack>>{};
+  for (final track in tracks) {
+    final key = track.artist.trim().toLowerCase();
+    groups.putIfAbsent(key, () => <LocalTrack>[]).add(track);
+  }
+
+  return groups.values
+      .map(
+        (group) => TrackCollection(
+          name: group.first.artist,
+          subtitle: '${group.length} songs',
+          tracks: List<LocalTrack>.unmodifiable(group),
+        ),
+      )
+      .toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+}
+
+/// Groups albums by both album and artist so identically named albums
+/// from different artists remain separate collections.
+List<TrackCollection> groupTracksByAlbum(List<LocalTrack> tracks) {
+  final groups = <String, List<LocalTrack>>{};
+  for (final track in tracks) {
+    final key =
+        '${track.album.trim().toLowerCase()}\u0000${track.artist.trim().toLowerCase()}';
+    groups.putIfAbsent(key, () => <LocalTrack>[]).add(track);
+  }
+
+  return groups.values
+      .map(
+        (group) => TrackCollection(
+          name: group.first.album,
+          subtitle: group.first.artist,
+          tracks: List<LocalTrack>.unmodifiable(group),
+        ),
+      )
+      .toList()
+    ..sort((a, b) {
+      final albumOrder = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      return albumOrder != 0
+          ? albumOrder
+          : a.subtitle.toLowerCase().compareTo(b.subtitle.toLowerCase());
+    });
+}

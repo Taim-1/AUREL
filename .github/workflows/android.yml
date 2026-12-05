@@ -45,6 +45,9 @@ jobs:
       - name: Resolve packages
         run: flutter pub get
 
+      - name: Generate Android launcher icons
+        run: dart run flutter_launcher_icons
+
       - name: Format Dart sources
         run: dart format lib test
 
