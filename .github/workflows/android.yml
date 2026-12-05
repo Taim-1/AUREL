@@ -58,6 +58,7 @@ jobs:
         run: flutter test
 
       - name: Build Android debug APK (retry transient repository throttling)
+        id: build_debug
         shell: bash
         run: |
           for attempt in 1 2 3; do
@@ -71,13 +72,25 @@ jobs:
           done
           exit 1
 
-      - name: Build Android release variant (CI validation only)
-        run: flutter build apk --release --no-pub
-
       - name: Upload Android debug APK
+        if: always() && steps.build_debug.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: AUREL-android-debug
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Build Android release variant (CI validation only, retry transient repository throttling)
+        shell: bash
+        run: |
+          for attempt in 1 2 3; do
+            if flutter build apk --release --no-pub; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Release dependency download failed; retrying in $((attempt * 30)) seconds."
+              sleep $((attempt * 30))
+            fi
+          done
+          exit 1
