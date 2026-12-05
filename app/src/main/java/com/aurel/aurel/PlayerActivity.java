@@ -217,7 +217,7 @@ public final class PlayerActivity extends AppCompatActivity {
         controls.addView(previous, new LinearLayout.LayoutParams(0, dp(54), 1));
 
         playPause = control("PLAY");
-        playPause.setTextColor(0xFFD9BC82);
+        playPause.setTextColor(appearanceStore.getAccentColor());
         playPause.setTextSize(15);
         playPause.setOnClickListener(v -> togglePlayback());
         controls.addView(playPause, new LinearLayout.LayoutParams(0, dp(54), 1.4f));
@@ -484,7 +484,8 @@ public final class PlayerActivity extends AppCompatActivity {
                         playlistStore.removeTrack(id, uri);
                         saved = false;
                     } else {
-                        saved = playlistStore.addTrack(id, uri);
+                        playlistStore.addTrack(id, uri);
+                        saved = playlistStore.containsTrack(id, uri);
                     }
                     success = true;
                 }
@@ -649,7 +650,7 @@ public final class PlayerActivity extends AppCompatActivity {
         activeLyricIndex = active;
         if (active >= 0 && active < lyricRows.size()) {
             TextView current = lyricRows.get(active);
-            current.setTextColor(0xFFD9BC82);
+            current.setTextColor(appearanceStore.getAccentColor());
             current.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
             if (lyricsScroll != null) {
                 lyricsScroll.post(() -> lyricsScroll.smoothScrollTo(0,
