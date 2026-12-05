@@ -41,6 +41,7 @@ import java.util.concurrent.Executors;
 /** Main library screen. MediaStore work is kept off the UI thread. */
 public final class MainActivity extends AppCompatActivity {
     private static final int REQUEST_AUDIO = 410;
+    private static final int REQUEST_NOTIFICATIONS = 411;
 
     private final List<MusicTrack> tracks = new ArrayList<>();
     private final List<MusicTrack> visibleTracks = new ArrayList<>();
@@ -159,8 +160,10 @@ public final class MainActivity extends AppCompatActivity {
 
         setContentView(root);
 
-        if (hasPermission()) loadLibrary();
-        else requestPermission();
+        if (hasPermission()) {
+            requestNotificationPermission();
+            loadLibrary();
+        } else requestPermission();
     }
 
     private void loadLibrary() {
@@ -383,6 +386,15 @@ public final class MainActivity extends AppCompatActivity {
                 == PackageManager.PERMISSION_GRANTED;
     }
 
+    private void requestNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQUEST_NOTIFICATIONS);
+        }
+    }
+
     private void requestPermission() {
         ActivityCompat.requestPermissions(this,
                 new String[]{audioPermission()}, REQUEST_AUDIO);
@@ -392,10 +404,12 @@ public final class MainActivity extends AppCompatActivity {
     public void onRequestPermissionsResult(int requestCode,
             @NonNull String[] permissions, @NonNull int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_NOTIFICATIONS) return;
         if (requestCode != REQUEST_AUDIO) return;
 
         if (grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            requestNotificationPermission();
             loadLibrary();
         } else {
             status.setText("Allow music access to scan your local library.");
