@@ -22,10 +22,15 @@ class LocalTrack {
         title: _clean(map['title'], 'Unknown title'),
         artist: _clean(map['artist'], 'Unknown artist'),
         album: _clean(map['album'], 'Unknown album'),
-        durationMs: (map['durationMs'] as num?)?.toInt() ?? 0,
+        durationMs: _duration(map['durationMs']),
         uri: map['uri']?.toString() ?? '',
         artworkUri: map['artworkUri']?.toString(),
       );
+
+  static int _duration(Object? value) {
+    if (value is num) return value.toInt();
+    return int.tryParse(value?.toString() ?? '') ?? 0;
+  }
 
   static String _clean(Object? value, String fallback) {
     final text = value?.toString().trim() ?? '';
