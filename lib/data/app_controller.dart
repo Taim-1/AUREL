@@ -31,7 +31,6 @@ class AurelController extends ChangeNotifier {
   final List<LocalTrack> tracks = [];
   final Set<String> favorites = {};
   final Map<String, List<String>> playlists = {};
-  final Map<String, Uint8List> _artworkCache = {};
   final Map<String, Future<Uint8List?>> _artworkRequests = {};
 
   List<LocalTrack> queue = [];
@@ -151,11 +150,17 @@ class AurelController extends ChangeNotifier {
         }
         final result =
             await _media.invokeMethod<List<dynamic>>('queryAudio') ?? [];
-        final found = result
-            .whereType<Map<dynamic, dynamic>>()
-            .map(LocalTrack.fromMap)
-            .where((track) => track.uri.isNotEmpty && track.durationMs > 0)
-            .toList()
+        // MediaStore can surface the same item through multiple collections.
+        // Keep one stable entry per MediaStore ID and ignore malformed rows.
+        final uniqueTracks = <String, LocalTrack>{};
+        for (final item in result.whereType<Map<dynamic, dynamic>>()) {
+          final track = LocalTrack.fromMap(item);
+          if (track.id.isEmpty || track.uri.isEmpty || track.durationMs <= 0) {
+            continue;
+          }
+          uniqueTracks.putIfAbsent(track.id, () => track);
+        }
+        final found = uniqueTracks.values.toList()
           ..sort((a, b) =>
               a.title.toLowerCase().compareTo(b.title.toLowerCase()));
         tracks
@@ -177,8 +182,11 @@ class AurelController extends ChangeNotifier {
     final existingRequest = _artworkRequests[uri];
     if (existingRequest != null) return existingRequest;
 
-    // Keep the completed Future as well as the bytes. FutureBuilder can then
-    // reuse the same Future across player-state rebuilds without flashing.
+    // Retain completed Futures for stable FutureBuilder rendering, but keep
+    // the cache bounded so browsing a huge library cannot grow memory forever.
+    if (_artworkRequests.length >= 96) {
+      _artworkRequests.remove(_artworkRequests.keys.first);
+    }
     final request = _loadArtwork(uri);
     _artworkRequests[uri] = request;
     return request;
@@ -186,20 +194,15 @@ class AurelController extends ChangeNotifier {
 
   Future<Uint8List?> _loadArtwork(String uri) async {
     try {
-      final bytes =
-          await _media.invokeMethod<Uint8List>('getArtwork', {'uri': uri});
-      if (bytes == null) return null;
-
-      // Bound the artwork cache so very large libraries do not grow memory
-      // without limit. Evict the matching completed Future at the same time.
-      if (_artworkCache.length >= 96) {
-        final oldestUri = _artworkCache.keys.first;
-        _artworkCache.remove(oldestUri);
-        _artworkRequests.remove(oldestUri);
-      }
-      _artworkCache[uri] = bytes;
-      return bytes;
+      return await _media.invokeMethod<Uint8List>('getArtwork', {'uri': uri});
     } on PlatformException {
+      _artworkRequests.remove(uri);
+      return null;
+    } on MissingPluginException {
+      _artworkRequests.remove(uri);
+      return null;
+    } catch (_) {
+      // Artwork is optional: a failed thumbnail must never break playback/UI.
       _artworkRequests.remove(uri);
       return null;
     }
