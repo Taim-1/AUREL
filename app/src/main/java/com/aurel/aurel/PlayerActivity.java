@@ -15,7 +15,6 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.SeekBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -33,6 +32,8 @@ import com.aurel.aurel.data.LyricsStore;
 import com.aurel.aurel.data.AppearanceStore;
 import com.aurel.aurel.lyrics.LrcParser;
 import com.aurel.aurel.playback.PlaybackService;
+import com.aurel.aurel.visualizer.AudioVisualizerState;
+import com.aurel.aurel.visualizer.HarmonyProgressView;
 import com.google.common.util.concurrent.ListenableFuture;
 
 import java.io.BufferedReader;
@@ -69,7 +70,8 @@ public final class PlayerActivity extends AppCompatActivity {
     private TextView duration;
     private TextView artworkFallback;
     private ImageView artworkImage;
-    private SeekBar seekBar;
+    private HarmonyProgressView harmonyProgress;
+    private final float[] waveformSamples = new float[64];
     private Uri requestedArtwork;
     private LyricsStore lyricsStore;
     private AppearanceStore appearanceStore;
@@ -161,15 +163,29 @@ public final class PlayerActivity extends AppCompatActivity {
         artistParams.topMargin = dp(7);
         root.addView(artist, artistParams);
 
-        seekBar = new SeekBar(this);
-        seekBar.setMax(1000);
-        seekBar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xFFD9BC82));
-        seekBar.setThumbTintList(android.content.res.ColorStateList.valueOf(appearanceStore.getAccentColor()));
-        seekBar.setProgressBackgroundTintList(
-                android.content.res.ColorStateList.valueOf(0xFF39352E));
+        harmonyProgress = new HarmonyProgressView(this);
+        harmonyProgress.setAccentColor(appearanceStore.getAccentColor());
         LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(-1, dp(38));
         seekParams.topMargin = dp(18);
-        root.addView(seekBar, seekParams);
+        root.addView(harmonyProgress, seekParams);
+
+        harmonyProgress.setSeekListener(new HarmonyProgressView.SeekListener() {
+            @Override public void onStart() {
+                userSeeking = true;
+            }
+            @Override public void onPreview(float value) {
+                if (controller != null && controller.getDuration() > 0) {
+                    elapsed.setText(formatTime((long) (controller.getDuration() * value)));
+                }
+            }
+            @Override public void onCommit(float value) {
+                if (controller != null && controller.getDuration() > 0) {
+                    controller.seekTo((long) (controller.getDuration() * value));
+                }
+                userSeeking = false;
+                updateProgress();
+            }
+        });
 
         LinearLayout times = new LinearLayout(this);
         times.setGravity(Gravity.CENTER_VERTICAL);
@@ -256,24 +272,6 @@ public final class PlayerActivity extends AppCompatActivity {
         lyricsButton.setOnClickListener(v -> openLyrics());
         root.addView(lyricsButton, new LinearLayout.LayoutParams(-1, dp(38)));
         root.addView(footer, footerParams);
-
-        seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar, int value, boolean fromUser) {
-                if (fromUser && controller != null && controller.getDuration() > 0) {
-                    elapsed.setText(formatTime(controller.getDuration() * value / 1000L));
-                }
-            }
-            @Override public void onStartTrackingTouch(SeekBar bar) {
-                userSeeking = true;
-            }
-            @Override public void onStopTrackingTouch(SeekBar bar) {
-                if (controller != null && controller.getDuration() > 0) {
-                    controller.seekTo(controller.getDuration() * bar.getProgress() / 1000L);
-                }
-                userSeeking = false;
-                updateProgress();
-            }
-        });
 
         rootView = root;
         setContentView(root);
@@ -560,8 +558,9 @@ public final class PlayerActivity extends AppCompatActivity {
         if (controller == null || userSeeking) return;
         long total = Math.max(0L, controller.getDuration());
         long current = Math.max(0L, controller.getCurrentPosition());
-        seekBar.setProgress(total > 0
-                ? (int) Math.min(1000L, current * 1000L / total) : 0);
+        harmonyProgress.setProgress(total > 0 ? current / (float) total : 0f);
+        AudioVisualizerState.copyTo(waveformSamples);
+        harmonyProgress.setWaveform(waveformSamples);
         elapsed.setText(formatTime(current));
         duration.setText(formatTime(total));
         playPause.setText(controller.isPlaying() ? "PAUSE" : "PLAY");
@@ -600,6 +599,9 @@ public final class PlayerActivity extends AppCompatActivity {
         if (appearanceStore != null && rootView != null) {
             appearanceStore.applyAccent(rootView);
             appearanceStore.applyWallpaper(rootView, artworkExecutor, handler);
+            if (harmonyProgress != null) {
+                harmonyProgress.setAccentColor(appearanceStore.getAccentColor());
+            }
         }
     }
 

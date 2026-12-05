@@ -10,12 +10,18 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.exoplayer.DefaultRenderersFactory;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.audio.AudioSink;
+import androidx.media3.exoplayer.audio.DefaultAudioSink;
 import androidx.media3.session.MediaSession;
 import androidx.media3.session.MediaSessionService;
 
 import com.aurel.aurel.data.PlaylistStore;
 import com.aurel.aurel.data.RecentStore;
+import com.aurel.aurel.visualizer.HarmonyAudioProcessor;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +29,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /** Owns the player for background playback and Android media controls. */
+@UnstableApi
 public final class PlaybackService extends MediaSessionService {
     public static final String ACTION_PLAY = "com.aurel.aurel.action.PLAY";
     public static final String ACTION_PLAY_QUEUE = "com.aurel.aurel.action.PLAY_QUEUE";
@@ -57,7 +64,19 @@ public final class PlaybackService extends MediaSessionService {
         super.onCreate();
         recentStore = new RecentStore(getApplicationContext());
         playlistStore = new PlaylistStore(getApplicationContext());
-        player = new ExoPlayer.Builder(getApplicationContext()).build();
+        HarmonyAudioProcessor harmonyProcessor = new HarmonyAudioProcessor();
+        DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(this) {
+            @Override
+            protected AudioSink buildAudioSink(
+                    android.content.Context context,
+                    boolean enableFloatOutput,
+                    boolean enableAudioOutputPlaybackParams) {
+                return new DefaultAudioSink.Builder(context)
+                        .setAudioProcessors(new AudioProcessor[]{harmonyProcessor})
+                        .build();
+            }
+        };
+        player = new ExoPlayer.Builder(getApplicationContext(), renderersFactory).build();
         player.addListener(historyListener);
         mediaSession = new MediaSession.Builder(this, player).build();
     }

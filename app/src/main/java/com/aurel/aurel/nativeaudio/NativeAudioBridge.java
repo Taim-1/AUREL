@@ -22,14 +22,15 @@ public final class NativeAudioBridge {
     }
 
     /** Returns RMS and peak values normalized to the 0..1 range. */
-    public static float[] analyzePcm16(short[] samples) {
-        if (!LOADED || samples == null || samples.length == 0) {
+    public static float[] analyzePcm16(short[] samples, int sampleCount) {
+        if (!LOADED || samples == null || samples.length == 0 || sampleCount <= 0) {
             return new float[]{0f, 0f};
         }
-        float[] result = nativeAnalyzePcm16(samples);
+        int safeCount = Math.min(samples.length, sampleCount);
+        float[] result = nativeAnalyzePcm16(samples, safeCount);
         return result == null || result.length < 2
                 ? new float[]{0f, 0f} : result;
     }
 
-    private static native float[] nativeAnalyzePcm16(short[] samples);
+    private static native float[] nativeAnalyzePcm16(short[] samples, int sampleCount);
 }

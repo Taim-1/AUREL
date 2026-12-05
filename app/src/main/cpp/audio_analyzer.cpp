@@ -6,10 +6,12 @@
 extern "C"
 JNIEXPORT jfloatArray JNICALL
 Java_com_aurel_aurel_nativeaudio_NativeAudioBridge_nativeAnalyzePcm16(
-        JNIEnv* env, jclass, jshortArray input) {
+        JNIEnv* env, jclass, jshortArray input, jint requestedCount) {
     if (input == nullptr) return nullptr;
 
-    const jsize count = env->GetArrayLength(input);
+    const jsize arrayLength = env->GetArrayLength(input);
+    const jsize count = std::max<jsize>(
+            0, std::min<jsize>(arrayLength, static_cast<jsize>(requestedCount)));
     jfloat values[2] = {0.0F, 0.0F};
 
     if (count > 0) {
@@ -18,7 +20,6 @@ Java_com_aurel_aurel_nativeaudio_NativeAudioBridge_nativeAnalyzePcm16(
 
         long double sumSquares = 0.0L;
         std::int32_t peak = 0;
-
         for (jsize i = 0; i < count; ++i) {
             const std::int32_t sample = static_cast<std::int32_t>(samples[i]);
             peak = std::max(peak, std::abs(sample));
