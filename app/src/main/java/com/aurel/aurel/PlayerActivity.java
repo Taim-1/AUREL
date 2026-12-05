@@ -30,6 +30,7 @@ import androidx.media3.session.MediaController;
 import androidx.media3.session.SessionToken;
 
 import com.aurel.aurel.data.LyricsStore;
+import com.aurel.aurel.data.AppearanceStore;
 import com.aurel.aurel.lyrics.LrcParser;
 import com.aurel.aurel.playback.PlaybackService;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -71,6 +72,8 @@ public final class PlayerActivity extends AppCompatActivity {
     private SeekBar seekBar;
     private Uri requestedArtwork;
     private LyricsStore lyricsStore;
+    private AppearanceStore appearanceStore;
+    private View rootView;
     private String currentTrackUri;
     private List<LrcParser.Line> lyricLines = Collections.emptyList();
     private final List<TextView> lyricRows = new ArrayList<>();
@@ -106,6 +109,7 @@ public final class PlayerActivity extends AppCompatActivity {
     @Override protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
         lyricsStore = new LyricsStore(this);
+        appearanceStore = new AppearanceStore(this);
         buildUi();
         connect();
     }
@@ -117,7 +121,7 @@ public final class PlayerActivity extends AppCompatActivity {
         root.setPadding(dp(24), dp(24), dp(24), dp(20));
         root.setBackgroundColor(0xFF090A0C);
 
-        TextView back = label("BACK", 10, 0xFFD9BC82, true);
+        TextView back = label("BACK", 10, appearanceStore.getAccentColor(), true);
         back.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         back.setOnClickListener(v -> finish());
         root.addView(back, new LinearLayout.LayoutParams(-1, dp(36)));
@@ -271,6 +275,7 @@ public final class PlayerActivity extends AppCompatActivity {
             }
         });
 
+        rootView = root;
         setContentView(root);
     }
 
@@ -574,6 +579,9 @@ public final class PlayerActivity extends AppCompatActivity {
         view.setTextSize(size);
         view.setTextColor(color);
         if (bold) view.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        if (appearanceStore != null && color == appearanceStore.getAccentColor()) {
+            view.setTag("aurel-accent");
+        }
         return view;
     }
 
@@ -585,6 +593,14 @@ public final class PlayerActivity extends AppCompatActivity {
 
     private int dp(float value) {
         return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (appearanceStore != null && rootView != null) {
+            appearanceStore.applyAccent(rootView);
+            appearanceStore.applyWallpaper(rootView, artworkExecutor, handler);
+        }
     }
 
     @Override protected void onStart() {

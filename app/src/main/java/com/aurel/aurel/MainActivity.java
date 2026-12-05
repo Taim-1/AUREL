@@ -57,6 +57,7 @@ public final class MainActivity extends AppCompatActivity {
 
     private TrackAdapter adapter;
     private PlaylistStore playlistStore;
+    private AppearanceStore appearanceStore;
     private RecentStore recentStore;
     private ProgressBar progress;
     private TextView status;
@@ -64,6 +65,7 @@ public final class MainActivity extends AppCompatActivity {
     private boolean destroyed;
     private int scanGeneration;
     private int playbackRequestId;
+    private View rootView;
     private String artistFilter;
     private String albumFilter;
     private String albumArtistFilter;
@@ -73,6 +75,7 @@ public final class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         playlistStore = new PlaylistStore(this);
+        appearanceStore = new AppearanceStore(this);
         recentStore = new RecentStore(this);
 
         LinearLayout root = new LinearLayout(this);
@@ -80,7 +83,7 @@ public final class MainActivity extends AppCompatActivity {
         root.setPadding(dp(22), dp(28), dp(22), dp(10));
         root.setBackgroundColor(0xFF090A0C);
 
-        TextView brand = label("AUREL", 30, 0xFFE0C58A, true);
+        TextView brand = label("AUREL", 30, appearanceStore.getAccentColor(), true);
         brand.setLetterSpacing(0.18f);
         root.addView(brand);
 
@@ -99,7 +102,7 @@ public final class MainActivity extends AppCompatActivity {
         TextView heading = label("YOUR LIBRARY", 12, 0xFFE0C58A, true);
         section.addView(heading, new LinearLayout.LayoutParams(0, -2, 1));
 
-        TextView refresh = label("REFRESH", 10, 0xFFD8B978, true);
+        TextView refresh = label("REFRESH", 10, appearanceStore.getAccentColor(), true);
         refresh.setPadding(dp(12), dp(9), dp(4), dp(9));
         refresh.setOnClickListener(v -> loadLibrary());
         section.addView(refresh);
@@ -177,11 +180,20 @@ public final class MainActivity extends AppCompatActivity {
         });
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        LinearLayout footerRow = new LinearLayout(this);
+        footerRow.setGravity(Gravity.CENTER_VERTICAL);
         TextView foot = label("OFFLINE MUSIC  •  CHAMPAGNE EDITION",
                 9, 0xFF716D65, false);
-        foot.setGravity(Gravity.CENTER);
-        root.addView(foot, new LinearLayout.LayoutParams(-1, dp(36)));
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        footerRow.addView(foot, new LinearLayout.LayoutParams(0, dp(36), 1));
+        TextView settings = label("SETTINGS", 9, appearanceStore.getAccentColor(), true);
+        settings.setPadding(dp(12), 0, 0, 0);
+        settings.setOnClickListener(v -> startActivity(
+                new Intent(this, SettingsActivity.class)));
+        footerRow.addView(settings);
+        root.addView(footerRow, new LinearLayout.LayoutParams(-1, dp(36)));
 
+        rootView = root;
         setContentView(root);
 
         if (hasPermission()) {
@@ -602,6 +614,15 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        if (appearanceStore != null && rootView != null) {
+            appearanceStore.applyAccent(rootView);
+            appearanceStore.applyWallpaper(rootView, libraryExecutor, mainHandler);
+        }
+    }
+
+    @Override
     protected void onDestroy() {
         destroyed = true;
         scanGeneration++;
@@ -618,6 +639,9 @@ public final class MainActivity extends AppCompatActivity {
         view.setTextColor(color);
         if (bold) view.setTypeface(android.graphics.Typeface.DEFAULT,
                 android.graphics.Typeface.BOLD);
+        if (appearanceStore != null && color == appearanceStore.getAccentColor()) {
+            view.setTag("aurel-accent");
+        }
         return view;
     }
 
