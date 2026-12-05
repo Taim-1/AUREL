@@ -24,10 +24,12 @@ public final class PlaybackService extends MediaSessionService {
     public static final String EXTRA_TITLE = "com.aurel.aurel.extra.TITLE";
     public static final String EXTRA_ARTIST = "com.aurel.aurel.extra.ARTIST";
     public static final String EXTRA_ALBUM = "com.aurel.aurel.extra.ALBUM";
+    public static final String EXTRA_ARTWORK = "com.aurel.aurel.extra.ARTWORK";
     public static final String EXTRA_URIS = "com.aurel.aurel.extra.URIS";
     public static final String EXTRA_TITLES = "com.aurel.aurel.extra.TITLES";
     public static final String EXTRA_ARTISTS = "com.aurel.aurel.extra.ARTISTS";
     public static final String EXTRA_ALBUMS = "com.aurel.aurel.extra.ALBUMS";
+    public static final String EXTRA_ARTWORKS = "com.aurel.aurel.extra.ARTWORKS";
     public static final String EXTRA_START_INDEX = "com.aurel.aurel.extra.START_INDEX";
 
     private ExoPlayer player;
@@ -70,19 +72,20 @@ public final class PlaybackService extends MediaSessionService {
     private void playSingle(Intent intent) {
         Uri uri = intent.getData();
         if (uri == null) return;
-
-        MediaMetadata metadata = new MediaMetadata.Builder()
+        MediaMetadata.Builder metadata = new MediaMetadata.Builder()
                 .setTitle(intent.getStringExtra(EXTRA_TITLE))
                 .setArtist(intent.getStringExtra(EXTRA_ARTIST))
-                .setAlbumTitle(intent.getStringExtra(EXTRA_ALBUM))
-                .build();
+                .setAlbumTitle(intent.getStringExtra(EXTRA_ALBUM));
+        String rawArtwork = intent.getStringExtra(EXTRA_ARTWORK);
+        if (rawArtwork != null && !rawArtwork.isEmpty()) {
+            metadata.setArtworkUri(Uri.parse(rawArtwork));
+        }
 
         MediaItem item = new MediaItem.Builder()
                 .setMediaId(uri.toString())
                 .setUri(uri)
-                .setMediaMetadata(metadata)
+                .setMediaMetadata(metadata.build())
                 .build();
-
         player.setMediaItem(item);
         player.prepare();
         player.play();
@@ -93,6 +96,7 @@ public final class PlaybackService extends MediaSessionService {
         ArrayList<String> titles = intent.getStringArrayListExtra(EXTRA_TITLES);
         ArrayList<String> artists = intent.getStringArrayListExtra(EXTRA_ARTISTS);
         ArrayList<String> albums = intent.getStringArrayListExtra(EXTRA_ALBUMS);
+        ArrayList<String> artworks = intent.getStringArrayListExtra(EXTRA_ARTWORKS);
         if (uris == null || uris.isEmpty()) return;
 
         List<MediaItem> items = new ArrayList<>(uris.size());
@@ -100,16 +104,17 @@ public final class PlaybackService extends MediaSessionService {
             String rawUri = uris.get(i);
             if (rawUri == null || rawUri.isEmpty()) continue;
 
-            MediaMetadata metadata = new MediaMetadata.Builder()
+            MediaMetadata.Builder metadata = new MediaMetadata.Builder()
                     .setTitle(at(titles, i, "Unknown track"))
                     .setArtist(at(artists, i, "Unknown artist"))
-                    .setAlbumTitle(at(albums, i, "Unknown album"))
-                    .build();
+                    .setAlbumTitle(at(albums, i, "Unknown album"));
+            String artwork = at(artworks, i, "");
+            if (!artwork.isEmpty()) metadata.setArtworkUri(Uri.parse(artwork));
 
             items.add(new MediaItem.Builder()
                     .setMediaId(rawUri)
                     .setUri(Uri.parse(rawUri))
-                    .setMediaMetadata(metadata)
+                    .setMediaMetadata(metadata.build())
                     .build());
         }
 
@@ -135,9 +140,7 @@ public final class PlaybackService extends MediaSessionService {
 
     @Override
     public void onDestroy() {
-        if (player != null) {
-            player.removeListener(historyListener);
-        }
+        if (player != null) player.removeListener(historyListener);
         if (mediaSession != null) {
             mediaSession.release();
             mediaSession = null;

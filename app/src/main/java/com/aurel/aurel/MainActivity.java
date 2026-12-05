@@ -329,11 +329,14 @@ public final class MainActivity extends AppCompatActivity {
         ArrayList<String> titles = new ArrayList<>(tracks.size());
         ArrayList<String> artists = new ArrayList<>(tracks.size());
         ArrayList<String> albums = new ArrayList<>(tracks.size());
+        ArrayList<String> artworks = new ArrayList<>(tracks.size());
         for (MusicTrack item : tracks) {
             uris.add(item.uri.toString());
             titles.add(item.title);
             artists.add(item.artist);
             albums.add(item.album);
+            Uri art = item.getArtworkUri();
+            artworks.add(art == null ? "" : art.toString());
         }
 
         recentStore.record(track.uri.toString());
@@ -343,6 +346,7 @@ public final class MainActivity extends AppCompatActivity {
         service.putStringArrayListExtra(PlaybackService.EXTRA_TITLES, titles);
         service.putStringArrayListExtra(PlaybackService.EXTRA_ARTISTS, artists);
         service.putStringArrayListExtra(PlaybackService.EXTRA_ALBUMS, albums);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_ARTWORKS, artworks);
         service.putExtra(PlaybackService.EXTRA_START_INDEX, startIndex);
         launchPlayer(service);
     }
@@ -353,6 +357,7 @@ public final class MainActivity extends AppCompatActivity {
         ArrayList<String> titles = new ArrayList<>();
         ArrayList<String> artists = new ArrayList<>();
         ArrayList<String> albums = new ArrayList<>();
+        ArrayList<String> artworks = new ArrayList<>();
 
         for (String savedUri : savedUris) {
             for (MusicTrack track : tracks) {
@@ -361,6 +366,8 @@ public final class MainActivity extends AppCompatActivity {
                     titles.add(track.title);
                     artists.add(track.artist);
                     albums.add(track.album);
+                    Uri art = track.getArtworkUri();
+                    artworks.add(art == null ? "" : art.toString());
                     break;
                 }
             }
@@ -379,6 +386,7 @@ public final class MainActivity extends AppCompatActivity {
         service.putStringArrayListExtra(PlaybackService.EXTRA_TITLES, titles);
         service.putStringArrayListExtra(PlaybackService.EXTRA_ARTISTS, artists);
         service.putStringArrayListExtra(PlaybackService.EXTRA_ALBUMS, albums);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_ARTWORKS, artworks);
         service.putExtra(PlaybackService.EXTRA_START_INDEX, 0);
         launchPlayer(service);
     }

@@ -31,6 +31,7 @@ public final class MusicRepository {
         projection.add(MediaStore.Audio.Media.TITLE);
         projection.add(MediaStore.Audio.Media.ARTIST);
         projection.add(MediaStore.Audio.Media.ALBUM);
+        projection.add(MediaStore.Audio.Media.ALBUM_ID);
         projection.add(MediaStore.Audio.Media.DURATION);
         projection.add(MediaStore.Audio.Media.DISPLAY_NAME);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -51,28 +52,34 @@ public final class MusicRepository {
             int titleColumn = cursor.getColumnIndex(MediaStore.Audio.Media.TITLE);
             int artistColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ARTIST);
             int albumColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM);
+            int albumIdColumn = cursor.getColumnIndex(MediaStore.Audio.Media.ALBUM_ID);
             int durationColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DURATION);
             int nameColumn = cursor.getColumnIndex(MediaStore.Audio.Media.DISPLAY_NAME);
-            int pathColumn = cursor.getColumnIndex(Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
-                    ? MediaStore.MediaColumns.RELATIVE_PATH : MediaStore.Audio.Media.DATA);
+            String locationColumnName = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+                    ? MediaStore.MediaColumns.RELATIVE_PATH : MediaStore.Audio.Media.DATA;
+            int pathColumn = cursor.getColumnIndex(locationColumnName);
 
             if (idColumn < 0 || titleColumn < 0 || durationColumn < 0) return tracks;
 
             while (cursor.moveToNext()) {
                 long id = cursor.getLong(idColumn);
-                if (id <= 0 || !seenIds.add(id)) continue;
+                if (id <= 0L || !seenIds.add(id)) continue;
 
                 long duration = cursor.getLong(durationColumn);
-                if (duration < 15000) continue;
+                if (duration < 15000L) continue;
 
                 String title = value(cursor, titleColumn);
                 String fileName = value(cursor, nameColumn);
                 String path = value(cursor, pathColumn);
                 if (isLikelyRecording(title, fileName, path)) continue;
 
+                long albumId = albumIdColumn >= 0 && !cursor.isNull(albumIdColumn)
+                        ? cursor.getLong(albumIdColumn) : -1L;
                 Uri trackUri = Uri.withAppendedPath(collection, Long.toString(id));
-                tracks.add(new MusicTrack(id, trackUri, title,
-                        value(cursor, artistColumn), value(cursor, albumColumn), duration));
+                tracks.add(new MusicTrack(
+                        id, albumId, trackUri, title,
+                        value(cursor, artistColumn),
+                        value(cursor, albumColumn), duration));
             }
         } catch (SecurityException ignored) {
             // Access might be revoked while the device library is being scanned.

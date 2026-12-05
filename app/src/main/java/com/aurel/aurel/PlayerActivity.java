@@ -1,12 +1,17 @@
 package com.aurel.aurel;
 
 import android.content.ComponentName;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -23,12 +28,16 @@ import androidx.media3.session.SessionToken;
 import com.aurel.aurel.playback.PlaybackService;
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.io.InputStream;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 /** Full-screen controller connected to the background MediaSession. */
 public final class PlayerActivity extends AppCompatActivity {
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final ExecutorService artworkExecutor = Executors.newSingleThreadExecutor();
     private final Runnable progressUpdater = new Runnable() {
         @Override public void run() {
             updateProgress();
@@ -43,7 +52,10 @@ public final class PlayerActivity extends AppCompatActivity {
     private TextView playPause;
     private TextView elapsed;
     private TextView duration;
+    private TextView artworkFallback;
+    private ImageView artworkImage;
     private SeekBar seekBar;
+    private Uri requestedArtwork;
     private boolean userSeeking;
     private boolean destroyed;
 
@@ -75,28 +87,37 @@ public final class PlayerActivity extends AppCompatActivity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setGravity(Gravity.CENTER_HORIZONTAL);
-        root.setPadding(dp(26), dp(28), dp(26), dp(24));
+        root.setPadding(dp(24), dp(24), dp(24), dp(20));
         root.setBackgroundColor(0xFF090A0C);
 
         TextView back = label("BACK", 10, 0xFFD9BC82, true);
         back.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         back.setOnClickListener(v -> finish());
-        root.addView(back, new LinearLayout.LayoutParams(-1, dp(40)));
+        root.addView(back, new LinearLayout.LayoutParams(-1, dp(36)));
 
         TextView brand = label("AUREL", 13, 0xFFD9BC82, true);
         brand.setLetterSpacing(0.24f);
         brand.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(-1, dp(34));
-        brandParams.topMargin = dp(18);
+        LinearLayout.LayoutParams brandParams = new LinearLayout.LayoutParams(-1, dp(32));
+        brandParams.topMargin = dp(12);
         root.addView(brand, brandParams);
 
-        TextView artwork = label("A", 112, 0xFFD9BC82, true);
-        artwork.setGravity(Gravity.CENTER);
-        artwork.setBackgroundColor(0xFF171719);
-        LinearLayout.LayoutParams artParams = new LinearLayout.LayoutParams(-1, 0, 1f);
-        artParams.topMargin = dp(34);
-        artParams.bottomMargin = dp(32);
-        root.addView(artwork, artParams);
+        FrameLayout artworkFrame = new FrameLayout(this);
+        artworkFrame.setBackgroundColor(0xFF171719);
+        artworkFallback = label("A", 112, 0xFFD9BC82, true);
+        artworkFallback.setGravity(Gravity.CENTER);
+        artworkFrame.addView(artworkFallback, new FrameLayout.LayoutParams(-1, -1));
+
+        artworkImage = new ImageView(this);
+        artworkImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        artworkImage.setVisibility(View.GONE);
+        artworkFrame.addView(artworkImage, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout.LayoutParams artParams =
+                new LinearLayout.LayoutParams(-1, 0, 1f);
+        artParams.topMargin = dp(22);
+        artParams.bottomMargin = dp(22);
+        root.addView(artworkFrame, artParams);
 
         title = label("Preparing track…", 21, 0xFFF2EEE7, true);
         title.setGravity(Gravity.CENTER);
@@ -106,7 +127,7 @@ public final class PlayerActivity extends AppCompatActivity {
         artist = label("AUREL PLAYER", 13, 0xFF9C968B, false);
         artist.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams artistParams = new LinearLayout.LayoutParams(-1, -2);
-        artistParams.topMargin = dp(8);
+        artistParams.topMargin = dp(7);
         root.addView(artist, artistParams);
 
         seekBar = new SeekBar(this);
@@ -116,7 +137,7 @@ public final class PlayerActivity extends AppCompatActivity {
         seekBar.setProgressBackgroundTintList(
                 android.content.res.ColorStateList.valueOf(0xFF39352E));
         LinearLayout.LayoutParams seekParams = new LinearLayout.LayoutParams(-1, dp(38));
-        seekParams.topMargin = dp(26);
+        seekParams.topMargin = dp(18);
         root.addView(seekBar, seekParams);
 
         LinearLayout times = new LinearLayout(this);
@@ -130,6 +151,7 @@ public final class PlayerActivity extends AppCompatActivity {
 
         LinearLayout controls = new LinearLayout(this);
         controls.setGravity(Gravity.CENTER);
+
         TextView previous = control("PREV");
         previous.setOnClickListener(v -> {
             if (controller != null) controller.seekToPreviousMediaItem();
@@ -147,17 +169,20 @@ public final class PlayerActivity extends AppCompatActivity {
             if (controller != null) controller.seekToNextMediaItem();
         });
         controls.addView(next, new LinearLayout.LayoutParams(0, dp(54), 1));
-        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(-1, dp(64));
-        controlsParams.topMargin = dp(16);
+
+        LinearLayout.LayoutParams controlsParams = new LinearLayout.LayoutParams(-1, dp(60));
+        controlsParams.topMargin = dp(12);
         root.addView(controls, controlsParams);
 
         LinearLayout extraControls = new LinearLayout(this);
         extraControls.setGravity(Gravity.CENTER);
+
         TextView back10 = control("−10 SEC");
         back10.setOnClickListener(v -> seekBy(-10_000));
         extraControls.addView(back10, new LinearLayout.LayoutParams(0, dp(42), 1));
 
         TextView shuffle = control("SHUFFLE OFF");
+        shuffle.setTag("shuffle");
         shuffle.setOnClickListener(v -> {
             if (controller != null) {
                 controller.setShuffleModeEnabled(!controller.getShuffleModeEnabled());
@@ -167,6 +192,7 @@ public final class PlayerActivity extends AppCompatActivity {
         extraControls.addView(shuffle, new LinearLayout.LayoutParams(0, dp(42), 1.2f));
 
         TextView repeat = control("REPEAT OFF");
+        repeat.setTag("repeat");
         repeat.setOnClickListener(v -> {
             if (controller != null) {
                 int mode = controller.getRepeatMode();
@@ -183,17 +209,16 @@ public final class PlayerActivity extends AppCompatActivity {
         TextView forward10 = control("+10 SEC");
         forward10.setOnClickListener(v -> seekBy(10_000));
         extraControls.addView(forward10, new LinearLayout.LayoutParams(0, dp(42), 1));
-        LinearLayout.LayoutParams extraParams = new LinearLayout.LayoutParams(-1, dp(48));
-        extraParams.topMargin = dp(4);
+
+        LinearLayout.LayoutParams extraParams = new LinearLayout.LayoutParams(-1, dp(46));
+        extraParams.topMargin = dp(2);
         root.addView(extraControls, extraParams);
-        shuffle.setTag("shuffle");
-        repeat.setTag("repeat");
 
         TextView footer = label("FEEL THE MUSIC", 9, 0xFF716D65, false);
         footer.setLetterSpacing(0.2f);
         footer.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, dp(36));
-        footerParams.topMargin = dp(18);
+        LinearLayout.LayoutParams footerParams = new LinearLayout.LayoutParams(-1, dp(30));
+        footerParams.topMargin = dp(12);
         root.addView(footer, footerParams);
 
         seekBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -213,6 +238,7 @@ public final class PlayerActivity extends AppCompatActivity {
                 updateProgress();
             }
         });
+
         setContentView(root);
     }
 
@@ -239,6 +265,66 @@ public final class PlayerActivity extends AppCompatActivity {
         if (metadata == null) return;
         if (metadata.title != null) title.setText(metadata.title);
         if (metadata.artist != null) artist.setText(metadata.artist);
+        showArtwork(metadata.artworkUri);
+    }
+
+    private void showArtwork(@Nullable Uri uri) {
+        if (uri == null) {
+            requestedArtwork = null;
+            artworkImage.setImageDrawable(null);
+            artworkImage.setVisibility(View.GONE);
+            artworkFallback.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        requestedArtwork = uri;
+        artworkImage.setVisibility(View.GONE);
+        artworkFallback.setVisibility(View.VISIBLE);
+
+        artworkExecutor.execute(() -> {
+            Bitmap bitmap = decodeArtwork(uri);
+            handler.post(() -> {
+                if (destroyed || !uri.equals(requestedArtwork)) {
+                    if (bitmap != null) bitmap.recycle();
+                    return;
+                }
+                if (bitmap == null) {
+                    artworkImage.setImageDrawable(null);
+                    artworkImage.setVisibility(View.GONE);
+                    artworkFallback.setVisibility(View.VISIBLE);
+                } else {
+                    artworkImage.setImageBitmap(bitmap);
+                    artworkImage.setVisibility(View.VISIBLE);
+                    artworkFallback.setVisibility(View.GONE);
+                }
+            });
+        });
+    }
+
+    private Bitmap decodeArtwork(Uri uri) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                if (stream == null) return null;
+                BitmapFactory.decodeStream(stream, null, bounds);
+            }
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+
+            int sample = 1;
+            while (bounds.outWidth / sample > 900 || bounds.outHeight / sample > 900) {
+                sample *= 2;
+            }
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            options.inPreferredConfig = Bitmap.Config.RGB_565;
+
+            try (InputStream stream = getContentResolver().openInputStream(uri)) {
+                return stream == null ? null : BitmapFactory.decodeStream(stream, null, options);
+            }
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private void togglePlayback() {
@@ -257,8 +343,8 @@ public final class PlayerActivity extends AppCompatActivity {
 
     private void updateModeLabels() {
         if (controller == null) return;
-        View shuffle = findControl("shuffle");
-        View repeat = findControl("repeat");
+        View shuffle = getWindow().getDecorView().findViewWithTag("shuffle");
+        View repeat = getWindow().getDecorView().findViewWithTag("repeat");
         if (shuffle instanceof TextView) {
             ((TextView) shuffle).setText(controller.getShuffleModeEnabled()
                     ? "SHUFFLE ON" : "SHUFFLE OFF");
@@ -269,11 +355,6 @@ public final class PlayerActivity extends AppCompatActivity {
                     ? "REPEAT ONE" : mode == Player.REPEAT_MODE_ALL
                     ? "REPEAT ALL" : "REPEAT OFF");
         }
-    }
-
-    private View findControl(String tag) {
-        if (getWindow() == null || getWindow().getDecorView() == null) return null;
-        return getWindow().getDecorView().findViewWithTag(tag);
     }
 
     private void updateProgress() {
@@ -324,6 +405,7 @@ public final class PlayerActivity extends AppCompatActivity {
     @Override protected void onDestroy() {
         destroyed = true;
         handler.removeCallbacksAndMessages(null);
+        artworkExecutor.shutdownNow();
         if (controller != null) controller.removeListener(playerListener);
         if (controllerFuture != null) MediaController.releaseFuture(controllerFuture);
         super.onDestroy();

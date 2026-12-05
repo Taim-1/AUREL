@@ -73,6 +73,19 @@ public final class PlaylistStore extends SQLiteOpenHelper {
         } finally { db.endTransaction(); }
     }
 
+    public boolean rename(long playlistId, String rawName) {
+        String name = rawName == null ? "" : rawName.trim();
+        if (playlistId <= 0L || name.isEmpty()) return false;
+        ContentValues values = new ContentValues();
+        values.put("name", name);
+        try {
+            return getWritableDatabase().update("playlists", values, "_id=?",
+                    new String[]{Long.toString(playlistId)}) > 0;
+        } catch (android.database.sqlite.SQLiteConstraintException ignored) {
+            return false;
+        }
+    }
+
     public List<Playlist> getAll() {
         List<Playlist> result = new ArrayList<>();
         try (Cursor c = getReadableDatabase().query("playlists",
