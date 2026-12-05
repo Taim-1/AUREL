@@ -8,6 +8,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -40,6 +42,7 @@ public final class MainActivity extends AppCompatActivity {
     private static final int REQUEST_AUDIO = 410;
 
     private final List<MusicTrack> tracks = new ArrayList<>();
+    private final List<MusicTrack> visibleTracks = new ArrayList<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService libraryExecutor = Executors.newSingleThreadExecutor();
 
@@ -47,6 +50,7 @@ public final class MainActivity extends AppCompatActivity {
     private PlaylistStore playlistStore;
     private ProgressBar progress;
     private TextView status;
+    private EditText searchInput;
     private boolean destroyed;
     private int scanGeneration;
 
@@ -102,18 +106,38 @@ public final class MainActivity extends AppCompatActivity {
         statusParams.bottomMargin = dp(6);
         root.addView(status, statusParams);
 
+        searchInput = new EditText(this);
+        searchInput.setSingleLine(true);
+        searchInput.setTextColor(0xFFF0EDE7);
+        searchInput.setHintTextColor(0xFF777168);
+        searchInput.setHint("Search songs, artists, albums");
+        searchInput.setTextSize(13);
+        searchInput.setPadding(dp(14), dp(10), dp(14), dp(10));
+        searchInput.setBackgroundColor(0xFF171719);
+        LinearLayout.LayoutParams searchParams =
+                new LinearLayout.LayoutParams(-1, dp(46));
+        searchParams.topMargin = dp(12);
+        root.addView(searchInput, searchParams);
+
         ListView list = new ListView(this);
         list.setDivider(null);
         list.setBackgroundColor(0xFF090A0C);
         list.setCacheColorHint(0xFF090A0C);
-        adapter = new TrackAdapter(this, tracks);
+        adapter = new TrackAdapter(this, visibleTracks);
         list.setAdapter(adapter);
+        searchInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                filterTracks(s == null ? "" : s.toString());
+            }
+            @Override public void afterTextChanged(Editable s) { }
+        });
         list.setOnItemClickListener((parent, view, position, id) -> {
-            if (position >= 0 && position < tracks.size()) play(tracks.get(position));
+            if (position >= 0 && position < visibleTracks.size()) play(visibleTracks.get(position));
         });
         list.setOnItemLongClickListener((parent, view, position, id) -> {
-            if (position >= 0 && position < tracks.size()) {
-                showAddToPlaylist(tracks.get(position));
+            if (position >= 0 && position < visibleTracks.size()) {
+                showAddToPlaylist(visibleTracks.get(position));
                 return true;
             }
             return false;
@@ -148,7 +172,7 @@ public final class MainActivity extends AppCompatActivity {
                 if (destroyed || generation != scanGeneration) return;
                 tracks.clear();
                 tracks.addAll(result);
-                adapter.notifyDataSetChanged();
+                filterTracks(searchInput == null ? "" : searchInput.getText().toString());
                 progress.setVisibility(View.GONE);
                 status.setText(result.isEmpty()
                         ? "No music found. Add audio files and refresh."
@@ -156,6 +180,19 @@ public final class MainActivity extends AppCompatActivity {
                         ? " track in your library" : " tracks in your library"));
             });
         });
+    }
+
+    private void filterTracks(String query) {
+        String needle = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
+        visibleTracks.clear();
+        for (MusicTrack track : tracks) {
+            if (needle.isEmpty() || track.title.toLowerCase(java.util.Locale.ROOT).contains(needle)
+                    || track.artist.toLowerCase(java.util.Locale.ROOT).contains(needle)
+                    || track.album.toLowerCase(java.util.Locale.ROOT).contains(needle)) {
+                visibleTracks.add(track);
+            }
+        }
+        if (adapter != null) adapter.notifyDataSetChanged();
     }
 
     private void showPlaylists() {
