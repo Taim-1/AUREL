@@ -596,7 +596,7 @@ class _CollectionScreen extends StatelessWidget {
     final firstTrack = collection.tracks.first;
 
     return Scaffold(
-      backgroundColor: app.theme.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: Text(collection.name)),
       body: CustomScrollView(
         slivers: [
@@ -1088,7 +1088,7 @@ class _PlaylistList extends StatelessWidget {
             color: app.theme.surface,
             child: ListTile(
               leading: CircleAvatar(
-                backgroundColor: app.theme.background,
+                backgroundColor: Colors.transparent,
                 child: Icon(Icons.queue_music, color: app.theme.accent),
               ),
               title: Text(entry.key),
@@ -1112,7 +1112,7 @@ class PlaylistScreen extends StatelessWidget {
     final app = context.watch<AurelController>();
     final tracks = app.tracksForPlaylist(name);
     return Scaffold(
-      backgroundColor: app.theme.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(name),
         actions: [
@@ -1181,7 +1181,7 @@ class _SettingsScreen extends StatelessWidget {
         const SizedBox(height: 10),
         if (app.selectedTheme == 'custom')
           Card(color: palette.surface, child: ListTile(
-            leading: CircleAvatar(backgroundColor: palette.background, child: Icon(Icons.auto_awesome, color: palette.accent)),
+            leading: CircleAvatar(backgroundColor: Colors.transparent, child: Icon(Icons.auto_awesome, color: palette.accent)),
             title: const Text('Wallpaper Colors'),
             subtitle: const Text('The interface palette is matched to your photo'),
             trailing: Icon(Icons.check_circle, color: palette.accent),
@@ -1314,7 +1314,7 @@ class NowPlayingScreen extends StatelessWidget {
     }
 
     return Scaffold(
-      backgroundColor: palette.background,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('NOW PLAYING', style: TextStyle(
           fontSize: 12, letterSpacing: 2,
