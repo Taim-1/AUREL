@@ -16,6 +16,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.EditText;
+import android.widget.ImageView;
 
 import androidx.appcompat.app.AlertDialog;
 import android.widget.ListView;
@@ -84,13 +85,32 @@ public final class MainActivity extends AppCompatActivity {
         root.setPadding(dp(22), dp(28), dp(22), dp(10));
         root.setBackgroundColor(0xFF090A0C);
 
-        TextView brand = label("AUREL", 30, appearanceStore.getAccentColor(), true);
-        brand.setLetterSpacing(0.18f);
-        root.addView(brand);
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setOrientation(LinearLayout.HORIZONTAL);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView tagline = label("FEEL THE MUSIC", 10, 0xFF8F8A80, false);
-        tagline.setLetterSpacing(0.24f);
-        root.addView(tagline);
+        ImageView brandMark = new ImageView(this);
+        brandMark.setImageResource(R.drawable.aurel_mark);
+        brandRow.addView(brandMark, new LinearLayout.LayoutParams(dp(54), dp(54)));
+
+        LinearLayout brandText = new LinearLayout(this);
+        brandText.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams brandTextParams =
+                new LinearLayout.LayoutParams(-1, -2);
+        brandTextParams.leftMargin = dp(10);
+        brandRow.addView(brandText, brandTextParams);
+
+        TextView brand = label("AUREL", 27, appearanceStore.getAccentColor(), true);
+        brand.setLetterSpacing(0.20f);
+        brandText.addView(brand);
+
+        TextView tagline = label("FEEL THE MUSIC", 9, 0xFF8F8A80, false);
+        tagline.setLetterSpacing(0.22f);
+        LinearLayout.LayoutParams taglineParams =
+                new LinearLayout.LayoutParams(-1, -2);
+        taglineParams.topMargin = dp(2);
+        brandText.addView(tagline, taglineParams);
+        root.addView(brandRow);
 
         LinearLayout section = new LinearLayout(this);
         section.setGravity(Gravity.CENTER_VERTICAL);

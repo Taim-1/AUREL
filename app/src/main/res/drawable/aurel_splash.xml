@@ -5,5 +5,5 @@
         android:width="112dp"
         android:height="112dp"
         android:gravity="center"
-        android:drawable="@drawable/ic_launcher_legacy" />
+        android:drawable="@drawable/aurel_mark" />
 </layer-list>
