@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:on_audio_query/on_audio_query.dart';
 
 import '../../app/aurel_theme.dart';
+import '../../app/providers.dart';
 import 'music_library_controller.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
@@ -101,7 +102,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: const Icon(Icons.more_horiz_rounded),
-                onTap: () {},
+                onTap: () async {
+                  await ref.read(audioHandlerProvider).playSongs(songs, index);
+                },
               );
             },
           );

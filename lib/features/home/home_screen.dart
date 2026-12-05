@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/aurel_theme.dart';
+import '../library/library_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -129,7 +130,13 @@ class HomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 18),
                         FilledButton.icon(
-                          onPressed: () {},
+                          onPressed: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder: (_) => const LibraryScreen(),
+                              ),
+                            );
+                          },
                           icon: const Icon(Icons.folder_open_rounded),
                           label: const Text('Scan music library'),
                           style: FilledButton.styleFrom(
