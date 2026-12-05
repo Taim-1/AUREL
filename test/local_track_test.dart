@@ -18,8 +18,6 @@ void main() {
     expect(track.album, 'Unknown album');
     expect(track.durationMs, 180000);
   });
-}
-
 
   test('groups artists without case-sensitive duplicates', () {
     final tracks = [
@@ -29,7 +27,10 @@ void main() {
     ];
 
     final collections = groupTracksByArtist(tracks);
-    expect(collections.map((item) => item.name), ['Mira', 'The Aures']);
+    expect(
+      collections.map((item) => item.name).toList(),
+      ['Mira', 'The Aures'],
+    );
     expect(collections.last.tracks, hasLength(2));
     expect(collections.last.subtitle, '2 songs');
   });
@@ -43,8 +44,10 @@ void main() {
 
     final collections = groupTracksByAlbum(tracks);
     expect(collections, hasLength(2));
-    expect(collections.map((item) => item.subtitle).toSet(),
-        {'Artist A', 'Artist B'});
+    expect(
+      collections.map((item) => item.subtitle).toSet(),
+      {'Artist A', 'Artist B'},
+    );
     expect(collections.first.tracks, hasLength(2));
   });
 }
