@@ -2,6 +2,7 @@ package com.aurel.aurel;
 
 import android.Manifest;
 import android.content.Intent;
+import android.net.Uri;
 import android.text.InputType;
 import android.content.pm.PackageManager;
 import android.os.Build;
