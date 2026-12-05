@@ -80,8 +80,13 @@ public final class AppearanceStore {
     }
 
     public void applyWallpaper(View target, Executor executor, Handler handler) {
+        if (target == null) return;
         Uri uri = getWallpaperUri();
-        if (uri == null || target == null || executor == null || handler == null) return;
+        if (uri == null) {
+            target.setBackgroundColor(0xFF090A0C);
+            return;
+        }
+        if (executor == null || handler == null) return;
 
         executor.execute(() -> {
             Bitmap bitmap = decode(uri, 1440);

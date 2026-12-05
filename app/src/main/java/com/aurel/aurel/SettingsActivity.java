@@ -85,7 +85,7 @@ public final class SettingsActivity extends AppCompatActivity {
         setContentView(scroll);
     }
 
-    private TextView option(String title, String subtitle, int color, Runnable action) {
+    private LinearLayout option(String title, String subtitle, int color, Runnable action) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(12), dp(16), dp(12));
@@ -103,19 +103,8 @@ public final class SettingsActivity extends AppCompatActivity {
         params.bottomMargin = dp(8);
         card.setLayoutParams(params);
         card.setOnClickListener(v -> action.run());
-        return wrapCard(card);
+        return card;
     }
-
-    private TextView wrapCard(LinearLayout card) {
-        // Keep the option surface itself clickable while returning a convenient view type.
-        TextView proxy = new TextView(this);
-        proxy.setVisibility(android.view.View.GONE);
-        card.setTag("appearance-option");
-        optionContainer.addView(card);
-        return proxy;
-    }
-
-    private final LinearLayout optionContainer = new LinearLayout(this);
 
     private void chooseAccent(int color) {
         appearance.setAccentColor(color);
