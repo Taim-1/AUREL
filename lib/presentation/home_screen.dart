@@ -1330,8 +1330,8 @@ class PlaylistScreen extends StatelessWidget {
                   Navigator.pop(context);
                 }
               } else if (action == 'delete') {
-                await _confirmDeletePlaylist(context, app, name);
-                if (context.mounted && Navigator.canPop(context)) {
+                final deleted = await _confirmDeletePlaylist(context, app, name);
+                if (deleted && context.mounted && Navigator.canPop(context)) {
                   Navigator.pop(context);
                 }
               }
