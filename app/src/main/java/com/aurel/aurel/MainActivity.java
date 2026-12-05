@@ -218,7 +218,8 @@ public final class MainActivity extends AppCompatActivity {
                             .setTitle(selected.name)
                             .setMessage(playlistStore.getTrackUris(selected.id).size()
                                     + " tracks saved on this device.")
-                            .setPositiveButton("OK", null)
+                            .setPositiveButton("PLAY", (d, w) -> playPlaylist(selected))
+                            .setNegativeButton("CLOSE", null)
                             .show();
                 })
                 .setNeutralButton("NEW PLAYLIST", (dialog, which) -> showCreatePlaylist())
@@ -286,7 +287,44 @@ public final class MainActivity extends AppCompatActivity {
         service.putExtra(PlaybackService.EXTRA_TITLE, track.title);
         service.putExtra(PlaybackService.EXTRA_ARTIST, track.artist);
         service.putExtra(PlaybackService.EXTRA_ALBUM, track.album);
+        launchPlayer(service);
+    }
 
+    private void playPlaylist(PlaylistStore.Playlist playlist) {
+        List<String> savedUris = playlistStore.getTrackUris(playlist.id);
+        ArrayList<String> uris = new ArrayList<>();
+        ArrayList<String> titles = new ArrayList<>();
+        ArrayList<String> artists = new ArrayList<>();
+        ArrayList<String> albums = new ArrayList<>();
+
+        for (String savedUri : savedUris) {
+            for (MusicTrack track : tracks) {
+                if (track.uri.toString().equals(savedUri)) {
+                    uris.add(savedUri);
+                    titles.add(track.title);
+                    artists.add(track.artist);
+                    albums.add(track.album);
+                    break;
+                }
+            }
+        }
+
+        if (uris.isEmpty()) {
+            Toast.makeText(this, "No available tracks in this playlist. Refresh your library.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        Intent service = new Intent(this, PlaybackService.class);
+        service.setAction(PlaybackService.ACTION_PLAY_QUEUE);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_URIS, uris);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_TITLES, titles);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_ARTISTS, artists);
+        service.putStringArrayListExtra(PlaybackService.EXTRA_ALBUMS, albums);
+        launchPlayer(service);
+    }
+
+    private void launchPlayer(Intent service) {
         try {
             ContextCompat.startForegroundService(this, service);
             startActivity(new Intent(this, PlayerActivity.class));
