@@ -456,6 +456,7 @@ class _HomeScreenState extends State<HomeScreen> {
           controller: input,
           autofocus: true,
           textCapitalization: TextCapitalization.sentences,
+          maxLength: 48,
           decoration: const InputDecoration(hintText: 'Playlist name'),
         ),
         actions: [
@@ -935,7 +936,12 @@ class _Artwork extends StatelessWidget {
                   future: app.getArtwork(track.artworkUri),
                   builder: (context, snapshot) => snapshot.data == null
                       ? const Icon(Icons.music_note_rounded, color: Colors.white38)
-                      : Image.memory(snapshot.data!, fit: BoxFit.cover),
+                      : Image.memory(
+                          snapshot.data!,
+                          fit: BoxFit.cover,
+                          cacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+                          cacheHeight: (size * MediaQuery.devicePixelRatioOf(context)).round(),
+                        ),
                 ),
         ),
       ),
@@ -1898,7 +1904,12 @@ class _LargeArtwork extends StatelessWidget {
               color: app.theme.surface,
               child: Icon(Icons.music_note, size: 100, color: app.theme.accent),
             )
-          : Image.memory(snapshot.data!, fit: BoxFit.cover),
+          : Image.memory(
+              snapshot.data!,
+              fit: BoxFit.cover,
+              cacheWidth: (340 * MediaQuery.devicePixelRatioOf(context)).round(),
+              cacheHeight: (340 * MediaQuery.devicePixelRatioOf(context)).round(),
+            ),
     );
   }
 }
