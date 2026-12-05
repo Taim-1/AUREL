@@ -1064,42 +1064,225 @@ class _PlaylistList extends StatelessWidget {
     final app = context.watch<AurelController>();
     if (app.playlists.isEmpty) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.queue_music, size: 62, color: app.theme.accent),
-            const SizedBox(height: 14),
-            const Text('Create your first playlist'),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add),
-              label: const Text('New playlist'),
-            ),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 82,
+                height: 82,
+                decoration: BoxDecoration(
+                  color: app.theme.surface,
+                  borderRadius: BorderRadius.circular(23),
+                  border: Border.all(
+                    color: app.theme.accent.withValues(alpha: 0.24),
+                  ),
+                ),
+                child: Icon(
+                  Icons.queue_music_rounded,
+                  size: 38,
+                  color: app.theme.accent,
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text(
+                'Your playlists',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 7),
+              const Text(
+                'Bring your favourite songs together in one place.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white60, height: 1.45),
+              ),
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                onPressed: onCreate,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Create playlist'),
+              ),
+            ],
+          ),
         ),
       );
     }
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-      children: [
-        for (final entry in app.playlists.entries)
-          Card(
-            color: app.theme.surface,
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: Colors.transparent,
-                child: Icon(Icons.queue_music, color: app.theme.accent),
+
+    final names = app.playlists.keys.toList(growable: false);
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(18, 2, 18, 24),
+      itemCount: names.length,
+      separatorBuilder: (_, _) => const SizedBox(height: 5),
+      itemBuilder: (context, index) {
+        final name = names[index];
+        final tracks = app.tracksForPlaylist(name);
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(17),
+            onTap: () => onOpen(name),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 7),
+              child: Row(
+                children: [
+                  if (tracks.isNotEmpty)
+                    _Artwork(track: tracks.first, size: 58)
+                  else
+                    Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        color: app.theme.surface,
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(
+                          color: app.theme.accent.withValues(alpha: 0.14),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.queue_music_rounded,
+                        color: app.theme.accent,
+                        size: 27,
+                      ),
+                    ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w650,
+                            fontSize: 15,
+                          ),
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          '${tracks.length} ${tracks.length == 1 ? 'song' : 'songs'}',
+                          style: const TextStyle(
+                            color: Colors.white54,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    tooltip: 'Playlist options',
+                    icon: const Icon(Icons.more_horiz_rounded),
+                    onSelected: (action) async {
+                      if (action == 'rename') {
+                        await _renamePlaylist(context, app, name);
+                      } else if (action == 'delete') {
+                        await _confirmDeletePlaylist(context, app, name);
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: 'rename',
+                        child: Row(
+                          children: [
+                            Icon(Icons.edit_outlined, size: 19),
+                            SizedBox(width: 10),
+                            Text('Rename'),
+                          ],
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(Icons.delete_outline, size: 19),
+                            SizedBox(width: 10),
+                            Text('Delete playlist'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: Colors.white38,
+                    size: 20,
+                  ),
+                ],
               ),
-              title: Text(entry.key),
-              subtitle: Text('${app.tracksForPlaylist(entry.key).length} songs'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => onOpen(entry.key),
             ),
           ),
-      ],
+        );
+      },
     );
   }
+}
+
+Future<bool> _renamePlaylist(
+  BuildContext context,
+  AurelController app,
+  String oldName,
+) async {
+  final input = TextEditingController(text: oldName);
+  final value = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Rename playlist'),
+      content: TextField(
+        controller: input,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        maxLength: 48,
+        decoration: const InputDecoration(hintText: 'Playlist name'),
+        onSubmitted: (value) => Navigator.pop(dialogContext, value),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, input.text),
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
+  input.dispose();
+  if (value == null || !context.mounted) return false;
+  final renamed = await app.renamePlaylist(oldName, value);
+  if (!renamed && context.mounted) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('That playlist name is already in use.')),
+    );
+  }
+  return renamed;
+}
+
+Future<void> _confirmDeletePlaylist(
+  BuildContext context,
+  AurelController app,
+  String name,
+) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Delete playlist?'),
+      content: Text(
+        'Remove "$name" from your playlists? Your music files will stay on your phone.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Delete'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) await app.deletePlaylist(name);
 }
 
 class PlaylistScreen extends StatelessWidget {
@@ -1111,58 +1294,227 @@ class PlaylistScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final app = context.watch<AurelController>();
     final tracks = app.tracksForPlaylist(name);
+    final palette = app.theme;
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: Text(name),
         actions: [
-          IconButton(
-            tooltip: 'Delete playlist',
-            onPressed: () async {
-              final confirmed = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('Delete playlist?'),
-                  content: Text('Remove "$name" from your playlists? The music files will not be deleted.'),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancel'),
-                    ),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Delete'),
-                    ),
-                  ],
-                ),
-              );
-              if (confirmed == true && context.mounted) {
-                await app.deletePlaylist(name);
-                if (context.mounted) Navigator.pop(context);
+          PopupMenuButton<String>(
+            tooltip: 'Playlist options',
+            onSelected: (action) async {
+              if (action == 'rename') {
+                final renamed = await _renamePlaylist(context, app, name);
+                if (renamed && context.mounted && Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                }
+              } else if (action == 'delete') {
+                await _confirmDeletePlaylist(context, app, name);
+                if (context.mounted && Navigator.canPop(context)) {
+                  Navigator.pop(context);
+                }
               }
             },
-            icon: const Icon(Icons.delete_outline),
+            itemBuilder: (context) => const [
+              PopupMenuItem(
+                value: 'rename',
+                child: Row(
+                  children: [
+                    Icon(Icons.edit_outlined, size: 19),
+                    SizedBox(width: 10),
+                    Text('Rename'),
+                  ],
+                ),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: Row(
+                  children: [
+                    Icon(Icons.delete_outline, size: 19),
+                    SizedBox(width: 10),
+                    Text('Delete playlist'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ],
       ),
-      body: tracks.isEmpty
-          ? const Center(child: Text('This playlist has no available songs.'))
-          : ListView.builder(
-              itemCount: tracks.length,
-              itemBuilder: (context, index) {
-                final track = tracks[index];
-                return _TrackTile(
-                  track: track,
-                  playing: app.currentTrack?.id == track.id,
-                  liked: app.favorites.contains(track.id),
-                  onPlay: () => app.playTrack(track, source: tracks),
-                  onLike: () => app.toggleFavorite(track),
-                  onMore: () => app.removeFromPlaylist(name, track),
-                );
-              },
-            ),
+      body: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 26),
+        itemCount: tracks.length + 1,
+        separatorBuilder: (_, index) =>
+            index == 0 ? const SizedBox(height: 18) : const SizedBox(height: 2),
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return Column(
+              children: [
+                Row(
+                  children: [
+                    if (tracks.isNotEmpty)
+                      _Artwork(track: tracks.first, size: 86)
+                    else
+                      Container(
+                        width: 86,
+                        height: 86,
+                        decoration: BoxDecoration(
+                          color: palette.surface,
+                          borderRadius: BorderRadius.circular(19),
+                        ),
+                        child: Icon(
+                          Icons.queue_music_rounded,
+                          size: 38,
+                          color: palette.accent,
+                        ),
+                      ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            '${tracks.length} ${tracks.length == 1 ? 'song' : 'songs'}',
+                            style: TextStyle(
+                              color: palette.secondary,
+                              fontSize: 12,
+                            ),
+                          ),
+                          if (tracks.isEmpty) ...[
+                            const SizedBox(height: 5),
+                            const Text(
+                              'Add songs from your music library.',
+                              style: TextStyle(
+                                color: Colors.white54,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (tracks.isNotEmpty) ...[
+                  const SizedBox(height: 19),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: () async {
+                            await app.setShuffle(false);
+                            await app.playTrack(tracks.first, source: tracks);
+                          },
+                          icon: const Icon(Icons.play_arrow_rounded),
+                          label: const Text('Play all'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            await app.setShuffle(true);
+                            await app.playTrack(tracks.first, source: tracks);
+                          },
+                          icon: const Icon(Icons.shuffle_rounded),
+                          label: const Text('Shuffle'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: palette.secondary,
+                            side: BorderSide(
+                              color: palette.accent.withValues(alpha: 0.35),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(15),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 7),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      'TRACKS',
+                      style: TextStyle(
+                        color: palette.accent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.7,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            );
+          }
+
+          final track = tracks[index - 1];
+          return _TrackTile(
+            track: track,
+            playing: app.currentTrack?.id == track.id,
+            liked: app.favorites.contains(track.id),
+            onPlay: () => app.playTrack(track, source: tracks),
+            onLike: () => app.toggleFavorite(track),
+            onMore: () => _showPlaylistTrackOptions(context, app, name, track),
+          );
+        },
+      ),
     );
   }
+}
+
+Future<void> _showPlaylistTrackOptions(
+  BuildContext context,
+  AurelController app,
+  String playlistName,
+  LocalTrack track,
+) async {
+  await showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: app.theme.surface,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      child: Wrap(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.play_arrow_rounded),
+            title: const Text('Play now'),
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              final source = app.tracksForPlaylist(playlistName);
+              await app.playTrack(track, source: source);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.playlist_play_rounded),
+            title: const Text('Play next'),
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              await app.playNext(track);
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.remove_circle_outline),
+            title: const Text('Remove from this playlist'),
+            onTap: () async {
+              Navigator.pop(sheetContext);
+              await app.removeFromPlaylist(playlistName, track);
+            },
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 class _SettingsScreen extends StatelessWidget {
