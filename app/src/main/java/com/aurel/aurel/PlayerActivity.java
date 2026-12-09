@@ -294,6 +294,15 @@ public final class PlayerActivity extends AppCompatActivity {
 
         root.addView(actionRow, new LinearLayout.LayoutParams(-1, dp(42)));
 
+        TextView sourcesButton = control("FIND THIS TRACK ONLINE");
+        sourcesButton.setTextColor(appearanceStore.getAccentColor());
+        sourcesButton.setTextSize(10);
+        sourcesButton.setOnClickListener(v -> openStreamingSources());
+        LinearLayout.LayoutParams sourcesParams =
+                new LinearLayout.LayoutParams(-1, dp(34));
+        sourcesParams.topMargin = dp(4);
+        root.addView(sourcesButton, sourcesParams);
+
         TextView lyricsButton = control("OPEN LYRICS");
         lyricsButton.setTextColor(appearanceStore.getAccentColor());
         lyricsButton.setTextSize(10);
@@ -508,6 +517,23 @@ public final class PlayerActivity extends AppCompatActivity {
                 }
             });
         });
+    }
+
+    private void openStreamingSources() {
+        if (controller == null || controller.getCurrentMediaItem() == null) {
+            android.widget.Toast.makeText(this, "Play a song first.",
+                    android.widget.Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        MediaMetadata metadata = controller.getCurrentMediaItem().mediaMetadata;
+        String query = com.aurel.aurel.services.StreamingLinks.trackSearchQuery(
+                metadata.title == null ? "" : metadata.title.toString(),
+                metadata.artist == null ? "" : metadata.artist.toString());
+
+        Intent request = new Intent(this, StreamingServicesActivity.class);
+        request.putExtra(StreamingServicesActivity.EXTRA_INITIAL_QUERY, query);
+        startActivity(request);
     }
 
     private void openLyrics() {
