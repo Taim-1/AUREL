@@ -4,9 +4,9 @@ AUREL is a native offline Android music player built with Java 17 and C++17.
 
 ## Platform and build
 - Minimum Android version: Android 7.0 (API 24).
-- Compiles and targets Android 16 (API 36), the current stable Android platform.
+- Compiles against Android 17 (API 37), the latest stable Android release. The target SDK remains API 36 until Android 17 behavior changes are validated on physical devices.
 - Android Gradle Plugin 9.5.0 with Gradle 9.6.0 and Java 17.
-- AndroidX Media3 for playback, media sessions, and Android system media controls.
+- AndroidX Media3 1.11.1 for playback, media sessions, and Android system media controls; AppCompat 1.8.0 and Core 1.19.1.
 - Android NDK 28.2 and CMake 3.22.1 for native PCM audio analysis.
 - No Kotlin, Dart, or Flutter source code.
 
