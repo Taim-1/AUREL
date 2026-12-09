@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace 'com.aurel.aurel'
-    compileSdk 36
+    compileSdk 37
 
     defaultConfig {
         applicationId 'com.aurel.aurel'
@@ -53,11 +53,11 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.appcompat:appcompat:1.7.0'
-    implementation 'androidx.core:core:1.15.0'
-    implementation 'androidx.media3:media3-exoplayer:1.5.1'
-    implementation 'androidx.media3:media3-session:1.5.1'
-    implementation 'androidx.media3:media3-common:1.5.1'
+    implementation 'androidx.appcompat:appcompat:1.8.0'
+    implementation 'androidx.core:core:1.19.1'
+    implementation 'androidx.media3:media3-exoplayer:1.11.1'
+    implementation 'androidx.media3:media3-session:1.11.1'
+    implementation 'androidx.media3:media3-common:1.11.1'
 
     testImplementation 'junit:junit:4.13.2'
 }
