@@ -17,6 +17,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.aurel.aurel.data.AppearanceStore;
@@ -145,7 +146,15 @@ public final class StreamingServicesActivity extends AppCompatActivity {
 
         searchInput.setOnEditorActionListener((view, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                openSpotify();
+                new AlertDialog.Builder(this)
+                        .setTitle("SEARCH MUSIC ON")
+                        .setItems(new String[] { "SPOTIFY", "SOUNDCLOUD" },
+                                (dialog, selected) -> {
+                                    if (selected == 0) openSpotify();
+                                    else if (selected == 1) openSoundCloud();
+                                })
+                        .setNegativeButton("CANCEL", null)
+                        .show();
                 return true;
             }
             return false;
