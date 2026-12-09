@@ -58,6 +58,7 @@ public final class MainActivity extends AppCompatActivity {
     private final List<MusicTrack> visibleTracks = new ArrayList<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService libraryExecutor = Executors.newSingleThreadExecutor();
+    private boolean destroyed;
     private ContentObserver mediaObserver;
     private final Runnable delayedMediaRefresh = () -> {
         if (!destroyed && hasPermission()) loadLibrary();
@@ -70,7 +71,6 @@ public final class MainActivity extends AppCompatActivity {
     private ProgressBar progress;
     private TextView status;
     private EditText searchInput;
-    private boolean destroyed;
     private int scanGeneration;
     private int playbackRequestId;
     private View rootView;
