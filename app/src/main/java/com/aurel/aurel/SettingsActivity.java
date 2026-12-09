@@ -74,6 +74,17 @@ public final class SettingsActivity extends AppCompatActivity {
         root.addView(option("RESET BACKGROUND", "Return to the original charcoal surface",
                 0xFF969188, this::resetWallpaper));
 
+        TextView servicesTitle = label("MUSIC SERVICES", 10,
+                appearance.getAccentColor(), true);
+        LinearLayout.LayoutParams servicesParams =
+                new LinearLayout.LayoutParams(-1, dp(42));
+        servicesParams.topMargin = dp(26);
+        root.addView(servicesTitle, servicesParams);
+        root.addView(option("EXPLORE SPOTIFY & SOUNDCLOUD",
+                "Search music in the official service apps or websites.",
+                appearance.getAccentColor(), () -> startActivity(
+                        new Intent(this, StreamingServicesActivity.class))));
+
         TextView note = label("Your image and appearance settings stay on this device.",
                 11, 0xFF777168, false);
         LinearLayout.LayoutParams noteParams = new LinearLayout.LayoutParams(-1, -2);
