@@ -395,6 +395,8 @@ public final class MainActivity extends AppCompatActivity {
             Set<String> loadedUris = new HashSet<>();
             boolean succeeded = true;
             try {
+                // Preserve the default Favorites list without blocking the UI thread.
+                ensureFavoritesPlaylist();
                 for (PlaylistStore.Playlist playlist : playlistStore.getAll()) {
                     if ("Favorites".equalsIgnoreCase(playlist.name)) {
                         loadedUris.addAll(playlistStore.getTrackUris(playlist.id));
