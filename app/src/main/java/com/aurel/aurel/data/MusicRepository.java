@@ -92,5 +92,5 @@ public final class MusicRepository {
 
     private static String value(Cursor cursor, int index) {
         return index >= 0 && !cursor.isNull(index) ? cursor.getString(index) : "";
-}
+    }
 }
