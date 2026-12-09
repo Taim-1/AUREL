@@ -10,7 +10,6 @@ import android.provider.MediaStore;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 
 /** Reads indexed music. It never imports, moves, or copies files. */
@@ -71,7 +70,7 @@ public final class MusicRepository {
                 String title = value(cursor, titleColumn);
                 String fileName = value(cursor, nameColumn);
                 String path = value(cursor, pathColumn);
-                if (isLikelyRecording(title, fileName, path)) continue;
+                if (AudioFileClassifier.isLikelyRecording(title, fileName, path)) continue;
 
                 long albumId = albumIdColumn >= 0 && !cursor.isNull(albumIdColumn)
                         ? cursor.getLong(albumIdColumn) : -1L;
@@ -93,24 +92,4 @@ public final class MusicRepository {
 
     private static String value(Cursor cursor, int index) {
         return index >= 0 && !cursor.isNull(index) ? cursor.getString(index) : "";
-    }
-
-    private static boolean isLikelyRecording(String title, String fileName, String path) {
-        String text = (title + " " + fileName + " " + path)
-                .toLowerCase(Locale.ROOT)
-                .replace('_', ' ')
-                .replace('-', ' ');
-
-        String[] blocked = {
-                "voice recorder", "voice recording", "voice note", "voice message",
-                "audio recording", "call recording", "call recorder", "screen recording",
-                "screen recorder", "sound recorder", "recordings/", "/recordings",
-                "voice notes", "whatsapp voice", "telegram voice", "alarms/",
-                "notifications/", "ringtones/"
-        };
-        for (String token : blocked) {
-            if (text.contains(token)) return true;
-        }
-        return false;
-    }
 }
