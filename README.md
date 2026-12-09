@@ -23,6 +23,12 @@ AUREL is a native offline Android music player built with Java 17 and C++17.
 - Ribbon-style AUREL mark used by the launcher, splash screen, and library header.
 - Harmony visualizer integrated into the seek line. A Media3 PCM audio processor samples PCM16 without changing the audio stream; C++ computes RMS and peak values through JNI.
 
+## Optional streaming-service handoff
+- The Sources screen opens official Spotify and SoundCloud searches, using the provider app when Android resolves the official link and otherwise the provider website.
+- This is an external handoff, not native in-app streaming, account linking, or playlist import. Provider playback and sign-in stay in the provider's own app or website.
+- AUREL does not download, cache, proxy, or combine provider audio with the local library. Local playback and offline playlists remain independent.
+- Deeper Spotify App Remote or SoundCloud API features require provider-side application registration, credentials, user consent, and compliance with each provider's current approval and platform rules. No provider secrets are stored in this repository.
+
 ## Limitations and validation
 - Song-versus-recording classification is heuristic; media metadata and filename/path filters cannot classify every file perfectly.
 - Lyrics currently require a user-selected local timestamped LRC file. Automatic extraction of embedded lyrics is not implemented.
