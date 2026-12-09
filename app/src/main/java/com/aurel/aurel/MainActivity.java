@@ -2,7 +2,9 @@ package com.aurel.aurel;
 
 import android.Manifest;
 import android.content.Intent;
+import android.database.ContentObserver;
 import android.net.Uri;
+import android.provider.MediaStore;
 import android.text.InputType;
 import android.content.pm.PackageManager;
 import android.os.Build;
@@ -56,6 +58,10 @@ public final class MainActivity extends AppCompatActivity {
     private final List<MusicTrack> visibleTracks = new ArrayList<>();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final ExecutorService libraryExecutor = Executors.newSingleThreadExecutor();
+    private ContentObserver mediaObserver;
+    private final Runnable delayedMediaRefresh = () -> {
+        if (!destroyed && hasPermission()) loadLibrary();
+    };
 
     private TrackAdapter adapter;
     private PlaylistStore playlistStore;
@@ -226,6 +232,7 @@ public final class MainActivity extends AppCompatActivity {
         setContentView(root);
 
         if (hasPermission()) {
+            registerMediaObserver();
             requestNotificationPermission();
             loadLibrary();
         } else requestPermission();
@@ -256,6 +263,40 @@ public final class MainActivity extends AppCompatActivity {
                         ? " track in your library" : " tracks in your library"));
             });
         });
+    }
+
+    private void registerMediaObserver() {
+        if (mediaObserver != null || destroyed || !hasPermission()) return;
+
+        mediaObserver = new ContentObserver(mainHandler) {
+            @Override
+            public void onChange(boolean selfChange) {
+                super.onChange(selfChange);
+                mainHandler.removeCallbacks(delayedMediaRefresh);
+                // MediaStore can emit several notifications for one file operation.
+                mainHandler.postDelayed(delayedMediaRefresh, 1200L);
+            }
+        };
+
+        try {
+            getContentResolver().registerContentObserver(
+                    MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                    true,
+                    mediaObserver);
+        } catch (SecurityException error) {
+            mediaObserver = null;
+        }
+    }
+
+    private void unregisterMediaObserver() {
+        if (mediaObserver == null) return;
+        try {
+            getContentResolver().unregisterContentObserver(mediaObserver);
+        } catch (RuntimeException ignored) {
+            // The provider may already have released the observer.
+        }
+        mediaObserver = null;
+        mainHandler.removeCallbacks(delayedMediaRefresh);
     }
 
     private TextView filterChip(String text, Runnable action) {
@@ -663,6 +704,7 @@ public final class MainActivity extends AppCompatActivity {
 
         if (grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            registerMediaObserver();
             requestNotificationPermission();
             loadLibrary();
         } else {
@@ -675,6 +717,7 @@ public final class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (hasPermission()) registerMediaObserver();
         if (appearanceStore != null && rootView != null) {
             appearanceStore.applyAccent(rootView);
             appearanceStore.applyWallpaper(rootView, libraryExecutor, mainHandler);
@@ -688,6 +731,7 @@ public final class MainActivity extends AppCompatActivity {
         destroyed = true;
         scanGeneration++;
         playbackRequestId++;
+        unregisterMediaObserver();
         if (adapter != null) adapter.close();
         // Serialize database closure after any queued local-library work.
         if (playlistStore != null) {
