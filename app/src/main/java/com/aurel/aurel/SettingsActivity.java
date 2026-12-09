@@ -94,6 +94,8 @@ public final class SettingsActivity extends AppCompatActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
         setContentView(scroll);
+        appearance.applyAccent(root);
+        appearance.applyWallpaper(root, io, main);
     }
 
     private LinearLayout option(String title, String subtitle, int color, Runnable action) {
