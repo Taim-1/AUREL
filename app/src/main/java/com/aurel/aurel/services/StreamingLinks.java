@@ -21,6 +21,17 @@ public final class StreamingLinks {
         return "https://open.spotify.com/search/" + encodePathSegment(normalized);
     }
 
+    public static String trackSearchQuery(String title, String artist) {
+        String normalizedTitle = normalize(title);
+        String normalizedArtist = normalize(artist);
+        if (normalizedTitle.isEmpty()) return normalizedArtist;
+        if (normalizedArtist.isEmpty()
+                || normalizedArtist.equalsIgnoreCase(normalizedTitle)) {
+            return normalizedTitle;
+        }
+        return normalizedTitle + " " + normalizedArtist;
+    }
+
     public static String soundCloudSearchUrl(String query) {
         String normalized = normalize(query);
         if (normalized.isEmpty()) {
