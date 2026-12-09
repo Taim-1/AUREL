@@ -11,12 +11,12 @@ AUREL is a native offline Android music player built with Java 17 and C++17.
 - No Kotlin, Dart, or Flutter source code.
 
 ## Implemented foundation
-- Local audio indexing through MediaStore with practical recording-name and folder filters.
+- Local audio indexing through MediaStore with practical recording-name and folder filters. The library automatically refreshes after audio-library changes, with a short debounce to avoid repeated scans.
 - Search by song, artist, and album; artist, album, all-songs, recent, and Favorites browsing.
 - Cached local album artwork in library rows and the now-playing screen.
 - Persistent offline playlists in SQLite, including add, rename, delete, and duplicate protection.
 - A persistent SQLite playback queue, queue browsing, and direct track selection.
-- Player actions to add/remove the current track from Favorites.
+- Player actions to add/remove the current track from Favorites. Favorites are loaded off the UI thread and refreshed when returning from the player.
 - Background playback through Media3 MediaSessionService with next/previous, shuffle, repeat, seek, and system media controls.
 - Locally selected LRC documents with timestamp parsing and synchronized line highlighting.
 - Local appearance settings: champagne, silver, bronze accents, and a user-selected device wallpaper with a dark readability overlay.
@@ -33,7 +33,7 @@ AUREL is a native offline Android music player built with Java 17 and C++17.
 - Song-versus-recording classification is heuristic; media metadata and filename/path filters cannot classify every file perfectly.
 - Lyrics currently require a user-selected local timestamped LRC file. Automatic extraction of embedded lyrics is not implemented.
 - Harmony analysis currently reads PCM16 output. Other audio output formats may not produce visualizer data, while playback remains unchanged.
-- GitHub Actions validates JVM tests plus debug and minified release builds. Real-device tests across Android 7 through current Android releases are still required for final playback, notifications, document permissions, artwork and visualizer behavior.
+- JVM tests cover recording exclusion and streaming-search URL construction. GitHub Actions builds debug and minified release APKs and uploads the artifacts for 14 days. The release APK is unsigned until release-signing credentials are configured securely. Real-device tests across Android 7 through Android 17 are still required for playback, notifications, document permissions, artwork, MediaStore refresh, and visualizer behavior.
 
 ## CI
 GitHub Actions runs JVM unit tests, builds the debug APK, and builds the minified release APK on pushes and pull requests to main.
