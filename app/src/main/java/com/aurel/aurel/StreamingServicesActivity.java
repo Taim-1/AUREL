@@ -27,6 +27,9 @@ import com.aurel.aurel.services.StreamingLinks;
  * Provider playback remains outside AUREL and is never mixed into local playback.
  */
 public final class StreamingServicesActivity extends AppCompatActivity {
+    public static final String EXTRA_INITIAL_QUERY =
+            "com.aurel.aurel.extra.INITIAL_QUERY";
+
     private EditText searchInput;
     private int accentColor;
 
@@ -94,6 +97,11 @@ public final class StreamingServicesActivity extends AppCompatActivity {
                 | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         searchInput.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         searchInput.setFilters(new InputFilter[] { new InputFilter.LengthFilter(120) });
+        String initialQuery = getIntent().getStringExtra(EXTRA_INITIAL_QUERY);
+        if (initialQuery != null && !initialQuery.trim().isEmpty()) {
+            searchInput.setText(initialQuery);
+            searchInput.setSelection(searchInput.length());
+        }
         searchInput.setPadding(dp(14), dp(10), dp(14), dp(10));
         searchInput.setBackground(background(0xFF171719, 0xFF302B24));
         LinearLayout.LayoutParams inputParams =
