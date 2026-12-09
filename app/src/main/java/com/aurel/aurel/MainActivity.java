@@ -207,6 +207,12 @@ public final class MainActivity extends AppCompatActivity {
                 9, 0xFF716D65, false);
         foot.setGravity(Gravity.CENTER_VERTICAL);
         footerRow.addView(foot, new LinearLayout.LayoutParams(0, dp(36), 1));
+        TextView sources = label("SOURCES", 9, appearanceStore.getAccentColor(), true);
+        sources.setPadding(dp(12), 0, 0, 0);
+        sources.setOnClickListener(v -> startActivity(
+                new Intent(this, StreamingServicesActivity.class)));
+        footerRow.addView(sources);
+
         TextView settings = label("SETTINGS", 9, appearanceStore.getAccentColor(), true);
         settings.setPadding(dp(12), 0, 0, 0);
         settings.setOnClickListener(v -> startActivity(
