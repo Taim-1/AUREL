@@ -1,7 +1,7 @@
 package com.aurel.aurel.services;
 
+import java.io.UnsupportedEncodingException;
 import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 
 /**
  * Builds official web entry points for optional streaming-service handoff.
@@ -26,8 +26,7 @@ public final class StreamingLinks {
         if (normalized.isEmpty()) {
             return "https://soundcloud.com/";
         }
-        return "https://soundcloud.com/search?q=" + URLEncoder.encode(
-                normalized, StandardCharsets.UTF_8);
+        return "https://soundcloud.com/search?q=" + encodeUtf8(normalized);
     }
 
     private static String normalize(String query) {
@@ -36,6 +35,15 @@ public final class StreamingLinks {
 
     private static String encodePathSegment(String value) {
         // URLEncoder is form-oriented; spaces in a URL path are represented as %20.
-        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+        return encodeUtf8(value).replace("+", "%20");
+    }
+
+    private static String encodeUtf8(String value) {
+        try {
+            // UTF-8 is guaranteed on Android and on every Java runtime.
+            return URLEncoder.encode(value, "UTF-8");
+        } catch (UnsupportedEncodingException impossible) {
+            throw new AssertionError("UTF-8 is unavailable", impossible);
+        }
     }
 }
