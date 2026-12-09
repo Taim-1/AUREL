@@ -5,6 +5,8 @@ import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.Gravity;
@@ -23,6 +25,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.aurel.aurel.data.AppearanceStore;
 import com.aurel.aurel.services.StreamingLinks;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 /**
  * Optional handoff to official streaming-service apps and websites.
  * Provider playback remains outside AUREL and is never mixed into local playback.
@@ -33,12 +38,17 @@ public final class StreamingServicesActivity extends AppCompatActivity {
 
     private EditText searchInput;
     private int accentColor;
+    private AppearanceStore appearance;
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService wallpaperExecutor = Executors.newSingleThreadExecutor();
+    private LinearLayout rootView;
+    private boolean destroyed;
 
     @Override
     protected void onCreate(@Nullable Bundle state) {
         super.onCreate(state);
 
-        AppearanceStore appearance = new AppearanceStore(this);
+        appearance = new AppearanceStore(this);
         accentColor = appearance.getAccentColor();
 
         ScrollView scroll = new ScrollView(this);
@@ -46,6 +56,7 @@ public final class StreamingServicesActivity extends AppCompatActivity {
         scroll.setBackgroundColor(0xFF090A0C);
 
         LinearLayout root = new LinearLayout(this);
+        rootView = root;
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(24), dp(24), dp(24), dp(28));
 
@@ -143,6 +154,8 @@ public final class StreamingServicesActivity extends AppCompatActivity {
 
         scroll.addView(root);
         setContentView(scroll);
+        appearance.applyAccent(root);
+        appearance.applyWallpaper(root, wallpaperExecutor, mainHandler);
 
         searchInput.setOnEditorActionListener((view, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
@@ -159,6 +172,23 @@ public final class StreamingServicesActivity extends AppCompatActivity {
             }
             return false;
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!destroyed && appearance != null && rootView != null) {
+            appearance.applyAccent(rootView);
+            appearance.applyWallpaper(rootView, wallpaperExecutor, mainHandler);
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        destroyed = true;
+        wallpaperExecutor.shutdownNow();
+        mainHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     private LinearLayout serviceCard(String name, String description,
