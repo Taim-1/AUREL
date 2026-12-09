@@ -168,8 +168,12 @@ public final class PlaybackService extends MediaSessionService {
     @Override
     public void onDestroy() {
         queueGeneration++;
-        queueExecutor.shutdownNow();
         mainHandler.removeCallbacksAndMessages(null);
+        if (playlistStore != null) {
+            // Close SQLite only after any queued queue-read has finished.
+            queueExecutor.execute(() -> playlistStore.close());
+        }
+        queueExecutor.shutdown();
         if (player != null) player.removeListener(historyListener);
         if (mediaSession != null) {
             mediaSession.release();
