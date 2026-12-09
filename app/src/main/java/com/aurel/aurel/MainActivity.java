@@ -72,6 +72,8 @@ public final class MainActivity extends AppCompatActivity {
     private String albumFilter;
     private String albumArtistFilter;
     private boolean favoritesOnly;
+    private final Set<String> favoriteUris = new HashSet<>();
+    private int favoritesGeneration;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -333,30 +335,60 @@ public final class MainActivity extends AppCompatActivity {
     }
 
     private void showFavorites() {
-        ensureFavoritesPlaylist();
         artistFilter = null;
         albumFilter = null;
         albumArtistFilter = null;
         favoritesOnly = true;
-        filterTracks(searchInput == null ? "" : searchInput.getText().toString());
-        status.setText("FAVORITES");
-        if (visibleTracks.isEmpty()) {
-            Toast.makeText(this, "Favorites is empty. Long-press a song to add it.",
-                    Toast.LENGTH_LONG).show();
-        }
+        loadFavorites();
+    }
+
+    /**
+     * Favorite URIs are read away from the UI thread. The in-memory snapshot
+     * keeps live search responsive while the Favorites view is open.
+     */
+    private void loadFavorites() {
+        final int generation = ++favoritesGeneration;
+        status.setText("Loading favorites…");
+
+        libraryExecutor.execute(() -> {
+            Set<String> loadedUris = new HashSet<>();
+            boolean succeeded = true;
+            try {
+                for (PlaylistStore.Playlist playlist : playlistStore.getAll()) {
+                    if ("Favorites".equalsIgnoreCase(playlist.name)) {
+                        loadedUris.addAll(playlistStore.getTrackUris(playlist.id));
+                        break;
+                    }
+                }
+            } catch (RuntimeException error) {
+                succeeded = false;
+            }
+
+            final boolean loaded = succeeded;
+            mainHandler.post(() -> {
+                if (destroyed || !favoritesOnly || generation != favoritesGeneration) return;
+                favoriteUris.clear();
+                favoriteUris.addAll(loadedUris);
+                filterTracks(searchInput == null ? "" : searchInput.getText().toString());
+
+                if (!loaded) {
+                    status.setText("Could not load favorites.");
+                    Toast.makeText(this, "Favorites could not be loaded. Try again.",
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    status.setText(visibleTracks.size() + " favorite tracks");
+                    if (visibleTracks.isEmpty()) {
+                        Toast.makeText(this,
+                                "Favorites is empty. Add songs from the player or playlist menu.",
+                                Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+        });
     }
 
     private void filterTracks(String query) {
         String needle = query == null ? "" : query.trim().toLowerCase(java.util.Locale.ROOT);
-        Set<String> favoriteUris = new HashSet<>();
-        if (favoritesOnly) {
-            for (PlaylistStore.Playlist playlist : playlistStore.getAll()) {
-                if ("Favorites".equalsIgnoreCase(playlist.name)) {
-                    favoriteUris.addAll(playlistStore.getTrackUris(playlist.id));
-                    break;
-                }
-            }
-        }
 
         visibleTracks.clear();
         for (MusicTrack track : tracks) {
@@ -647,6 +679,8 @@ public final class MainActivity extends AppCompatActivity {
             appearanceStore.applyAccent(rootView);
             appearanceStore.applyWallpaper(rootView, libraryExecutor, mainHandler);
         }
+        // Refresh when returning from the player after a Favorites change.
+        if (favoritesOnly && !destroyed) loadFavorites();
     }
 
     @Override
@@ -654,9 +688,12 @@ public final class MainActivity extends AppCompatActivity {
         destroyed = true;
         scanGeneration++;
         playbackRequestId++;
-        libraryExecutor.shutdownNow();
         if (adapter != null) adapter.close();
-        if (playlistStore != null) playlistStore.close();
+        // Serialize database closure after any queued local-library work.
+        if (playlistStore != null) {
+            libraryExecutor.execute(() -> playlistStore.close());
+        }
+        libraryExecutor.shutdown();
         mainHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
