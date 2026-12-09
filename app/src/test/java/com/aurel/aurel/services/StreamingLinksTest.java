@@ -12,6 +12,14 @@ public final class StreamingLinksTest {
     }
 
     @Test
+    public void trackSearchCombinesTitleAndArtistWithoutEmptyParts() {
+        assertEquals("Song Artist", StreamingLinks.trackSearchQuery(" Song ", " Artist "));
+        assertEquals("Song", StreamingLinks.trackSearchQuery("Song", ""));
+        assertEquals("Artist", StreamingLinks.trackSearchQuery("", "Artist"));
+        assertEquals("Song", StreamingLinks.trackSearchQuery("Song", "song"));
+    }
+
+    @Test
     public void spotifySearchEncodesTheQueryAsOnePathSegment() {
         assertEquals(
                 "https://open.spotify.com/search/Lana%20Del%20Rey",
